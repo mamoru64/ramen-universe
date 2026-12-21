@@ -219,3 +219,18 @@ body[data-era=void]{
  .tasting strong{display:block;font-size:15px}
 }
 .labTabs button[aria-pressed=true]{box-shadow:inset 0 -3px var(--gold)}
+#list .labTabs{margin:0 0 7px;grid-template-columns:1fr 1fr}
+#list .labTabs button{white-space:nowrap}
+#list article button small{color:inherit;font-size:12px;margin:1px 0 0}
+.tasteSum,.workStatus{border-top:1px dashed var(--line);margin-top:7px;padding-top:6px}
+.workStatus small{display:flex;gap:4px;justify-content:space-between}
+.workStatus b{color:var(--gold);font-variant-numeric:tabular-nums}
+.gift{display:block;background:var(--well);border:1px solid var(--line);border-radius:var(--radius);padding:10px;width:100%;margin:8px 0;text-align:left;color:var(--ink)}
+.gift[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--gold);border-color:var(--gold)}
+.gift[aria-pressed=true] strong:before{content:'✓ '}
+#confirmGift:disabled{opacity:.5;cursor:default}
+@media(max-width:580px){
+ #list .labTabs button{font-size:12px;letter-spacing:-.05em}
+ .workStatus,.tasting{font-size:12px}
+ #quality{white-space:nowrap;font-size:12px}
+}

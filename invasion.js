@@ -47,7 +47,7 @@ const invasion=(()=>{
   const battle=a.raid
   if(!battle||fin)return
   const id=battle.id,f=factions[id]
-  battle.hits++
+  battle.hits+=a.special===2?2:1
   if(kitchen.moving())$('enemy').animate([{transform:'translateX(4px) rotate(9deg)'},{transform:'translateX(-3px)'},{transform:'none'}],{duration:145})
   if(battle.hits>=f[3]){
    a.rep[id]++;delete a.raid;schedule(now)
@@ -69,7 +69,7 @@ const invasion=(()=>{
    $('hostile').textContent=f[0]+'軍 襲来！'
   }
   $('deadline').textContent=Math.max(0,Math.ceil((until-Date.now())/1000))+'秒'
-  $('remainingHits').textContent='丼をあと'+(f[3]-hits)+'回タップ'
+  $('remainingHits').textContent='丼をあと'+Math.ceil((f[3]-hits)/(a.special===2?2:1))+'回タップ'
   $('resistance').style.width=(100*(1-hits/f[3]))+'%'
  }
  function guest(){
@@ -83,7 +83,7 @@ const invasion=(()=>{
   factions.forEach((f,i)=>{
    const row=document.createElement('div'),c=document.createElement('canvas')
    row.className='army';icon(c,f[2])
-   row.innerHTML='<div><b>'+f[0]+'軍</b><small>'+f[1]+'・'+f[3]+'回</small></div><div>評判 '+a.rep[i]+'<small class="mint">売上 +'+a.rep[i]*3+'%</small></div>'
+   row.innerHTML='<div><b>'+f[0]+'軍</b><small>'+f[1]+'・'+Math.ceil(f[3]/(a.special===2?2:1))+'回</small></div><div>評判 '+a.rep[i]+'<small class="mint">売上 +'+a.rep[i]*3+'%</small></div>'
    row.prepend(c);$('armies').append(row)
   })
  }
