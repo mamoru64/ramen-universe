@@ -203,3 +203,19 @@ body[data-era=void]{
  .reputation{gap:2px}.reputation #fame{font-size:12px;margin-left:0;width:100%;padding:3px}
 }
 @media(max-height:550px){#fame{font-size:12px;padding:1px 5px}.reputation{margin:0}}
+
+/* The recipe notebook inherits the current kitchen's paper and ink. */
+#list .tasting{color:var(--ink);line-height:1.5}
+.tasting strong{color:var(--gold);font-family:var(--sign);font-size:17px}
+.labTabs{display:grid;grid-template-columns:1fr 1.25fr;gap:4px;margin:9px 0 6px}
+.labTabs button{background:var(--well);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);font:700 14px var(--sign);min-height:38px;padding:5px 2px}
+.labTabs button[aria-pressed=true]{background:var(--call);color:var(--lit);border-color:var(--call)}
+.pairHeading{padding:7px 6px;color:var(--gold);background:var(--well);font:700 14px var(--sign);overflow-wrap:anywhere}
+#list .gainLine{font-weight:700;line-height:1.45}
+@media(max-width:580px){
+ .labTabs{grid-template-columns:1fr;gap:3px;margin:6px 0}
+ .labTabs button{font-size:13px;min-height:32px}
+ .pairHeading,.tasting small{font-size:12px}
+ .tasting strong{display:block;font-size:15px}
+}
+.labTabs button[aria-pressed=true]{box-shadow:inset 0 -3px var(--gold)}

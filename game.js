@@ -67,14 +67,65 @@ const quality=[
  ['工場の研究','shop',20000,'出汁の再現性','工場炊きでこの骨の厚みかよ。悔しいから明日もう一回確かめる。','工場に切り替えてから醤油ばっか尖って豚がいねえ。骨どこやった？']]
 invasion.init();a.greeted??=0;a.visitIndex??=0;
 a.q??=[0,0,0,0]
-const qualityMax=10+2*a.loop
-const active=i=>i<2||!!a.g[i+2]
-function taste(q=a.q,added=-1){
- const v=q.filter((_,i)=>active(i)||i===added)
- return 40+Math.floor((40*v.reduce((x,y)=>x+y,0)/v.length+20*Math.min(...v))/qualityMax+1e-8)
+// The first four levels belong to this shop. Recipe levels survive a new universe.
+const research=[
+ ['豚骨','pot',35,'ゲンコツの割り方','骨の厚みが舌に残る。今日はライスにスープかけていい？','豚は出てる。めちゃくちゃ出てる。でも醤油どこ行った？'],
+ ['カエシ','bowl',45,'生醤油の火入れ','醤油のキレが豚の甘さを引っ張り出す。これだよ。','醤油だけ先にゴールしちまったぞ。骨をもっと炊いてくれ。'],
+ ['鶏油','star',160,'低温抽出','ひと口目の鶏の香りが、麺をすすった後もちゃんと戻ってくる。','鶏油で麺が滑ってスープが絡まねえ。加水、見直してみろよ。'],
+ ['製麺','noodle',220,'短尺の平打ち麺','短い麺、噛み切ったところでちょうど飯が欲しくなる。','こんなにいい麺なんだ。鶏油の香りも乗せてくれ。'],
+ ['チャーシュー','bowl',700,'吊るし焼き','肉をどけた後のスープにまで燻香が移ってる。そこに飯だ。','肉ばっかで箸休めがねえぞ。青菜をくれ。'],
+ ['海苔と青菜','rice',850,'ほうれん草の茹で加減','豚の脂を吸ったほうれん草、海苔で巻いたら飯が消えた。','この海苔で巻くには肉が寂しいんだよなあ。']
+]
+const pairNames=['豚の厚みと醤油のキレ','鶏油の絡む麺','燻香と磯の香り']
+const discoveries=[
+ ['呼び戻し製法','熟成醤油の配合','地鶏の澄まし油','多段熟成','桜チップの燻製','有明海苔の火入れ'],
+ ['分子乳化制御','カエシの精密滴下','香気分子の選別','自律変形切刃','芯温追跡炉','葉脈ごとの火入れ'],
+ ['中性子星圧縮豚骨','暗黒物質醤油','恒星鶏油','時空圧延麺','超新星の炙り','銀河海苔'],
+ ['因果を逆流する寸胴','未来から届く古醤油','重力を抜いた鶏油','次元をまたぐ麺','無限層のバラ肉','海の記憶を焼く'],
+ ['宇宙誕生前の継ぎ足し','塩味の再定義','香りの永続化','麺という概念','肉の原型','緑の起源']
+]
+const products=quality.concat(research)
+while(a.q.length<products.length)a.q.push(0)
+const active=i=>i<2||i>=4||!!a.g[i+2]
+const sum=xs=>xs.reduce((x,y)=>x+y,0)
+function breakdown(q){
+ const craft=3*sum(q.slice(0,4)),recipe=2*sum(q.slice(4))
+ let harmony=0
+ for(let i=4;i<q.length;i+=2)harmony+=2*Math.min(q[i],q[i+1])
+ return {craft,recipe,harmony,total:40+craft+recipe+harmony}
 }
-function weakest(){return a.q.findIndex((v,i)=>active(i)&&v===Math.min(...a.q.filter((_,j)=>active(j))))}
-const repeat=t=>t===100?100:t>=80?50:t>=60?25:0
+const taste=(q=a.q)=>breakdown(q).total
+function weakest(){return a.q.slice(0,4).findIndex((v,i)=>active(i)&&v===Math.min(...a.q.slice(0,4).filter((_,j)=>active(j))))}
+const repeat=t=>t>=100?100+25*Math.floor((t-100)/50):t>=80?50:t>=60?25:0
+const nextGoal=t=>t<60?60:t<80?80:t<100?100:150+50*Math.floor((t-100)/50)
+let lab=false,previewPrice=null
+const qualityScroll=[0,0]
+function labHeader(list,t){
+ const {craft,recipe,harmony}=breakdown(a.q),goal=nextGoal(t)
+ let tip=document.createElement('div')
+ tip.className='tip tasting'
+ tip.innerHTML='<strong>美味しさ '+fmt(t)+'点</strong>　'+goal+'点で再来店 +'+repeat(goal)+'%<small>基本 40 ＋ 品質 '+craft+' ＋ 研究 '+recipe+' ＋ 相性 '+harmony+'</small><div class="labTabs"></div>'
+ const nav=tip.querySelector('.labTabs')
+ ;['店の品質','ラーメン研究'].forEach((name,i)=>{
+  const b=document.createElement('button')
+  b.textContent=name;b.setAttribute('aria-pressed',lab===!!i)
+  b.onclick=()=>{qualityScroll[+lab]=list.scrollTop;lab=!!i;render();list.scrollTop=qualityScroll[i]}
+  nav.append(b)
+ })
+ let note=document.createElement('small')
+ note.textContent=lab?'研究は次の宇宙にも継承。ペアの低い方が1段上がると相性＋2点。':'各強化で＋3点。設備を増やしても減点なし。'
+ tip.append(note);list.append(tip)
+}
+function pairHeading(list,i){
+ const p=document.createElement('div')
+ p.className='pairHeading'
+ p.textContent=pairNames[(i-4)/2]+'　相性 ＋'+2*Math.min(a.q[i],a.q[i+1])+'点'
+ list.append(p)
+}
+function researchName(i,n){
+ if(n<2)return products[i][3]
+ return discoveries[Math.min(discoveries.length-1,Math.floor((n-2)/3))][i-4]
+}
 const scale=1000000n
 if(!a.precision){a.rem=Math.round((a.rem||0)*500000);a.precision=true}
 a.manual??=0
@@ -99,7 +150,7 @@ function showRate(v){
  return fmt(b)+(b<10000n&&dec?'.'+dec:'')
 }
 const hit=()=>boost(mult()*scale+rate()*8n/100n,a.s[0]+a.s[1])
-const price=(under=invasion.active())=>invasion.unit(boost(900n*BigInt(100+2*(taste()-40))/100n,a.s[3]),under)
+const price=(under=invasion.active(),t=taste())=>invasion.unit(boost(900n+18n*BigInt(t-40),a.s[3]),under)
 const level=()=>stages.findLastIndex(s=>s[0]<=a.n)
 function produce(ms){let z=rate()*BigInt(Math.max(0,Math.min(86400000,ms)))+BigInt(a.rem||0);a.rem=Number(z%(1000n*scale));return z/(1000n*scale)}
 function tap(){let z=hit()+BigInt(a.manual);a.manual=Number(z%scale);return z/scale}
@@ -108,7 +159,11 @@ function beep(f){if(!a.audio)return;try{ctx??=new AudioContext();ctx.resume();le
 function voice(msg,n){if(msg){a.log.unshift([msg,n,fmt(a.n)]);a.log.length=Math.min(60,a.log.length)}
 let [q,i]=a.log[0];$('quote').textContent=q;$('author').textContent=regulars[i].name;portrait($('face'),i);lastTalk=Date.now()}
 function talk(){if(invasion.guest()||visitorTalk())return;let n=idx++%5
-if(idx%2===0&&(a.q.some(Boolean)||a.g[4])){
+if(idx%3===0){
+ const uneven=research.findIndex((_,j)=>a.q[j+4]-a.q[(j^1)+4]>=3)
+ if(uneven>=0)return voice(research[uneven][5],uneven%5)
+}
+if(idx%2===0&&(a.q.slice(0,4).some(Boolean)||a.g[4])){
  let i=weakest()
  if(taste()<60||a.q[i]===0)return voice(quality[i][5],i)
  if(taste()>=80)return voice(['海苔増しで頼んだのに飯が足りねえ。明日も来る。','一口目は醤油が立つのに、飲み込む頃には豚が追い越す。これだよ。','銀河のどの支店でもこの味ならもう文句ねえわ。','今日の鶏油、甘いなあ。家まで唇に香りが残ってる。','前の宇宙より旨い。認めるよ。'][a.n<2e8&&n===2?0:a.loop===0&&n===4?1:n],n)
@@ -128,53 +183,63 @@ function gain(v,under=invasion.active()){
 }
 function update(){invasion.show();showPrep();let l=level(),[start,name]=stages[l],goal=stages[l+1]?.[0]||end
 $('total').textContent=fmt(a.n);$('money').textContent=fmt(a.yen);$('rate').textContent=showRate(rate());if($('power'))$('power').textContent='+'+showRate(hit())+' 杯'
-let t=taste()
-$('score').textContent=t+' / 100'
-$('flavorBar').style.width=t+'%'
+let t=taste(),goalTaste=nextGoal(t)
+$('score').textContent=fmt(t)+'点'
+$('flavor').title='美味しさ '+t+'点　次の再来店ボーナスまで '+(goalTaste-t)+'点'
+$('flavorBar').style.width=(100*t/goalTaste)+'%'
+if(tab===2&&previewPrice!==price())return render()
 $('value').textContent='一杯 '+fmt(price())+'円'
 $('returning').textContent='再来店 +'+repeat(t)+'%'
 if(l!==seen){if(seen>=0)toast(name+'！');seen=l;$('level').innerHTML='<b>Lv.'+(l+1)+'</b>'+name;}
 showKitchen()
 $('goal').textContent=l===stages.length-1?'完売':'次まで '+fmt(goal-a.n)+' 杯';$('bar').style.width=(l===stages.length-1?100:Number((a.n-start)*10000n/(goal-start))/100)+'%'
-for(let b of $('list').querySelectorAll('button'))b.disabled=a.yen<BigInt(b.dataset.cost)||fin}
+for(let b of $('list').querySelectorAll('button[data-cost]'))b.disabled=a.yen<BigInt(b.dataset.cost)||fin}
 const tabs=['equipment','training','quality'],positions=[0,0,0]
 let bulk=1
 function cost(i,n){
- let base=BigInt([gear,skills,quality][tab][i][2])
- if(tab===2)return base*pow(16,n)*900n
+ let base=BigInt([gear,skills,products][tab][i][2])
+ if(tab===2)return base*pow(i<4?16:10,n)*900n
  if(tab===1)return base*pow([3,4,12,50][i],n)*900n
  let d=pow(50,n);return ((base*pow(59,n)+d-1n)/d)*900n
 }
 function render(){
  let list=$('list'),y=list.scrollTop;list.innerHTML=''
- let rows=[gear,skills,quality][tab],owned=[a.g,a.s,a.q][tab]
- let t=taste(),w=weakest()
- if(tab===2){
-  let tip=document.createElement('div');tip.className='tip'
-  tip.textContent=t===100?'味の頂点！ 常連で自動提供が2倍。':'おすすめ　'+quality[w][0]+'　／　'+(t<60?'60点で再来店 +25%':t<80?'80点で再来店 +50%':'100点で再来店 +100%')
-  list.append(tip)
- }
+ let rows=[gear,skills,products][tab],owned=[a.g,a.s,a.q][tab]
+ let t=taste()
+ if(tab===2){previewPrice=price();labHeader(list,t)}
  rows.forEach(([name,k,base,inc],i)=>{
+ if(tab===2){
+  if((i>=4)!==lab)return
+  if(lab&&i%2===0)pairHeading(list,i)
+ }
  let locked=tab===2?!active(i):tab===0&&(i>=16?a.n<base:i>=3&&!a.g[i-1])
- let count=owned[i],limit=tab===2?qualityMax:tab===1?limits[i]:Infinity
+ let count=owned[i],limit=tab===1?limits[i]:Infinity
  let nextRank=milestones.find(m=>m>count)
  let qty=Math.min(!tab&&bulk===-1?(nextRank?nextRank-count:1):bulk===-1?1:bulk,limit-count),c=0n
  for(let j=0;j<qty;j++)c+=cost(i,count+j)
- let desc
+ let desc,gainLine="",effect=""
  if(locked)desc=tab===2?gear[i+2][0]+'で解放':i>=16?fmt(base)+'杯で解放':a.g[i-2]||i===3?gear[i-1][0]+'で解放':'前の設備で解放'
  else if(tab===2){
   let next=a.q.slice();next[i]+=qty
-  desc=inc+(qty?'　味 +'+(taste(next)-t)+'点':'')
+  const target=taste(next),extra=breakdown(next).harmony-breakdown(a.q).harmony
+  const under=invasion.active(),profit=price(under,target)-price(under,t)
+  desc=lab?researchName(i,count):inc
+  gainLine='味 +'+(target-t)+'点'+(extra?'（相性 +'+extra+'込み）':'')+'　1杯 +'+fmt(profit)+'円'
+  if(repeat(target)>repeat(t))effect='再来店 +'+repeat(t)+'% → +'+repeat(target)+'%'
  }else if(tab===1)desc=inc+' / 回'
  else if(!locked){
   let next=a.g.slice();next[i]+=qty
-  let nextTaste=(i===4||i===5)&&!count?taste(a.q,i-2):t
-  let delta=rate(next,nextTaste)-rate()
+  let delta=rate(next,t)-rate()
   desc=(delta<0n?'−':'+')+showRate(delta<0n?-delta:delta)+' 杯/秒'
-  if(nextTaste<t)desc+='　味 −'+(t-nextTaste)+'点'
+
  }
  let el=document.createElement('article')
- el.innerHTML='<canvas></canvas><div><strong>'+(locked&&!tab?'？？？':name)+'</strong>'+(locked?'':'<i>'+(tab?'Lv.':'×')+count+(tab?'/'+limit:'')+'</i>')+'<small class="'+(locked?'':'mint')+'">'+desc+'</small></div>'
+ el.innerHTML='<canvas></canvas><div><strong>'+(locked&&!tab?'？？？':name)+'</strong>'+(locked?'':'<i>'+(tab?'Lv.':'×')+count+(tab===1?'/'+limit:'')+'</i>')+'<small class="'+(locked?'':'mint')+'">'+desc+'</small></div>'
+ if(gainLine){
+  const details=el.querySelector('div')
+  details.insertAdjacentHTML('beforeend','<small class="mint gainLine">'+gainLine+'</small>')
+  if(effect)details.insertAdjacentHTML('beforeend','<small class="gold">'+effect+'</small>')
+ }
  if(!locked&&!tab&&nextRank){
   let caption=document.createElement('small')
   caption.className='rankHint'
@@ -191,8 +256,10 @@ function render(){
   if(fin||a.yen<c)return
   a.yen-=c;owned[i]+=qty;beep(660)
   let delta=taste()-t
-  if(delta<0)voice(quality[i-2][5],i-2)
-  else if(tab===2||(!count&&i<16))voice(rows[i][4],i%5)
+  if(tab===2&&i>=4&&delta>2*qty){
+   const praise=['骨の厚みと醤油のキレが拮抗してる。これだよ、これ。','麺を持ち上げた瞬間に鶏油が香る。もう一回すすらせろ。','肉の燻香が残ってるうちに海苔で青菜を巻いて食う。最高だろ。']
+   voice(praise[Math.floor((i-4)/2)],i%5)
+  }else if(tab===2||(!count&&i<16))voice(rows[i][4],i%5)
   toast(!tab&&nextRank&&count+qty>=nextRank?name+' 増強！ 全店 +'+stamps()+'%':name+' '+(delta?'美味しさ '+(delta>0?'+':'')+delta+'点':'×'+qty+' 購入'))
   render();save()
  };el.append(b)}
@@ -209,15 +276,15 @@ function sound(){ $('sound').innerHTML='<svg viewBox="0 0 24 24"><path d="M3 9h4
 $('sound').onclick=()=>{a.audio=!a.audio;sound();beep(460);save()}
 function modal(html){$('modal').innerHTML=html+'<button class="small" id="close">閉じる</button>';$('close').onclick=()=>$('modal').close();$('modal').showModal();$('modal').scrollTop=0}
 $('voice').onclick=reviewHistory
-function reset(n){fin=true;let album=n?a.album:0,motion=a.motion,rep=a.rep;a=fresh(n);if(n)a.rep=rep;if(n)a.motion=motion;a.album=album;save();location.reload()}
-$('config').onclick=()=>{modal('<h2>営業の手引き</h2><p>丼をタップして一杯提供。累計100杯から外宇宙の軍勢が襲来します。「宇宙評判」で迎撃条件を確認できます。今の売上は一杯 '+fmt(price())+'円。まずは10杯分で大寸胴を買おう。</p><p>設備は一つ買うと次が解放。自動提供の毎秒杯数の8％が手作業にも加算される。修業は1回につき対象が1.1倍。端数は次回に持ち越し。購入 ×1 で10回分、設備ではもう一度押すと次の節目までまとめて買える。</p><p>同じ設備の保有数を5・10・25・50・100・150・200と買い足すたびに、その設備の生産力が1.5倍。節目を一つ達成するごとに全店の自動提供にも1％ずつ加算。購入前の増加量はこの効果を含む。</p><p>美味しさは40点から。稼働中の品質の平均で最大40点、最低の項目で最大20点が加わる。湯切りロボと全自動スープ工場を導入すると採点対象が増える。</p><p>1点ごとに基本単価が18円上がる。再来店で自動提供が60点で25％、80点で50％、100点で100％増える。</p><p>累計'+fmt(end)+'杯で宇宙崩壊。現在 '+(a.loop+1)+' 周目、提供倍率 ×'+fmt(mult())+'。周回ごとに崩壊ラインは1億倍になり、設備が2種類増え、修業上限も上がる。</p><small>このブラウザに自動保存。留守中は最大24時間分を加算。口コミはすべて創作です。</small><button class="small" id="motion">厨房の動き</button><button class="small" id="erase">最初から</button>')
+function reset(n){fin=true;let album=n?a.album:0,motion=a.motion,rep=a.rep,recipes=a.q.slice(4);a=fresh(n);if(n){a.rep=rep;a.q=[0,0,0,0,...recipes]}if(n)a.motion=motion;a.album=album;save();location.reload()}
+$('config').onclick=()=>{modal('<h2>営業の手引き</h2><p>丼をタップして一杯提供。累計100杯から外宇宙の軍勢が襲来します。「宇宙評判」で迎撃条件を確認できます。今の売上は一杯 '+fmt(price())+'円。まずは10杯分で大寸胴を買おう。</p><p>設備は一つ買うと次が解放。自動提供の毎秒杯数の8％が手作業にも加算される。修業は1回につき対象が1.1倍。端数は次回に持ち越し。購入 ×1 で10回分、設備ではもう一度押すと次の節目までまとめて買える。</p><p>同じ設備の保有数を5・10・25・50・100・150・200と買い足すたびに、その設備の生産力が1.5倍。節目を一つ達成するごとに全店の自動提供にも1％ずつ加算。購入前の増加量はこの効果を含む。</p><p>美味しさは40点から上限なし。店の品質は1段＋3点。ラーメン研究は1段＋2点に加え、ペアで揃った段数ごとに＋2点。研究と相性は宇宙崩壊後も残る。店の品質は新しい店で鍛え直そう。</p><p>1点ごとに基本単価が18円上がる。再来店で自動提供が60点で25％、80点で50％、100点で100％増える。以降は50点ごとに25％ずつ加算。ゲージは次の節目までの達成率。</p><p>累計'+fmt(end)+'杯で宇宙崩壊。現在 '+(a.loop+1)+' 周目、提供倍率 ×'+fmt(mult())+'。周回ごとに崩壊ラインは1億倍になり、設備が2種類増え、修業上限も上がる。</p><small>このブラウザに自動保存。留守中は最大24時間分を加算。口コミはすべて創作です。</small><button class="small" id="motion">厨房の動き</button><button class="small" id="erase">最初から</button>')
 const label=()=>{$('motion').textContent='厨房の動き '+(kitchen.moving()?'ON':'OFF');$('motion').setAttribute('aria-pressed',kitchen.moving())}
 label();$('motion').onclick=()=>{a.motion=!kitchen.moving();kitchen.refresh();label();save()}
 $('erase').onclick=()=>{modal('<h2>記録を消しますか？</h2><p>周回を含む全記録が消えます。</p><button id="yes" class="buy">記録を消す</button>');$('yes').onclick=()=>reset(0)}}
 function finish(){if(fin)return;fin=true;showKitchen();save();$('modal').close();let el=$('serve');el.classList.add('doom');let sky=document.createElement('div');sky.style='position:absolute;inset:0;display:grid;grid-template-columns:repeat(12,1fr);align-content:center';el.append(sky)
 let j=0,id=setInterval(()=>{let c=document.createElement('canvas');icon(c,'bowl');c.style='width:100%;height:auto';sky.append(c);if(++j===96){clearInterval(id);sky.animate([{transform:'scale(1)'},{transform:'rotate(400deg) scale(0)'}],{duration:1600,fill:'forwards'});beep(90)}},12)
 setTimeout(()=>{el.innerHTML='<strong style="font-size:28px">宇宙崩壊</strong><br>営業記録を見る';el.onclick=ending;ending()},3100)}
-function ending(){modal('<h2 class="gold">宇宙崩壊　完売御礼</h2><p>累計'+fmt(end)+'杯。最後の空間を海苔が塞ぎ、全宇宙は一つの丼に潰れた。</p><p>暗闇の向こうから声がする。</p><p>「……で、ここってどこ出身？」</p><p class="mint">次の崩壊は '+fmt(end*step)+'杯。設備2種追加・修業上限突破！</p><button class="buy" id="again">新宇宙で開店（提供力 ×'+fmt(mult()*2n)+'）</button>');$('again').onclick=()=>reset(a.loop+1)}
+function ending(){modal('<h2 class="gold">宇宙崩壊　完売御礼</h2><p>累計'+fmt(end)+'杯。最後の空間を海苔が塞ぎ、全宇宙は一つの丼に潰れた。</p><p>暗闇の向こうから声がする。</p><p>「……で、ここってどこ出身？」</p><p class="mint">次の崩壊は '+fmt(end*step)+'杯。設備2種追加・修業上限突破！ 研究と相性の合計＋'+(breakdown(a.q).recipe+breakdown(a.q).harmony)+'点を継承。</p><button class="buy" id="again">新宇宙で開店（提供力 ×'+fmt(mult()*2n)+'）</button>');$('again').onclick=()=>reset(a.loop+1)}
 // A batch fixes its yield at the start. Closing the app never forfeits a finished batch.
 const recipes=[
  ['鶏油の小仕込み','15分',900,450],
