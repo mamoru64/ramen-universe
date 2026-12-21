@@ -57,7 +57,6 @@ const invasion=(()=>{
   save()
  }
  function show(){
-  $('fame').textContent='宇宙評判 +'+score()+'%'
   if(!$('attack'))return
   const on=active()&&!fin
   $('serve').classList.toggle('underAttack',on)
@@ -78,15 +77,14 @@ const invasion=(()=>{
   let id=ids[Math.floor(a.foreignVisits/4)%ids.length]
   voice(factions[id][8],offset+id);return true
  }
- function summary(){
-  modal('<h2>宇宙別の評判</h2><b class="gold">恒久売上ボーナス ＋'+score()+'％</b><p>累計100杯から侵略が発生。45秒間、一杯の売上が35％下がります。丼を手動でタップして撃退しよう。</p><div id="armies"></div><p>撃退するたびに相手の宇宙で評判が1上がり、全店の売上に3％ずつ加算。周回後も残ります。</p><small>襲来は撤退・撃退から6〜10分後。ゲームを閉じている間は新たな侵略は発生しません。時間切れでも評判は下がりません。</small>')
+ function summary(container){
+  container.innerHTML='<h2>宇宙別の評判</h2><b class="gold">恒久売上ボーナス ＋'+score()+'％</b><div id="armies"></div><p>丼をタップして撃退するたび、評判＋1・売上＋3％。周回後も有効。</p><small>累計100杯で侵略解禁。侵略中は最大45秒間、売上−35％。時間切れでも評判は維持。次の襲来は6〜10分後。閉店中は新たな侵略なし。</small>'
   factions.forEach((f,i)=>{
    const row=document.createElement('div'),c=document.createElement('canvas')
    row.className='army';icon(c,f[2])
-   row.innerHTML='<div><b>'+f[0]+'軍</b><small>'+f[1]+'・'+Math.ceil(f[3]/(a.special===2?2:1))+'回</small></div><div>評判 '+a.rep[i]+'<small class="mint">売上 +'+a.rep[i]*3+'%</small></div>'
+   row.innerHTML='<div><b>'+f[0]+'軍</b><small>要 '+Math.ceil(f[3]/(a.special===2?2:1))+'回</small></div><div>評判 '+a.rep[i]+'<small class="mint">売上 +'+a.rep[i]*3+'%</small></div>'
    row.prepend(c);$('armies').append(row)
   })
  }
- $('fame').onclick=summary
- return {init,unit,active,show,defend,check,expire,guest}
+ return {init,unit,active,show,defend,check,expire,guest,summary}
 })()
