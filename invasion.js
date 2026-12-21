@@ -52,7 +52,9 @@ const invasion=(()=>{
   if(battle.hits>=f[3]){
    a.rep[id]++;delete a.raid;schedule(now)
    voice(f[7],offset+id);beep(880)
-   toast(f[0]+'軍を撃退！ '+f[1]+'の評判 +1　売上 +'+endorsement()+'%')
+   const opened=a.rep[id]===1&&a.ranks[5]>0
+   if(opened)render()
+   toast(f[0]+'軍を撃退！ '+f[1]+'の評判 +1　売上 +'+endorsement()+'%'+(opened?'　自動提供 +'+branchBonus(a.ranks[5])+'%':''))
   }
   save()
  }
@@ -78,7 +80,7 @@ const invasion=(()=>{
   voice(factions[id][8],offset+id);return true
  }
  function summary(container){
-  container.innerHTML='<h2>宇宙別の評判</h2><b class="gold">恒久売上ボーナス ＋'+score()+'％</b><div id="armies"></div><p>丼をタップして撃退するたび、評判＋1・売上＋'+endorsement()+'％。周回後も有効。</p><small>累計100杯で侵略解禁。侵略中は最大45秒間、売上−35％。時間切れでも評判は維持。次の襲来は6〜10分後。閉店中は新たな侵略なし。</small>'
+  container.innerHTML='<h2>宇宙別の評判</h2><b class="gold">恒久売上ボーナス ＋'+score()+'％</b>'+(a.ranks[5]?'<small class="mint">のれん分け　自動提供 ＋'+branchTotal()+'％</small>':'')+'<div id="armies"></div><p>丼をタップして撃退するたび、評判＋1・売上＋'+endorsement()+'％。周回後も有効。</p><small>累計100杯で侵略解禁。侵略中は最大45秒間、売上−35％。時間切れでも評判は維持。次の襲来は6〜10分後。閉店中は新たな侵略なし。</small>'
   factions.forEach((f,i)=>{
    const row=document.createElement('div'),c=document.createElement('canvas')
    row.className='army';icon(c,f[2])

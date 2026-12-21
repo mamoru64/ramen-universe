@@ -36,14 +36,19 @@ const perks=[
  ['夜間営業','clock',50000,'留守中の提供上限',6]
 ]
 // Stable save order. First three entries preserve the original gifts at rank one.
+const lotBonus=r=>50*r
+const potFactor=r=>1+3*r
+const qualityPoints=r=>6+12*r
+const branchBonus=r=>10*r
+const branchTotal=()=>branchBonus(a.ranks[5])*a.rep.filter(v=>v>0).length
 const specials=[
  ['並行宇宙工務店',r=>'建設枠 ＋'+2*r+'・建設速度 ×'+(1+r),'別の宇宙の大工が、こっちの店も建ててくれる。'],
  ['始まりの寸胴',r=>'仕込み研究と相性・修行速度 ×'+(1+r),'宇宙が生まれる前から、スープを継ぎ足していた。'],
  ['千手平ザル',r=>'手作業 ×'+(1+2*r)+'・迎撃は1タップで'+(1+r)+'回分','千本の腕、全部硬めでお願いします。'],
- ['無限ロット',r=>'自動提供 ＋'+25*r+'％','一玉上げるたび、隣の次元でも麺が上がる。'],
- ['時を煮込む釜',r=>'時間制の仕込みで受け取る杯数 ×'+(1+r),'一晩炊いたら、隣の宇宙では百年経っていた。'],
- ['銀河のれん分け',r=>'過去を含む評判1につき売上 ＋'+3*(1+r)+'％','侵略してきた艦隊が、今では全艦うちの支店だ。'],
- ['職人の魂',r=>'設備・ロボ・工場の品質1段で味 ＋'+6*(1+r)+'点','工場のラインにも、親父の背中が見える。']
+ ['無限ロット',r=>'自動提供 ＋'+lotBonus(r)+'％','一玉上げるたび、隣の次元でも麺が上がる。'],
+ ['時を煮込む釜',r=>'仕込み報酬 ×'+potFactor(r)+'・受取時まで生産力の伸びを反映','一晩炊いたら、隣の宇宙では百年経っていた。'],
+ ['銀河のれん分け',r=>'評判1につき売上 ＋'+3*(1+r)+'％・撃退済みの勢力ごとに自動提供 ＋'+branchBonus(r)+'％','侵略してきた艦隊が、今では全艦うちの支店だ。'],
+ ['職人の魂',r=>'設備・ロボ・工場の品質1段で味 ＋'+qualityPoints(r)+'点','工場のラインにも、親父の背中が見える。']
 ]
 const stages=[[0,'新規開店'],[100,'地元の人気店'],[3000,'行列の名店'],[1e5,'全国制覇'],[1e7,'地球家系化'],[2e8,'宇宙進出'],[1e11,'太陽系制覇'],[1e14,'銀河の総本山'],[1e17,'全宇宙家系化'],[1e18,'宇宙崩壊']]
 const chatter=[
@@ -125,7 +130,7 @@ const unspent=()=>a.loop-sum(a.ranks)
 const recipePower=()=>1+a.ranks[1]
 const defense=()=>1+a.ranks[2]
 const endorsement=()=>3*(1+a.ranks[5])
-const craftPoints=()=>6*(1+a.ranks[6])
+const craftPoints=()=>qualityPoints(a.ranks[6])
 function breakdown(food=a.food,store=a.shop){
  const craft=craftPoints()*sum(store.slice(2)),recipe=2*sum(food)*recipePower()
  let harmony=0
@@ -178,7 +183,8 @@ function rate(g=a.g,t=taste(),store=a.shop){
   base+=(unit===0.5?scale/2n:BigInt(unit)*scale)*BigInt(n)*pow(3,r)/(pow(2,r)*divisor)
  }
  const n=store[0]+store[1]
- return base*halfUnits()*BigInt(4+a.ranks[3])*BigInt(100+repeat(t))*BigInt(100+stamps(g))*pow(5,n)/(80000n*pow(4,n))
+ const bonuses=BigInt(100+lotBonus(a.ranks[3]))*BigInt(100+branchTotal())*BigInt(100+repeat(t))*BigInt(100+stamps(g))
+ return base*halfUnits()*bonuses*pow(5,n)/(2n*100n**4n*pow(4,n))
 }
 function showRate(v){
  let b=v/scale,dec=String(v%scale).padStart(6,'0').slice(0,3).replace(/0+$/,'')
@@ -421,13 +427,17 @@ function ending(){
  modal('<h2 class="gold">宇宙崩壊　完売御礼</h2><p>累計'+fmt(end)+'杯。最後の空間を海苔が塞ぎ、全宇宙は一つの丼に潰れた。</p><p>「……で、ここってどこ出身？」</p><p class="mint">次は基礎提供力 ×'+mult(a.loop+1)+'。崩壊は '+fmt(end*step)+'杯。設備2種追加・調理上限突破！</p><p>修得した調理・仕込み研究、永久スキルと評判を継承。設備・改装・未完了の作業は消滅します。</p><button class="buy" id="again">次の宇宙のスキルを選ぶ</button>')
  $('again').onclick=()=>specialMenu(true)
 }
-// A batch fixes its yield at the start. Closing the app never forfeits a finished batch.
+// The starting yield is guaranteed. The time pot also credits upgrades through collection.
 const recipes=[
  ['鶏油の小仕込み','15分',900,450],
  ['燻製チャーシュー','2時間',7200,2400],
  ['夜通し炊きの豚骨','8時間',28800,7200]
 ]
-const prepYield=i=>rate()*BigInt(1+a.ranks[4])*BigInt(recipes[i][3])/scale
+const prepYield=i=>rate()*BigInt(potFactor(a.ranks[4]))*BigInt(recipes[i][3])/scale
+function batchYield(b){
+ const floor=BigInt(b.amount),current=a.ranks[4]?prepYield(b.id):0n
+ return current>floor?current:floor
+}
 function prepTime(){
  let s=Math.max(0,Math.ceil((a.batch.until-Date.now())/1000))
  return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,'0')).join(':')
@@ -439,23 +449,24 @@ function showPrep(){
  $('batchLabel').textContent=!b?'仕込みを選ぶ':ready?'仕込み完了！':prepTime()
  $('stamp').textContent='全店 +'+stamps()+'%'
  if($('remaining')&&b)$('remaining').textContent=ready?'仕込み完了。受け取れます。':'残り '+prepTime()
+ if($('batchAmount')&&b)$('batchAmount').textContent=fmt(batchYield(b))+' 杯'
  if($('take'))$('take').disabled=!ready||fin
 }
 function openPrep(){
  if(fin)return
  const b=a.batch
  if(b){
-  modal('<h2>'+recipes[b.id][0]+'</h2><p id="remaining"></p><p>追加提供 <strong class="gold">'+fmt(BigInt(b.amount))+' 杯</strong></p><button class="buy" id="take" disabled>受け取る</button>')
+  modal('<h2>'+recipes[b.id][0]+'</h2><p id="remaining"></p><p>追加提供 <strong class="gold" id="batchAmount"></strong></p>'+(a.ranks[4]?'<small>時を煮込む釜 ×'+potFactor(a.ranks[4])+'　受け取るまで設備強化が反映されます。</small>':'')+' <button class="buy" id="take" disabled>受け取る</button>')
   $('take').onclick=()=>{
    if(fin||a.batch!==b||Date.now()<b.until)return
    $('modal').close();delete a.batch
-   const v=BigInt(b.amount)
+   const v=batchYield(b)
    gain(v);update();save();beep(770)
    if(!fin)toast('仕込みで '+fmt(v)+' 杯追加！')
   }
   showPrep();return
  }
- modal('<h2>次の仕込み</h2><p>'+(rate()?'仕込み中も通常営業。開始時の自動提供をもとに追加の杯数が決まります。':'大寸胴などの設備を買うと仕込みを始められます。')+'</p><div id="recipes"></div><small>一度に一品。閉じている間も進み、完成後はいつでも受け取れます。</small>')
+ modal('<h2>次の仕込み</h2><p>'+(rate()?(a.ranks[4]?'時を煮込む釜 ×'+potFactor(a.ranks[4])+'　受け取るまでに自動提供が伸びると、報酬も増えます。':'仕込み中も通常営業。開始時の自動提供をもとに追加の杯数が決まります。'):'大寸胴などの設備を買うと仕込みを始められます。')+'</p><div id="recipes"></div><small>一度に一品。閉じている間も進み、完成後はいつでも受け取れます。</small>')
  recipes.forEach(([name,time,seconds],id)=>{
   let button=document.createElement('button')
   button.className='recipe'
