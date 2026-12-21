@@ -58,7 +58,7 @@ const meters=(()=>{
   const t=taste(),goal=nextGoal(t),l=level(),[start,name]=stages[l],next=stages[l+1],target=next?.[0]||end
   fill('taste',[t/goal]);fill('world',[next?Number((a.n-start)*10000n/(target-start))/10000:1])
   fill('factions',a.rep.map(v=>v?1:0))
-  const fame=sum(a.rep)*3
+  const fame=sum(a.rep)*endorsement()
   label(buttons.taste,'美味しさ '+fmt(t)+'点　一杯 '+fmt(price())+'円')
   label(buttons.world,(a.loop+1)+'周目　Lv.'+(l+1)+' '+name+(next?'　次まで '+fmt(target-a.n)+'杯':''))
   label(buttons.factions,'宇宙評判　売上 +'+fame+'%')
@@ -67,9 +67,9 @@ const meters=(()=>{
    const {craft,recipe,harmony}=breakdown()
    note('美味しさ　'+fmt(t)+'点','<p>一杯 '+fmt(price())+'円<br>再来店 ＋'+repeat(t)+'%</p><small>基本40 ＋ 設備'+craft+'<br>仕込み'+recipe+' ＋ 相性'+harmony+'</small><p>あと'+(goal-t)+'点で再来店 ＋'+repeat(goal)+'%</p>')
   }
-  if(open==='world')note('Lv.'+(l+1)+'　'+name,'<p>'+(a.loop+1)+'周目 · 提供力 ×'+fmt(mult())+'</p>'+(next?'<small>次は「'+next[1]+'」<br>あと '+fmt(target-a.n)+'杯</small>':'')+'<p>宇宙崩壊　'+fmt(end)+'杯</p>')
+  if(open==='world')note('Lv.'+(l+1)+'　'+name,'<p>'+(a.loop+1)+'周目 · 基礎提供力 ×'+mult()+'</p>'+(next?'<small>次は「'+next[1]+'」<br>あと '+fmt(target-a.n)+'杯</small>':'')+'<p>宇宙崩壊　'+fmt(end)+'杯</p>')
   if(open==='factions'){
-   const key=a.rep.join('/')+'/'+a.special
+   const key=a.rep.join('/')+'/'+a.ranks.join('/')
    if(key!==lastInfo){lastInfo=key;invasion.summary(body);place()}
   }
  }

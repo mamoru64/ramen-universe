@@ -20,7 +20,7 @@ const invasion=(()=>{
   a.nextRaid??=0
   a.foreignVisits??=0
  }
- const score=()=>a.rep.reduce((x,y)=>x+y,0)*3
+ const score=()=>a.rep.reduce((x,y)=>x+y,0)*endorsement()
  const active=(now=Date.now())=>!!a.raid&&now<a.raid.until
  const unit=(base,under=active())=>base*BigInt(100+score())*BigInt(under?65:100)/10000n
  function schedule(now){a.nextRaid=now+360000+Math.floor(Math.random()*240001)}
@@ -47,12 +47,12 @@ const invasion=(()=>{
   const battle=a.raid
   if(!battle||fin)return
   const id=battle.id,f=factions[id]
-  battle.hits+=a.special===2?2:1
+  battle.hits+=defense()
   if(kitchen.moving())$('enemy').animate([{transform:'translateX(4px) rotate(9deg)'},{transform:'translateX(-3px)'},{transform:'none'}],{duration:145})
   if(battle.hits>=f[3]){
    a.rep[id]++;delete a.raid;schedule(now)
    voice(f[7],offset+id);beep(880)
-   toast(f[0]+'軍を撃退！ '+f[1]+'の評判 +1　売上 +3%')
+   toast(f[0]+'軍を撃退！ '+f[1]+'の評判 +1　売上 +'+endorsement()+'%')
   }
   save()
  }
@@ -68,7 +68,7 @@ const invasion=(()=>{
    $('hostile').textContent=f[0]+'軍 襲来！'
   }
   $('deadline').textContent=Math.max(0,Math.ceil((until-Date.now())/1000))+'秒'
-  $('remainingHits').textContent='丼をあと'+Math.ceil((f[3]-hits)/(a.special===2?2:1))+'回タップ'
+  $('remainingHits').textContent='丼をあと'+Math.ceil((f[3]-hits)/defense())+'回タップ'
   $('resistance').style.width=(100*(1-hits/f[3]))+'%'
  }
  function guest(){
@@ -78,11 +78,11 @@ const invasion=(()=>{
   voice(factions[id][8],offset+id);return true
  }
  function summary(container){
-  container.innerHTML='<h2>宇宙別の評判</h2><b class="gold">恒久売上ボーナス ＋'+score()+'％</b><div id="armies"></div><p>丼をタップして撃退するたび、評判＋1・売上＋3％。周回後も有効。</p><small>累計100杯で侵略解禁。侵略中は最大45秒間、売上−35％。時間切れでも評判は維持。次の襲来は6〜10分後。閉店中は新たな侵略なし。</small>'
+  container.innerHTML='<h2>宇宙別の評判</h2><b class="gold">恒久売上ボーナス ＋'+score()+'％</b><div id="armies"></div><p>丼をタップして撃退するたび、評判＋1・売上＋'+endorsement()+'％。周回後も有効。</p><small>累計100杯で侵略解禁。侵略中は最大45秒間、売上−35％。時間切れでも評判は維持。次の襲来は6〜10分後。閉店中は新たな侵略なし。</small>'
   factions.forEach((f,i)=>{
    const row=document.createElement('div'),c=document.createElement('canvas')
    row.className='army';icon(c,f[2])
-   row.innerHTML='<div><b>'+f[0]+'軍</b><small>要 '+Math.ceil(f[3]/(a.special===2?2:1))+'回</small></div><div>評判 '+a.rep[i]+'<small class="mint">売上 +'+a.rep[i]*3+'%</small></div>'
+   row.innerHTML='<div><b>'+f[0]+'軍</b><small>要 '+Math.ceil(f[3]/defense())+'回</small></div><div>評判 '+a.rep[i]+'<small class="mint">売上 +'+a.rep[i]*endorsement()+'%</small></div>'
    row.prepend(c);$('armies').append(row)
   })
  }

@@ -288,3 +288,7 @@ body:not([data-era=shop]):not([data-era=robot]) .meter[data-kind=practice]{--pai
  #meterDetails .army canvas{display:none}
  #meterDetails .army small{font-size:12px}
 }
+#gifts .gift>b{display:inline-block;margin-left:8px;font-size:13px}
+#gifts .gift small{display:block;line-height:1.55}
+.giftFoot{position:sticky;bottom:-24px;background:var(--paper);padding:8px 0 12px}
+.giftFoot #confirmGift{width:100%;margin:0;white-space:normal}
