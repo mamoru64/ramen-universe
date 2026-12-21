@@ -116,4 +116,4 @@ main{gap:7px;padding-bottom:9px}
 
 #aroma{pointer-events:none;image-rendering:auto;z-index:-1}
 #serve:not(.still):active #aroma{transform:scale(1.035)}
-#serve.doom #aroma,#serve.still #aroma{display:none}
+#serve.doom #aroma{display:none}

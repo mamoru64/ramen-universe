@@ -3,7 +3,7 @@ const kitchen=(()=>{
  const area=$('serve'),belt=$('line'),sky=$('rain')
  const media=matchMedia('(prefers-reduced-motion: reduce)')
  const moving=()=>a.motion??!media.matches
- let ctx,W,H,sw,sh,prev=0,clock=0,work=0,pulse=0,flow=0,load=0,skyClock=0,lastStage=-1
+ let ctx,W,H,sw,sh,prev=0,clock=0,work=0,pulse=0,flow=0,load=0,skyClock=0,lastStage=-1,lastScore=-1
  const orders=[],drops=[]
  const ink='#24172a',white='#fff3d6',silver='#adbec9',steel='#56627a',orange='#fa8b23',yellow='#ffdb58',red='#ea3724',aqua='#6dfaec'
  const skins=[
@@ -155,12 +155,16 @@ const kitchen=(()=>{
   if(fin)return
   requestAnimationFrame(run)
   if(!W||document.hidden||now-prev<40)return
+  const score=taste()
   if(!moving()){
-   if(lastStage!==currentKitchen){draw();lastStage=currentKitchen}
+   prev=now
+   if(lastStage!==currentKitchen||lastScore!==score){
+    draw();bowlFX.draw(0,score);lastStage=currentKitchen;lastScore=score
+   }
    return
   }
   const dt=Math.min(.1,(now-prev)/1000);prev=now;clock+=dt
-  bowlFX.draw(dt)
+  bowlFX.draw(dt,score)
   if(clock>=load){
    const v=rate()
    flow=v<=2000000n?Number(v)/1e6:2+Math.log10(Number(v.toString().slice(0,3))/100*10**Math.min(16,v.toString().length-7)/2)*.32

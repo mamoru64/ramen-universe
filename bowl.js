@@ -7,7 +7,7 @@ const bowlFX=(()=>{
   ['#d7faff','#83ffff'],['#ffe0c4','#ff8c48'],['#f0dbff','#ff99ee'],['#72ccef','#54ddff']
  ]
  const tau=Math.PI*2
- let splash=-10,time=0,count=0
+ let splash=-10,time=0,count=0,shine=null
  const wisps=[[99,104,87,.6],[137,110,77,3],[168,112,94,1.9],[212,106,74,4.8]]
  const oil=[[75,112],[95,101],[110,123],[143,135],[155,119],[164,132],[176,124],[183,136],[214,126],[222,109],[127,110],[159,109]]
  function haze(x,y,r,color,strength){
@@ -27,29 +27,70 @@ const bowlFX=(()=>{
   }
   pen.closePath();pen.fill()
  }
+ // Carry each bend upward with the vapor. Adjacent translucent ribbons
+ // share a centerline but spread and twist independently near the top.
  function steam(x,y,length,seed,tone,boost){
-  const age=time*(.27+.015*seed),height=length*(1+.065*Math.sin(age*4+seed))
-  const path=new Path2D()
-  for(let j=0;j<=42;j++){
-   let p=j/42
-   const wave=Math.sin(9*p-age*6+seed)+.45*Math.sin(15*p-age*8+seed*.6)
-   let u=x+(2+6*p)*wave+6*p*Math.sin(seed+time*.8)
-   if(currentKitchen===4)u+=(164-u)*p*p*.84
-   path.lineTo(u,y-height*p)
-  }
+  const phase=time*(1.65+.11*seed)+seed
+  const height=length*(1+.09*Math.sin(phase*.7)+boost*.1)
   const grad=pen.createLinearGradient(0,y,0,y-height)
   grad.addColorStop(0,tone+'00')
-  grad.addColorStop(.19,tone+'cc')
-  grad.addColorStop(.52,tone+'94')
+  grad.addColorStop(.15,tone+'cc')
+  grad.addColorStop(.46,tone+'a6')
+  grad.addColorStop(.8,tone+'55')
   grad.addColorStop(1,tone+'00')
-  pen.strokeStyle=grad;pen.lineJoin='round';pen.lineCap='round'
-  const intensity=.81+.28*Math.sin(time*1.8+seed)+boost*.44
-  for(const [size,alpha] of [[13,.045],[8,.09],[4,.145],[1.6,.23]]){
-   pen.lineWidth=size;pen.globalAlpha=alpha*intensity;pen.stroke(path)
+  pen.fillStyle=grad
+  const intensity=.92+.14*Math.sin(phase)+boost*.35
+  const center=[],width=[]
+  for(let j=0;j<=40;j++){
+   const p=j/40,wave=phase-9*p
+   const drift=Math.sin(wave)+.32*Math.sin(1.71*wave+seed)+.6*Math.sin(time*1.15-3*p)
+   let u=x+(1.8+13*p)*drift
+   if(currentKitchen===4)u+=(164-u)*p*p*.86
+   center.push(u)
+   width.push((1.6+6*p)*(1+.36*Math.sin(phase*1.42-13*p)))
+  }
+  for(const [spread,alpha] of [[2.3,.055],[1.55,.09],[.96,.14],[.52,.16],[.23,.14]]){
+   pen.beginPath()
+   for(let j=0;j<=40;j++)pen.lineTo(center[j]-width[j]*spread,y-j*height/40)
+   for(let j=40;j>=0;j--)pen.lineTo(center[j]+width[j]*spread,y-j*height/40)
+   pen.closePath();pen.globalAlpha=alpha*intensity;pen.fill()
+  }
+  for(let i=0;i<3;i++){
+   const p=(phase/tau+i/3)%1
+   haze(center[Math.round(40*p)],y-height*p,5+13*p,tone,.19*Math.sin(p*Math.PI)*intensity)
   }
  }
- function draw(dt){
+ function broth(stage,tone,power){
+  const cy=stage===4?118:114,span=stage>=5?57:86
+  const cx=stage>=5?124:147
+  const pulse=.91+.09*Math.sin(time*2.4)
+  pen.save()
+  pen.translate(cx,cy);pen.scale(1,.43)
+  haze(0,0,span*1.23,tone,(.035+.29*power)*pulse)
+  pen.restore()
+  // Follow the front lip, stopping where the bowl dissolves.
+  const start=stage>=5?1.42:.22
+  pen.beginPath()
+  pen.ellipse(147,cy,stage===4?81:87,stage===4?28:32,0,start,Math.PI-.24)
+  pen.strokeStyle=tone;pen.lineCap='round'
+  for(const [width,opacity] of [[10,.065],[5,.12],[1.3,.5]]){
+   pen.globalAlpha=opacity*power*pulse;pen.lineWidth=width;pen.stroke()
+  }
+  for(let i=0;i<16;i++){
+   const strength=Math.min(1,Math.max(0,power*16-i))
+   if(!strength)break
+   const p=(time*(.25+.035*(i%4))+i*.618)%1
+   const x=cx+span*.94*Math.sin(2.4*i+.4)+4*Math.sin(p*5+i)
+   const y=cy+9*Math.cos(i*4)-p*(23+36*power)
+   star(x,y,strength*(1.6+2.4*power)*Math.sin(Math.PI*p)**2,i%3?tone:'#ffdc79')
+  }
+ }
+ function draw(dt,score){
   time+=dt
+  // A soft shoulder keeps the toppings readable even after many resets.
+  const points=Math.max(0,score-40),target=points/(points+125)
+  if(shine===null||!dt)shine=target
+  else shine+=(target-shine)*(1-Math.exp(-dt*4))
   pen.clearRect(0,0,300,200)
   const stage=Math.max(0,currentKitchen),[mist,tone]=palettes[stage],age=time-splash
   const boost=Math.max(0,1-age/.88)
@@ -60,6 +101,7 @@ const bowlFX=(()=>{
    steam(x,stage===4?y+5:y,h,seed,mist,boost)
   }
   pen.globalCompositeOperation='lighter'
+  broth(stage,tone,shine)
   const light=(time*.27)%1
   for(let j=0;j<oil.length;j++){
    let [x,y]=oil[j]
@@ -67,14 +109,14 @@ const bowlFX=(()=>{
    y+=stage===4?5:0
    const b=Math.sin(time*3+j*7)*.5+.5
    const gleam=Math.max(0,1-Math.abs((x-60)/175-light)*7)
-   haze(x,y,4+3*b,tone,.08+.14*b+.32*gleam)
+   haze(x,y,4+3*b+4*shine,tone,.06+.12*b+.27*gleam+.22*shine)
    pen.globalAlpha=.22+.7*b;pen.fillStyle='#fff4b8'
    pen.fillRect(x-1+Math.round(b),y,1+Math.round(b*3),.8)
-   star(x,y,(3.2+1.1*b)*gleam,tone)
+   star(x,y,(2.6+1.1*b+4*shine)*gleam,tone)
   }
   const glow=(1+Math.sin(time*2.1))*.5
-  haze(egg[0],egg[1],14,tone,.06+.16*glow+.22*boost)
-  star(egg[0]-6,egg[1]-4,5.5*Math.pow(glow,5),tone)
+  haze(egg[0],egg[1],14+6*shine,tone,.06+.16*glow+.22*boost+.18*shine)
+  star(egg[0]-6,egg[1]-4,(4+4*shine)*Math.pow(glow,5),tone)
   if(boost){
    const cx=112+count%4*22
    for(let i=0;i<9;i++){
@@ -86,5 +128,5 @@ const bowlFX=(()=>{
   }
   pen.globalAlpha=1;pen.globalCompositeOperation='source-over'
  }
- return {draw,tap(){if(time-splash>.18){splash=time;count++}},clear(){pen.clearRect(0,0,300,200)}}
+ return {draw,tap(){if(time-splash>.18){splash=time;count++}},clear(){splash=-10;shine=null;pen.clearRect(0,0,300,200)}}
 })()
