@@ -144,13 +144,14 @@ const limits=()=>[24,16,8].map((n,i)=>Math.max(a.ops[i],n+[11,8,4][i]*a.loop+5*a
 const hours=()=>24+8*a.perks[5]
 const isBuild=k=>k==='g'||k==='shop'
 const lane=k=>isBuild(k)?0:1
-const slots=l=>1+a.perks[l+2]+(l?0:2*a.ranks[0])
+const slots=l=>1+a.perks[l+2]+(l?evolution.extraSlots():2*a.ranks[0])
 const speed=l=>(1+.5*a.perks[l])*(1+a.ranks[l])
 const occupied=l=>a.jobs.filter(j=>lane(j.k)===l).length
 function duration(k,i,n){
  if(!a.loop||k==='perks')return 0
+ n=evolution.paid(k,i,n)
  const seconds=k==='g'?3+2*i:k==='shop'?10+5*i:k==='ops'?5+4*i:8+3*i
- return Math.ceil(1000*(seconds+Math.min(120,2*n))/speed(lane(k)))
+ return Math.ceil(1000*(seconds+Math.min(120,2*n))/speed(lane(k))/(isBuild(k)?evolution.artisan():1))
 }
 function clockText(ms){
  const s=Math.ceil(Math.max(0,ms)/1000)
@@ -158,7 +159,7 @@ function clockText(ms){
 }
 function perkValue(i,v){
  if(i<2)return '×'+(1+.5*v)*(1+a.ranks[i])
- if(i<4)return (1+v+(i===2?2*a.ranks[0]:0))+'枠'
+ if(i<4)return (1+v+(i===2?2*a.ranks[0]:evolution.extraSlots()))+'枠'
  return i===4?'各＋'+5*v+'段':(24+8*v)+'時間'
 }
 function researchName(i,n){
@@ -184,7 +185,7 @@ function rate(g=a.g,t=taste(),store=a.shop){
  }
  const n=store[0]+store[1]
  const bonuses=BigInt(100+lotBonus(a.ranks[3]))*BigInt(100+branchTotal())*BigInt(100+repeat(t))*BigInt(100+stamps(g))
- return base*halfUnits()*bonuses*pow(5,n)/(2n*100n**4n*pow(4,n))
+ return (a.supportUntil?2n:1n)*base*halfUnits()*bonuses*pow(5,n)/(2n*100n**4n*pow(4,n))
 }
 function showRate(v){
  let b=v/scale,dec=String(v%scale).padStart(6,'0').slice(0,3).replace(/0+$/,'')
@@ -236,13 +237,15 @@ const selected=[0,0,0],scroll={}
 const page=()=>pages[tab][selected[tab]]
 let bulk=1,previewPrice=null
 function cost(k,i,n){
- const base=BigInt(groups[k][i][2])
- if(k==='g'){const d=pow(50,n);return ((base*pow(59,n)+d-1n)/d)*900n}
+ n=evolution.paid(k,i,n)
+ const base=BigInt(groups[k][i][2]),unit=9n*BigInt(100-evolution.discount(k))
+ if(k==='g'){const d=pow(50,n);return ((base*pow(59,n)+d-1n)/d)*unit}
  const factor=k==='ops'?[3,4,12][i]:k==='shop'?16:k==='food'?10:[30,30,100,100,80,50][i]
- return base*pow(factor,n)*900n
+ return base*pow(factor,n)*unit
 }
 function updateTimers(){
  const now=Date.now()
+ if($('copyClock'))$('copyClock').textContent='自己増殖まで '+clockText(a.nextCopy-now)
  for(const e of $('list').querySelectorAll('[data-until]')){
   const label=clockText(Number(e.dataset.until)-now)
   if(e.textContent!==label)e.textContent=label
@@ -271,6 +274,8 @@ function header(list,k,t){
   const note=document.createElement('div')
   note.innerHTML=({g:'この宇宙限定。節目ごとに生産量 ×1.5。',shop:'この宇宙限定。増席・拡張で自動提供を強化。',ops:'次の宇宙へ継承。調理は1段ごとに手作業 ×1.1。',food:'次の宇宙へ継承。ペアが揃うたびに相性＋'+2*recipePower()+'点。'})[k]
   if(k==='food'||k==='shop')note.innerHTML+='<div class="tasteSum">'+stats+'</div>'
+  if(isBuild(k)&&a.ranks[3])note.innerHTML+='<small class="mint" id="copyClock"></small>'
+  if(isBuild(k)&&evolution.stage(6))note.innerHTML+='<small>職人の魂　新規建設 ×'+evolution.artisan()+'</small>'
   top.append(note)
  }
  list.append(top)
@@ -294,7 +299,7 @@ function render(){
   let c=0n,ms=0
   for(let j=0;j<qty;j++){c+=cost(k,i,count+j);ms+=duration(k,i,count+j)}
   let desc='',gainLine='',effect=''
-  const next=a[k].slice();next[i]+=qty
+  const next=a[k].slice();next[i]+=qty+Number(qty>0&&evolution.split(k,i))
   if(locked)desc=k==='shop'?gear[i+1][0]+'で解放':i>=16?fmt(base)+'杯で解放':a.g[i-2]||i===3?gear[i-1][0]+'で解放':'前の設備で解放'
   else if(!qty)desc=info+'・上限到達'
   else if(k==='food'||(k==='shop'&&i>=2)){
@@ -314,9 +319,11 @@ function render(){
    if(k==='g'&&rank)effect='保有'+rank+'で生産 ×1.5'
   }
   const el=document.createElement('article')
-  const badge=(k==='g'?'×':'Lv.')+count+(limit===Infinity?'':'/'+limit)
+  const badge=(k==='g'?'×':'Lv.')+fmt(count)+(limit===Infinity?'':'/'+limit)
   el.innerHTML='<canvas></canvas><div><strong>'+(locked&&k==='g'?'？？？':name)+'</strong>'+(locked?'':'<i>'+badge+'</i>')+'<small class="'+(locked?'':'mint')+'">'+desc+'</small></div>'
   const details=el.querySelector('div')
+  if(!locked&&evolution.split(k,i))details.insertAdjacentHTML('beforeend','<small class="gold">初購入でもう1台</small>')
+  if(evolution.copies(k,i))details.insertAdjacentHTML('beforeend','<small class="mint">うち増殖 ＋'+fmt(evolution.copies(k,i))+'</small>')
   if(gainLine)details.insertAdjacentHTML('beforeend','<small class="mint gainLine">'+gainLine+'</small>')
   if(effect)details.insertAdjacentHTML('beforeend','<small class="gold rankHint">'+effect+'</small>')
   icon(el.firstChild,locked?'lock':sprite)
@@ -338,12 +345,12 @@ function render(){
     if(fin||!b.isConnected)return
     a.yen-=c;beep(660)
     if(ms){
-     a.jobs.push({k,i,left:qty,until:now+duration(k,i,count)})
+     const span=duration(k,i,count);a.jobs.push({k,i,left:qty,span,until:now+span})
      toast(name+' '+(isBuild(k)?'建設':'修行')+'開始！ '+clockText(ms))
     }else{
      const before=k==='perks'&&i<2?speed(i):0
      complete(k,i,qty)
-     if(before)for(const j of a.jobs)if(lane(j.k)===i)j.until=now+Math.ceil((j.until-now)*before/speed(i))
+     if(before)for(const j of a.jobs)if(lane(j.k)===i)rescale(j,now,before/speed(i))
     }
     render();save()
    }
@@ -355,6 +362,7 @@ function render(){
 }
 function complete(k,i,qty,silent=false){
  const t=taste(),count=a[k][i]
+ if(evolution.split(k,i))evolution.grant(k,i,1)
  a[k][i]+=qty
  if(silent)return
  const delta=taste()-t,row=groups[k][i]
@@ -371,7 +379,7 @@ function choose(i,j=selected[i]){
 }
 tabs.forEach((k,i)=>$(k).onclick=()=>choose(i))
 $('bulk').onclick=()=>{bulk=bulk===1?10:page()==='g'&&bulk===10?-1:1;$('bulk').textContent=bulk===-1?'節目まで':'購入 ×'+bulk;render()}
-$('serve').onclick=e=>{if(fin)return;beep(300+Math.random()*50);let now=Date.now();settle(last,now);last=now;if(fin)return;const v=tap();invasion.defend(now);gain(v);update();kitchen.feed(v,true);if(!kitchen.moving()||fin)return
+$('serve').onclick=e=>{if(fin)return;beep(300+Math.random()*50);let now=Date.now();settle(last,now);last=now;if(fin)return;const v=tap();evolution.cut(now,evolution.tapCut(),true);invasion.defend(now);gain(v);update();kitchen.feed(v,true);if(!kitchen.moving()||fin)return
 let p=document.createElement('span');p.className='pop';p.textContent='+'+fmt(v);p.style.left=38+Math.random()*14+'%';p.style.top='52%';$('serve').append(p);setTimeout(()=>p.remove(),900)}
 function sound(){ $('sound').innerHTML='<svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path d="'+(a.audio?'M16 8q4 4 0 8M19 5q7 7 0 14':'M16 9l6 6m0-6-6 6')+'"/></svg>';$('sound').setAttribute('aria-pressed',a.audio)}
 $('sound').onclick=()=>{a.audio=!a.audio;sound();beep(460);save()}
@@ -387,22 +395,26 @@ function reset(n,choice){
 }
 function specialMenu(next){
  const points=next?1:unspent(),chooseNow=next||(!fin&&points>0)
- modal('<h2>スペシャルスキル</h2><p>宇宙崩壊ごとに1点。新規習得かランクアップを選べます。すべての効果が次の宇宙でも続きます。</p><b class="gold">'+(chooseNow?(next?'今回の獲得 ＋1点':'未使用 '+points+'点'):'次の崩壊で ＋1点')+'　基礎提供力 ×'+mult(a.loop+Number(next))+'</b><div id="gifts"></div>'+(chooseNow?'<div class="giftFoot"><button class="buy" id="confirmGift" disabled>スキルを選択</button></div>':''))
+ modal('<h2>スペシャルスキル</h2><p>宇宙崩壊ごとに1点。新規習得かランクアップを選べます。全効果を継承。R3・5・10・20で節目能力が自動解放されます。</p><b class="gold">'+(chooseNow?(next?'今回の獲得 ＋1点':'未使用 '+points+'点'):'次の崩壊で ＋1点')+'　基礎提供力 ×'+mult(a.loop+Number(next))+'</b><div id="gifts"></div>'+(chooseNow?'<div class="giftFoot"><button class="buy" id="confirmGift" disabled>スキルを選択</button></div>':''))
  let choice=-1
  specials.forEach(([name,effect,story],i)=>{
   const r=a.ranks[i],b=document.createElement(chooseNow?'button':'div')
   b.className='gift'
-  b.innerHTML='<strong>'+name+'</strong><b class="gold">'+(r?'R'+r:'未習得')+' → R'+(r+1)+'</b>'+(r?'<small>現在　'+effect(r)+'</small>':'')+'<small class="mint">'+(r?'強化後':'習得時')+'　'+effect(r+1)+'</small><small>'+story+'</small>'
+  b.innerHTML='<strong>'+name+'</strong><b class="gold">'+(r?'R'+r:'未習得')+' → R'+(r+1)+'</b>'+(r?'<small>現在　'+effect(r)+evolution.details(i,r)+'</small>':'')+'<small class="mint">'+(r?'強化後':'習得時')+'　'+effect(r+1)+evolution.details(i,r+1)+'</small><small>'+story+'</small>'
+  if([3,5,10,20].includes(r+1))b.innerHTML+='<small class="gold">次のランクで節目能力を解放</small>'
   if(chooseNow){
    b.setAttribute('aria-pressed',false)
    b.onclick=()=>{
     choice=i
-    Array.from($('gifts').children).forEach((el,j)=>el.setAttribute('aria-pressed',j===i))
+    Array.from($('gifts').querySelectorAll('.gift')).forEach((el,j)=>el.setAttribute('aria-pressed',j===i))
     $('confirmGift').disabled=false
     $('confirmGift').textContent=name+' R'+(r+1)+(next?' で開店':' を習得')
    }
   }
-  $('gifts').append(b)
+  const info=document.createElement('details')
+  info.className='tierInfo'
+  info.innerHTML='<summary>'+name+'の節目能力</summary>'+evolution.levelText(i,r)+(i===3?'<small>増殖は価格・工期に影響なし。無料分は各10億台、改装は各20＋崩壊回数まで。留守中も夜間営業の上限まで進行。</small>':'')
+  $('gifts').append(b,info)
  })
  if(chooseNow)$('confirmGift').onclick=()=>{
   if(choice<0||next&&!fin)return
@@ -412,7 +424,9 @@ function specialMenu(next){
   if(fin)return
   const before=speed(choice<2?choice:0)
   a.ranks[choice]++
-  if(choice<2)for(const j of a.jobs)if(lane(j.k)===choice)j.until=now+Math.ceil((j.until-now)*before/speed(choice))
+  if(choice<2)for(const j of a.jobs)if(lane(j.k)===choice)rescale(j,now,before/speed(choice))
+  if(choice===3)a.nextCopy=Math.min(a.nextCopy||Infinity,now+evolution.period(a.ranks[3]))
+  if(choice===5)invasion.adjust(now)
   $('modal').close();render();update();save();toast(specials[choice][0]+' R'+a.ranks[choice]+' 発動！')
  }
 }
@@ -431,7 +445,8 @@ function ending(){
 const recipes=[
  ['鶏油の小仕込み','15分',900,450],
  ['燻製チャーシュー','2時間',7200,2400],
- ['夜通し炊きの豚骨','8時間',28800,7200]
+ ['夜通し炊きの豚骨','8時間',28800,7200],
+ ['追い鶏油','5分',300,150],['瞬間燻製','1分',60,30],['時間圧縮','30秒',30,15],['開闢の一滴','15秒',15,8]
 ]
 const prepYield=i=>rate()*BigInt(potFactor(a.ranks[4]))*BigInt(recipes[i][3])/scale
 function batchYield(b){
@@ -447,7 +462,7 @@ function showPrep(){
  $('batch').disabled=fin
  $('batch').classList.toggle('ready',!!ready)
  $('batchLabel').textContent=!b?'仕込みを選ぶ':ready?'仕込み完了！':prepTime()
- $('stamp').textContent='全店 +'+stamps()+'%'
+ $('stamp').textContent=a.supportUntil?'応援 ×2 '+clockText(a.supportUntil-Date.now()):'全店 +'+stamps()+'%'
  if($('remaining')&&b)$('remaining').textContent=ready?'仕込み完了。受け取れます。':'残り '+prepTime()
  if($('batchAmount')&&b)$('batchAmount').textContent=fmt(batchYield(b))+' 杯'
  if($('take'))$('take').disabled=!ready||fin
@@ -467,7 +482,8 @@ function openPrep(){
   showPrep();return
  }
  modal('<h2>次の仕込み</h2><p>'+(rate()?(a.ranks[4]?'時を煮込む釜 ×'+potFactor(a.ranks[4])+'　受け取るまでに自動提供が伸びると、報酬も増えます。':'仕込み中も通常営業。開始時の自動提供をもとに追加の杯数が決まります。'):'大寸胴などの設備を買うと仕込みを始められます。')+'</p><div id="recipes"></div><small>一度に一品。閉じている間も進み、完成後はいつでも受け取れます。</small>')
- recipes.forEach(([name,time,seconds],id)=>{
+ recipes.slice(0,3+evolution.stage(4)).reverse().forEach(([name,time,seconds],index)=>{
+  const id=2+evolution.stage(4)-index
   let button=document.createElement('button')
   button.className='recipe'
   button.disabled=!rate()
@@ -481,6 +497,10 @@ function openPrep(){
  })
 }
 $('batch').onclick=openPrep
+function rescale(j,now,factor){
+ j.until=now+Math.ceil((j.until-now)*factor)
+ j.span=j.span?Math.ceil(j.span*factor):duration(j.k,j.i,a[j.k][j.i])
+}
 // Calculate earnings at the rates actually in force between completions.
 function settle(from,now,offline=false){
  const stop=Math.min(now,from+hours()*3600000)
@@ -493,19 +513,34 @@ function settle(from,now,offline=false){
   if(to>cut&&!fin){const v=produce(to-cut);total+=v;gain(v,false)}
   cursor=to
  }
- while(!fin&&a.jobs.length){
-  const j=a.jobs.reduce((x,y)=>x.until<=y.until?x:y)
-  if(j.until>now)break
-  credit(j.until)
+ let born=0,completed=false
+ while(!fin){
+  const j=a.jobs.reduce((x,y)=>!x||y.until<x.until?y:x,null)
+  const pulse=a.ranks[3]&&a.nextCopy<=stop?a.nextCopy:Infinity
+  const at=Math.min(j?.until??Infinity,pulse,a.supportUntil||Infinity)
+  if(at>now)break
+  credit(at)
   if(fin)break
+  if(at===a.supportUntil){delete a.supportUntil;changed=true;continue}
+  if(at===pulse){
+   const n=evolution.grow()
+   born+=n
+   if(n)changed=true
+   a.nextCopy+=evolution.period(a.ranks[3])
+   continue
+  }
   complete(j.k,j.i,1,offline||j.left>1)
-  changed=true
-  if(--j.left)j.until+=duration(j.k,j.i,a[j.k][j.i])
-  else a.jobs.splice(a.jobs.indexOf(j),1)
+  changed=completed=true
+  if(--j.left){
+   j.span=duration(j.k,j.i,a[j.k][j.i])
+   j.until+=j.span
+  }else a.jobs.splice(a.jobs.indexOf(j),1)
  }
+ if(!fin&&a.nextCopy<=now)a.nextCopy=now+evolution.period(a.ranks[3])
  credit(now)
+ if(born&&!offline&&!fin)toast('無限ロット　自己増殖 ＋'+fmt(born))
  invasion.expire(now)
- if(changed&&!offline&&!fin){last=now;render();save()}
+ if(changed&&!offline&&!fin){last=now;if(completed||page()!=='perks')render();save()}
  return total
 }
 function tick(){
@@ -517,6 +552,6 @@ function tick(){
  if(!fin&&!a.raid&&now-lastTalk>13000&&a.n>0)talk()
  update()
 }
-meters.init()
+evolution.init(last);invasion.adjust(last);meters.init()
 if(a.log.length)voice();else talk();sound();let bonus=settle(a.t,last,true);if(a.n>=end)finish();else if(bonus>=1)toast('留守中に '+fmt(bonus)+' 杯提供！')
 render();save();setInterval(tick,150);setInterval(save,3000);addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{tick();save()})

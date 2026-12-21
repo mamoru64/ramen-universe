@@ -292,3 +292,16 @@ body:not([data-era=shop]):not([data-era=robot]) .meter[data-kind=practice]{--pai
 #gifts .gift small{display:block;line-height:1.55}
 .giftFoot{position:sticky;bottom:-24px;background:var(--paper);padding:8px 0 12px}
 .giftFoot #confirmGift{width:100%;margin:0;white-space:normal}
+.tierInfo{font-size:13px;margin:-3px 0 14px}
+.tierInfo summary{color:var(--gold);cursor:pointer;padding:5px 2px}
+.tierInfo small{display:block;margin:5px 0;line-height:1.5}
+#callRaid{display:block;width:100%;margin:6px 0;padding:8px 2px;font-size:14px}
+#callRaid:disabled{opacity:.65}
+#deadline{white-space:nowrap}
+.raidInfo .row{flex-wrap:wrap;gap:2px}
+.strips:has(>span:nth-child(10)){display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:2px}
+.strips:has(>span:nth-child(10))>span{height:5px}
+@container (width < 225px){
+ .raidInfo .row{font-size:11px}
+ .raidInfo .row #hostile{max-width:100%}
+}

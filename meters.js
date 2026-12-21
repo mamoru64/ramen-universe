@@ -42,11 +42,13 @@ const meters=(()=>{
    for(let r=1;r<j.left;r++)total+=duration(j.k,j.i,qty+r)
    return '<div class="task"><b>'+groups[j.k][j.i][0]+'</b><small>あと '+clockText(left)+(j.left>1?' ／ 残り'+j.left+'件<br>すべて完了まで '+clockText(total):'')+'</small></div>'
   })
-  const values=list.map(j=>1-(j.until-now)/duration(j.k,j.i,a[j.k][j.i]))
-  while(values.length<slots(l))values.push(null)
+  const values=list.map(j=>1-(j.until-now)/(j.span||duration(j.k,j.i,a[j.k][j.i])))
+  // Compact large teams without losing individual timers in the popover.
+  if(slots(l)>27&&values.length>26)values.splice(26,Infinity,Math.max(...values.slice(26)))
+  while(values.length<Math.min(27,slots(l)))values.push(null)
   fill(id,values)
   label(buttons[id],title+' '+list.map(j=>groups[j.k][j.i][0]+' あと'+clockText(j.until-now)).join('、'))
-  if(open===id)note(title,'<small>速度 ×'+speed(l)+'</small>'+(details.join('')||'<p>すべての枠が空いています。</p>'))
+  if(open===id)note(title,'<small>速度 ×'+speed(l)+(!l&&evolution.stage(6)?'・新規 ×'+evolution.artisan()+' 補正':'')+(slots(l)>27?'（27枠に集約）':'')+'</small>'+(details.join('')||'<p>すべての枠が空いています。</p>'))
  }
  function note(title,html){
   const value='<strong>'+title+'</strong>'+html
@@ -71,6 +73,7 @@ const meters=(()=>{
   if(open==='factions'){
    const key=a.rep.join('/')+'/'+a.ranks.join('/')
    if(key!==lastInfo){lastInfo=key;invasion.summary(body);place()}
+   invasion.refresh()
   }
  }
  function place(){
