@@ -69,6 +69,29 @@ const medals=(()=>{
  secret('rainbow','七色の師範代','全スペシャルスキルをR3以上にする')
  secret('spacePot','宇宙で店炊き','宇宙複製釜を100台保有する')
  secret('legion','機械の大行列','湯切りロボを1万台保有する','robot',10000)
+ // Rank is presentation metadata, derived independently of rewards and save order.
+ const metals=['bronze','silver','gold','platinum']
+ const rankNames=['銅','銀','金','プラチナ']
+ // Minimum goals for silver, gold and platinum, in the metric's own units.
+ const thresholds={
+  taps:[1000,10000,100000],bowls:[200000000,10n**18n,10n**100n],
+  auto:[10n**8n,10n**16n,10n**40n],batch:[50,100,1000],built:[10000,50000],
+  ops:[50,250,1000],food:[500,2000],taste:[1000,10000],
+  loops:[3,10,50],rank:[5,20,50],rep:[100,500,2000],wins:[50,100,1000],
+  counter:[1000,10000],foe:[10,100]
+ }
+ const individual={
+  pot:0,robot:0,factory:0,peace:1,album:1,types_4:1,streak_30:2,
+  bare:0,seven:0,balance:1,army:2,clone:1,all:2,lastSecond:1,one:1,
+  invite:0,pairs:2,even:2,rice:0,seats:0,crew:1,recipeBook:3,overnight:2,
+  mirror:1,rainbow:3,spacePot:2,legion:2
+ }
+ function rankOf([id,,,,key,goal]){
+  if(individual[id]!==undefined)return individual[id]
+  const levels=thresholds[key.startsWith('foe')?'foe':key]
+  return levels.filter(min=>goal>=min).length
+ }
+ const byRank=metals.map((_,rank)=>rows.filter(row=>rankOf(row)===rank))
  // Each medal gives one permanent, additive bonus within its category.
  const labels={hand:'手作業',auto:'自動提供',sale:'売上',pot:'仕込み報酬',build:'新規建設速度',train:'新規修行速度',guard:'侵略時の減収を軽減',strike:'迎撃力'}
  const kinds={taps:'hand',bowls:'sale',auto:'auto',pots:'auto',robot:'auto',factory:'auto',taste:'sale',food:'train',ops:'hand',batch:'pot',built:'build',rep:'sale',factions:'guard',album:'build',loops:'auto',rank:'train',types:'train',wins:'guard',counter:'hand',streak:'strike'}
@@ -168,7 +191,9 @@ const medals=(()=>{
   if(timerId||document.hidden||!b.queue.length)return
   const snack=$('medalSnack'),id=b.queue[0]
   const row=rows.find(r=>r[0]===id)
-  snack.innerHTML=glyph+'<span><small>'+(row?(row[1]===4?'隠し勲章を獲得！':'勲章を獲得！'):'これまでの記録を反映')+'</small>'+(row?row[2]+'<small>'+rewardText(row)+'</small>':id.slice(1)+'個の勲章を獲得！')+'</span>'
+  const rank=row?rankOf(row):null
+  snack.dataset.rank=row?metals[rank]:''
+  snack.innerHTML=glyph+'<span><small>'+(row?rankNames[rank]+' ・ '+(row[1]===4?'隠し勲章を獲得！':'勲章を獲得！'):'これまでの記録を反映')+'</small>'+(row?row[2]+'<small>'+rewardText(row)+'</small>':id.slice(1)+'個の勲章を獲得！')+'</span>'
   snack.hidden=false
   if(snack.showPopover&&!snack.matches(':popover-open'))snack.showPopover()
   timerId=setTimeout(()=>{
@@ -182,7 +207,7 @@ const medals=(()=>{
   pendingOnly=false
   const fresh=book().unread
   selected=fresh.length?rows.find(r=>r[0]===fresh.at(-1))[1]:0
-  modal('<div id="medalHead"><div class="row"><h2>勲章帳</h2><strong id="medalTotal"></strong><button id="medalClose" aria-label="勲章帳を閉じる">×</button></div><div id="medalTabs"></div><label class="awardFilter"><input type="checkbox" id="medalPending"> 未獲得のみ表示</label></div><details id="medalPerks"><summary>発動中の勲章ボーナス</summary><small id="medalStats"></small></details><div id="medalList"></div><small>獲得した勲章と最高記録は宇宙崩壊後も残ります。旧記録の撃退数は評判から保証できる最低回数を反映。建設数・連勝・迎撃タップ・仕込みの種類別記録は今回の更新から集計します。</small>')
+  modal('<div id="medalHead"><div class="row"><h2>勲章帳</h2><strong id="medalTotal"></strong><button id="medalClose" aria-label="勲章帳を閉じる">×</button></div><div id="rankTotals" aria-label="全称号のランク別獲得数"></div><div id="medalTabs"></div><label class="awardFilter"><input type="checkbox" id="medalPending"> 未獲得のみ表示</label></div><details id="medalPerks"><summary>発動中の勲章ボーナス</summary><small id="medalStats"></small></details><div id="medalList"></div><small>獲得した勲章と最高記録は宇宙崩壊後も残ります。ランクは達成条件の難しさを示します。隠し勲章のランクは獲得すると判明します。</small>')
   $('medalPending').onchange=e=>{pendingOnly=e.target.checked;refresh();$('modal').scrollTop=0}
   $('medalClose').onclick=()=>$('modal').close()
   sections.forEach((x,i)=>{
@@ -200,6 +225,11 @@ const medals=(()=>{
   $('medalStats').textContent=summary||'勲章を獲得すると効果が重なります。'
   const total=count()
   $('medalTotal').textContent=total+' / '+rows.length+' 獲得'
+  const breakdown=byRank.map((group,rank)=>{
+   const won=group.filter(([id])=>b.won[id]).length
+   return '<span data-rank="'+metals[rank]+'"><span class="rankTag">'+rankNames[rank]+'</span>'+won+' / '+group.length+'</span>'
+  }).reverse().join('')
+  if($('rankTotals').innerHTML!==breakdown)$('rankTotals').innerHTML=breakdown
   Array.from($('medalTabs').children).forEach((btn,i)=>{
    const group=rows.filter(r=>r[1]===i)
    const label=sections[i]+'<small>'+count(i)+' / '+group.length+'</small>'
@@ -213,7 +243,9 @@ const medals=(()=>{
    const target=BigInt(goal),v=earned?target:BigInt(b.best[key]||0)
    const pct=Number(v*10000n/target)/100
    const gauge=i===4?'':'<div class="medalGauge"><progress max="100" value="'+pct+'" aria-label="'+title+'"></progress><small>'+fmt(v)+' / '+fmt(target)+unit+'</small></div>'
-   return '<div class="award '+(earned?'earned':'')+'">'+glyph+'<div><strong>'+(hidden?'？？？？':title)+'</strong>'+(earned?'<b>獲得済</b>':'')+(hidden?'':'<small>'+desc+'</small>'+gauge+'<small class="prize">'+rewardText(row)+'</small>')+'</div></div>'
+   const rank=rankOf(row)
+   const badge=hidden?glyph:'<span class="rankBadge" data-rank="'+metals[rank]+'">'+glyph+'<span class="rankTag">'+rankNames[rank]+'</span></span>'
+   return '<div class="award '+(earned?'earned':'')+'">'+badge+'<div><strong>'+(hidden?'？？？？':title)+'</strong>'+(earned?'<b>獲得済</b>':'')+(hidden?'':'<small>'+desc+'</small>'+gauge+'<small class="prize">'+rewardText(row)+'</small>')+'</div></div>'
   }).join('')||'<p class="mint">この部門は全勲章を獲得済みです。</p>'
   if(viewKey!==html){$('medalList').innerHTML=html;viewKey=html}
   b.unread=b.unread.filter(id=>!current.some(r=>r[0]===id))

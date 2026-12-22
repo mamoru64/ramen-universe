@@ -351,3 +351,40 @@ test('fever: music only while audible, visible and within the 100-second window'
   assert.equal(stopped,3);assert($('fever').hidden)
  }finally{fever.stop()}
 `)
+test('medals: ranks for old saves, hidden spoilers, totals and filters',`
+ document.hidden=true;document.addEventListener=()=>{}
+ const awardTabs=$('medalTabs')
+ awardTabs.children=[];awardTabs.append=b=>awardTabs.children.push(b)
+ document.createElement=()=>({setAttribute(){},classList:{toggle(){}}})
+ a.medals.expanded=true
+ a.medals.won={first:true,master:true}
+ medals.init();$('medals').onclick()
+ assert.match($('rankTotals').innerHTML,/プラチナ<.span>0 . 13/)
+ assert.match($('rankTotals').innerHTML,/金<.span>1 . 33/)
+ assert.match($('medalList').innerHTML,/銅<.span><.span><div><strong>暖簾を出す/)
+ assert.match($('medalList').innerHTML,/金<.span><.span><div><strong>腕一本で一万杯/)
+ const awardRanks=[]
+ for(const tab of awardTabs.children){
+  tab.onclick()
+  const html=$('medalList').innerHTML
+  awardRanks.push(...html.matchAll(/data-rank="([a-z]+)"/g))
+ }
+ assert.equal(awardRanks.length,80)
+ assert.equal(($('medalList').innerHTML.match(/？？？？/g)||[]).length,20)
+ assert(!$('medalList').innerHTML.includes('data-rank'))
+ a.medals.won.rainbow=true;awardTabs.children[4].onclick()
+ assert.match($('medalList').innerHTML,/プラチナ<.span><.span><div><strong>七色の師範代/)
+ $('medalPending').onchange({target:{checked:true}})
+ assert(!$('medalList').innerHTML.includes('七色の師範代'))
+ Object.assign(a.medals.won,{bare:true,seven:true,balance:true,army:true,clone:true,all:true,lastSecond:true,one:true,invite:true,pairs:true,even:true,rice:true,seats:true,crew:true,recipeBook:true,overnight:true,mirror:true,spacePot:true,legion:true})
+ $('medalPending').onchange({target:{checked:false}})
+ assert.equal(($('medalList').innerHTML.match(/data-rank=/g)||[]).length,20)
+`,0)
+test('medals: platinum notification includes a rank label and medal color',`
+ const setTimeout=()=>1
+ a.medals.queue=['taps_1000000']
+ a.n=1n;medals.check()
+ assert.equal($('medalSnack').dataset.rank,'platinum')
+ assert.match($('medalSnack').innerHTML,/プラチナ ・ 勲章を獲得！/)
+ assert.match($('medalSnack').innerHTML,/百万回の麺上げ/)
+`,0)
