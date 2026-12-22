@@ -270,10 +270,9 @@ function header(list,k,t){
  const {craft,recipe,harmony}=breakdown()
  const stats='<strong>美味しさ '+fmt(t)+'点</strong>　次は'+nextGoal(t)+'点で再来店 +'+repeat(nextGoal(t))+'%<small>基本40 ＋ 設備'+craft+' ＋ 仕込み'+recipe+' ＋ 相性'+harmony+'</small>'
  if(tab===2){
-  top.innerHTML='<strong>永久スキル</strong>　購入時に発動<small>調理上限と夜間営業は今すぐ有効。建設と修行の時間・枠は2周目から。</small>'
   const b=document.createElement('button');b.className='gift'
   const active=specials.flatMap(([name],i)=>a.ranks[i]?[name+' R'+a.ranks[i]]:[])
-  b.innerHTML='<strong>スペシャルスキル ›</strong><small class="gold">'+(unspent()?'未使用 '+unspent()+'点':a.loop?'習得 '+active.length+'種':'宇宙崩壊で解放')+'</small><small>'+active.join(' ／ ')+'</small>'
+  b.innerHTML='<strong>スペシャルスキル ›</strong><small class="gold">'+(unspent()?'未使用 '+unspent()+'点':a.loop?'習得 '+active.length+'種':'宇宙崩壊で解放')+'</small>'
   b.onclick=()=>specialMenu(false);top.append(b)
  }else{
   const nav=document.createElement('div');nav.className='labTabs'
@@ -285,23 +284,32 @@ function header(list,k,t){
   })
   top.append(nav)
   const note=document.createElement('div')
-  note.innerHTML=({g:'この宇宙限定。節目ごとに生産量 ×1.5。',shop:'この宇宙限定。増席・拡張で自動提供を強化。',ops:'次の宇宙へ継承。調理は1段ごとに手作業 ×1.1。',food:'次の宇宙へ継承。ペアが揃うたびに相性＋'+2*recipePower()+'点。'})[k]
-  if(k==='food'||k==='shop')note.innerHTML+='<div class="tasteSum">'+stats+'</div>'
-  if(isBuild(k)&&a.ranks[3])note.innerHTML+='<small class="mint" id="copyClock"></small>'
-  if(isBuild(k)&&evolution.stage(6))note.innerHTML+='<small>職人の魂　新規建設 ×'+evolution.artisan()+'</small>'
+  note.className='menuNote'
+  note.textContent=({g:'節目で生産 ×1.5',shop:'改装は今周のみ',ops:'継承 · 手作業 ×1.1 / 段',food:'継承 · 相性 +'+2*recipePower()+'点 / 組'})[k]
+  if(k==='food'||k==='shop'){
+   const b=document.createElement('button')
+   b.className='tasteSum';b.textContent='美味しさ '+fmt(t)+'点 ⓘ'
+   b.onclick=()=>modal('<h2>美味しさ</h2>'+stats)
+   note.append(b)
+  }
+  if(isBuild(k)&&a.ranks[3])note.insertAdjacentHTML('beforeend','<small class="mint" id="copyClock"></small>')
+  if(isBuild(k)&&evolution.stage(6))note.insertAdjacentHTML('beforeend','<small>新規建設 ×'+evolution.artisan()+'</small>')
   top.append(note)
  }
- list.append(top)
+ if(list.firstChild)list.firstChild.replaceWith(top);else list.append(top)
 }
 function render(){
  const list=$('list'),y=list.scrollTop,k=page(),t=taste()
- list.innerHTML='';previewPrice=price()
+ // Keep purchase targets mounted between pointerdown and click.
+ if(list.dataset.page!==k){list.replaceChildren();list.dataset.page=k}
+ previewPrice=price()
+ let pos=1
  header(list,k,t)
  groups[k].forEach(([name,sprite,base,info],i)=>{
   if(k==='food'&&i%2===0){
-   const p=document.createElement('div');p.className='pairHeading'
-   p.textContent=pairNames[i/2]+'　相性 ＋'+2*recipePower()*Math.min(a.food[i],a.food[i+1])+'点'
-   list.append(p)
+   const p=list.children[pos++]||document.createElement('div');p.className='pairHeading'
+   p.innerHTML='<span>'+pairNames[i/2]+'</span><span>相性 ＋'+2*recipePower()*Math.min(a.food[i],a.food[i+1])+'点</span>'
+   if(!p.parentNode)list.append(p)
   }
   const locked=k==='shop'?i>=3&&!a.g[i+1]:k==='g'&&(i>=16?a.n<base:i>=3&&!a.g[i-1])
   const count=a[k][i],limit=k==='ops'?limits()[i]:k==='perks'?perks[i][4]:Infinity
@@ -311,7 +319,7 @@ function render(){
   const full=k!=='perks'&&a.loop&&occupied(lane(k))>=slots(lane(k))
   let c=0n,ms=0
   for(let j=0;j<qty;j++){c+=cost(k,i,count+j);ms+=duration(k,i,count+j)}
-  let desc='',gainLine='',effect=''
+  let desc='',gainLine='',effect='',summary=''
   const next=a[k].slice();next[i]+=qty+Number(qty>0&&evolution.split(k,i))
   if(locked)desc=k==='shop'?gear[i+1][0]+'で解放':i>=16?fmt(base)+'杯で解放':a.g[i-2]||i===3?gear[i-1][0]+'で解放':'前の設備で解放'
   else if(!qty)desc=info+'・上限到達'
@@ -319,43 +327,60 @@ function render(){
    const after=k==='food'?breakdown(next):breakdown(a.food,next)
    const extra=after.harmony-breakdown().harmony,under=invasion.active()
    desc=k==='food'?researchName(i,count):info
+   summary='味 +'+fmt(after.total-t)+' · +'+fmt(price(under,after.total)-price(under,t))+'円'
    gainLine='味 +'+(after.total-t)+'点'+(extra?'（相性 +'+extra+'込み）':'')+'　1杯 +'+fmt(price(under,after.total)-price(under,t))+'円'
    if(repeat(after.total)>repeat(t))effect='再来店 +'+repeat(t)+'% → +'+repeat(after.total)+'%'
   }else if(k==='ops'){
    desc=info+'・手作業 ×1.1 / 段'
+   summary='+'+showRate(hit(next)-hit())+'杯 / タップ'
    gainLine='1タップ '+showRate(hit())+' → '+showRate(hit(next))+'杯'
   }else if(k==='perks'){
+   summary=info+' '+perkValue(i,count+qty)
    desc=info+'　'+perkValue(i,count)+' → '+perkValue(i,count+qty)
   }else{
    const delta=(k==='g'?rate(next):rate(a.g,t,next))-rate()
+   summary=delta?'+'+showRate(delta)+'杯 / 秒':'自動 ×1.25 / 段'
    desc=k==='shop'&&!delta?'自動 ×1.25 / 段（設備稼働後）':(k==='shop'?'自動 ×1.25 / 段　':'')+'+'+showRate(delta)+' 杯/秒'
    if(k==='g'&&rank)effect='保有'+rank+'で生産 ×1.5'
   }
-  const el=document.createElement('article')
+  let el=list.children[pos++]
+  if(!el){
+   el=document.createElement('article')
+   el.innerHTML='<canvas></canvas><button class="itemInfo" type="button"><strong></strong><span></span><small class="mint"></small></button><button class="purchase" type="button"></button>'
+   list.append(el)
+  }
+  const [canvas,details,b]=el.children
+  const label=locked&&k==='g'?'？？？':name
   const badge=(k==='g'?'×':'Lv.')+fmt(count)+(limit===Infinity?'':'/'+limit)
-  el.innerHTML='<canvas></canvas><div><strong>'+(locked&&k==='g'?'？？？':name)+'</strong>'+(locked?'':'<i>'+badge+'</i>')+'<small class="'+(locked?'':'mint')+'">'+desc+'</small></div>'
-  const details=el.querySelector('div')
-  if(!locked&&evolution.split(k,i))details.insertAdjacentHTML('beforeend','<small class="gold">初購入でもう1台</small>')
-  if(evolution.copies(k,i))details.insertAdjacentHTML('beforeend','<small class="mint">うち増殖 ＋'+fmt(evolution.copies(k,i))+'</small>')
-  if(gainLine)details.insertAdjacentHTML('beforeend','<small class="mint gainLine">'+gainLine+'</small>')
-  if(effect)details.insertAdjacentHTML('beforeend','<small class="gold rankHint">'+effect+'</small>')
-  icon(el.firstChild,locked?'lock':sprite)
-  if(locked)el.className='locked'
-  else if(job)el.insertAdjacentHTML('beforeend','<span class="gold">'+(isBuild(k)?'建設中':'修行中')+'<small data-until="'+job.until+'"></small></span>')
-  else if(!qty)el.insertAdjacentHTML('beforeend','<span class="gold">極めた</span>')
+  const split=!locked&&evolution.split(k,i),copies=evolution.copies(k,i)
+  const hint=split?'初回 +1台':k==='g'&&rank?'次 '+rank+'台':k==='food'&&qty?desc:''
+  const lines=[desc,gainLine,effect,split&&'初購入でもう1台',copies?'うち増殖 ＋'+fmt(copies):''].filter(Boolean)
+  details.firstChild.textContent=label
+  details.children[1].innerHTML=locked?'解放条件':'<i>'+badge+'</i> '+hint
+  details.lastChild.textContent=locked?desc:summary||'上限到達'
+  details.setAttribute('aria-label',label+'の詳細 '+(locked?'':badge)+' '+lines.join(' '))
+  details.onclick=()=>modal('<h2>'+label+' '+(locked?'':badge)+'</h2>'+lines.map(line=>'<p>'+line+'</p>').join('')+(!locked&&qty?'<small>×'+qty+'　'+c.toLocaleString()+'円'+(ms?'　'+clockText(ms):'')+'</small>':''))
+  icon(canvas,locked?'lock':sprite)
+  el.classList.toggle('locked',locked)
+  b.disabled=true;b.onclick=null;b.title='';b.classList.remove('compactPrice')
+  delete b.dataset.cost;b.removeAttribute('aria-label')
+  if(locked)b.textContent='未解放'
+  else if(job)b.innerHTML=(isBuild(k)?'建設中':'修行中')+' <small data-until="'+job.until+'"></small>'
+  else if(!qty)b.textContent='極めた'
   else{
-   const b=document.createElement('button')
-   b.textContent=(qty>1?'×'+qty+' ':'')+'¥'+fmt(c)
+   const digits=String(c)
+   const amount=digits.length>=53?digits[0]+'.'+digits.slice(1,4)+'e'+(digits.length-1):fmt(c)
+   b.textContent=(qty>1?'×'+qty+' ':'')+'¥'+amount
+   b.classList.toggle('compactPrice',qty>1&&amount.length>=7)
    b.title=c.toLocaleString()+'円'
    if(ms)b.insertAdjacentHTML('beforeend','<small>'+(full?'空き待ち':clockText(ms))+'</small>')
-   if(full)b.disabled=true
-   else b.dataset.cost=c
+   if(!full)b.dataset.cost=c
    b.setAttribute('aria-label',name+'を'+qty+'回購入 '+b.title+(ms?' 所要 '+clockText(ms):''))
    b.onclick=()=>{
     if(fin||a.yen<c||full||!b.isConnected)return
     const now=Date.now()
     settle(last,now);last=now
-    if(fin||!b.isConnected)return
+    if(fin||!b.isConnected||b.disabled||b.dataset.cost!==String(c)||a[k][i]!==count)return
     a.yen-=c;beep(660)
     if(ms){
      const span=duration(k,i,count);a.jobs.push({k,i,left:qty,span,until:now+span})
@@ -367,9 +392,7 @@ function render(){
     }
     render();save()
    }
-   el.append(b)
   }
-  list.append(el)
  })
  list.scrollTop=y;update()
 }
@@ -409,13 +432,13 @@ function reset(n,choice){
 }
 function specialMenu(next){
  const points=next?1:unspent(),chooseNow=next||(!fin&&points>0)
- modal('<h2>スペシャルスキル</h2><p>宇宙崩壊ごとに1点。新規習得かランクアップを選べます。全効果を継承。R3・5・10・20で節目能力が自動解放されます。</p><b class="gold">'+(chooseNow?(next?'今回の獲得 ＋1点':'未使用 '+points+'点'):'次の崩壊で ＋1点')+'　基礎提供力 ×'+mult(a.loop+Number(next))+'</b><div id="gifts"></div>'+(chooseNow?'<div class="giftFoot"><button class="buy" id="confirmGift" disabled>スキルを選択</button></div>':''))
+ modal('<h2>スペシャルスキル</h2><p>崩壊ごとに1点。全効果を継承。R3・5・10・20で節目能力を解放。</p><b class="gold">'+(chooseNow?(next?'今回の獲得 ＋1点':'未使用 '+points+'点'):'次の崩壊で ＋1点')+'　基礎提供力 ×'+mult(a.loop+Number(next))+'</b><div id="gifts"></div>'+(chooseNow?'<div class="giftFoot"><button class="buy" id="confirmGift" disabled>スキルを選択</button></div>':''))
  let choice=-1
  specials.forEach(([name,effect,story],i)=>{
   const r=a.ranks[i],b=document.createElement(chooseNow?'button':'div')
   b.className='gift'
-  b.innerHTML='<strong>'+name+'</strong><b class="gold">'+(r?'R'+r:'未習得')+' → R'+(r+1)+'</b>'+(r?'<small>現在　'+effect(r)+evolution.details(i,r)+'</small>':'')+'<small class="mint">'+(r?'強化後':'習得時')+'　'+effect(r+1)+evolution.details(i,r+1)+'</small><small>'+story+'</small>'
-  if([3,5,10,20].includes(r+1))b.innerHTML+='<small class="gold">次のランクで節目能力を解放</small>'
+  const milestone=[3,5,10,20].includes(r+1)
+  b.innerHTML='<strong>'+name+'</strong><b class="gold">R'+r+' → R'+(r+1)+(milestone?' ★':'')+'</b><small class="mint">'+effect(r+1)+'</small>'
   if(chooseNow){
    b.setAttribute('aria-pressed',false)
    b.onclick=()=>{
@@ -427,7 +450,7 @@ function specialMenu(next){
   }
   const info=document.createElement('details')
   info.className='tierInfo'
-  info.innerHTML='<summary>'+name+'の節目能力</summary>'+evolution.levelText(i,r)+(i===3?'<small>増殖は価格・工期に影響なし。無料分は各10億台、改装は各20＋崩壊回数まで。留守中も夜間営業の上限まで進行。</small>':'')
+  info.innerHTML='<summary>'+name+'の詳細'+(milestone?' · 次で節目解放':'')+'</summary>'+(r?'<small>現在　'+effect(r)+evolution.details(i,r)+'</small>':'')+'<small>強化後　'+effect(r+1)+evolution.details(i,r+1)+'</small><small>'+story+'</small>'+evolution.levelText(i,r)+(i===3?'<small>増殖は価格・工期に影響なし。無料分は各10億台、改装は各20＋崩壊回数まで。留守中も夜間営業の上限まで進行。</small>':'')
   $('gifts').append(b,info)
  })
  if(chooseNow)$('confirmGift').onclick=()=>{

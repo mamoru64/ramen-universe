@@ -352,3 +352,63 @@ body:not([data-era=shop]):not([data-era=robot]) .meter[data-kind=practice]{--pai
 @media(max-width:365px){#medalTotal{font-size:13px}#medalTabs{gap:3px}#medalTabs button small{font-size:10px}}
 .awardFilter{display:flex;gap:5px;font-size:13px;align-items:center;margin-top:8px;cursor:pointer}
 .awardFilter input{width:16px;height:16px;margin:0;accent-color:var(--mint)}
+
+/* Keep every purchase target stationary across unlocks, jobs and level changes. */
+#list{container-type:inline-size;overflow-anchor:none}
+#list article{display:grid;grid-template-columns:auto minmax(0,1fr) 116px;gap:8px;height:92px;min-height:0;padding:0 2px;align-content:center}
+#list article button{width:100%;min-width:0;max-width:none;margin:0}
+#list article .itemInfo{display:grid;grid-template-rows:24px 22px 22px;grid-template-columns:minmax(0,1fr);height:68px;text-align:left;padding:0;border:none;box-shadow:none;clip-path:none;border-radius:0;background:none;color:var(--ink);font-size:13px;font-weight:600}
+#list .itemInfo>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:22px;margin:0}
+#list .itemInfo strong::before{content:'ⓘ';float:right;color:var(--soft);font:14px/22px system-ui;padding-left:3px}
+#list .itemInfo i{margin:0;padding:0 5px;line-height:19px}
+#list .itemInfo span{color:var(--soft);font-size:12px}
+#list .itemInfo small{font-size:13px}
+#list article .purchase{height:48px;padding:0 2px;white-space:nowrap;font-size:14px;line-height:18px;font-variant-numeric:tabular-nums}
+#list article .purchase small{display:block;line-height:15px}
+#list .menuNote,#list .menuNote small,#list .tasteSum,#list .pairHeading span,#batch span,.cash .gold{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#list .menuNote{font-size:12px;line-height:20px}
+#list .tasteSum{display:block;width:100%;color:var(--gold);font-weight:700;text-align:left;padding:4px 0;margin:3px 0 0}
+#list .pairHeading{display:flex;justify-content:space-between;gap:3px;line-height:18px}
+#list .gift{height:66px;margin:0;padding:4px 6px}
+#list .gift strong,#list .gift small{display:block;line-height:21px;white-space:nowrap;font-size:13px}
+#batch{height:44px;flex-shrink:0}
+.cash>*{min-width:0;white-space:nowrap}
+#gifts .gift{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:24px 40px;align-content:center;height:88px;margin:8px 0;padding:6px 8px;font-size:15px}
+#gifts .gift small{grid-column:1/-1;font-size:13px;line-height:20px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#gifts .gift strong,#gifts .tierInfo summary{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#modal .giftFoot #confirmGift{height:48px;padding:4px;font-size:14px}
+@container (max-width:350px){
+ #list article{grid-template-columns:minmax(0,1fr) 108px}
+ #list article canvas{display:none}
+}
+@container (max-width:270px){
+ #list article{height:132px;grid-template-columns:minmax(0,1fr);gap:3px}
+ #list article .purchase{height:44px}
+ #list .itemInfo strong{font-size:14px}
+ #list .pairHeading{display:grid;grid-template-rows:18px 18px;grid-template-columns:minmax(0,1fr);gap:0;padding:4px}
+}
+@media(max-width:740px){
+ #batch{height:34px;padding:3px 5px}
+ .cash .num{font-size:16px}
+}
+@media(max-width:370px){
+ #list .gift strong,#list .itemInfo small,#list .menuNote{font-size:11px}
+ #list article .purchase{font-size:13px}
+}
+#list article .purchase.compactPrice{font-size:12px}
+#modal p,#modal small{overflow-wrap:anywhere}
+/* Theme borders and typefaces must not move the upgrade list. */
+body[data-era] aside.panel{border-width:2px}
+body[data-era] aside .cash{height:64px;flex-shrink:0;padding-block:6px;line-height:1.2}
+body[data-era] aside .tabs{height:56px;flex-shrink:0}
+body[data-era] aside .tabs button{height:100%;padding-block:0}
+#list .labTabs button{height:38px;line-height:18px}
+@media(max-width:740px){
+ body[data-era] aside .cash{height:50px}
+ body[data-era] aside .tabs{height:44px}
+ #list .labTabs button{height:32px}
+}
+@media(max-width:580px){
+ body[data-era] aside .cash{height:72px;padding-block:5px}
+}
+#list article:last-child{border-bottom:1px solid transparent}
