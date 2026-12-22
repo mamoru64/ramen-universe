@@ -117,3 +117,16 @@ main{gap:7px;padding-bottom:9px}
 #aroma{pointer-events:none;image-rendering:auto;z-index:-1}
 #serve:not(.still):active #aroma{transform:scale(1.035)}
 #serve.doom #aroma{display:none}
+
+/* Floating list navigation: overlays the list so it takes no vertical space. */
+#listWrap{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+#listNav button{position:absolute;z-index:6;width:34px;height:44px;display:grid;place-items:center;padding:0;font-size:22px;line-height:1;color:var(--ink,inherit);background:color-mix(in srgb,var(--panel,#22233b) 86%,transparent);border:2px solid var(--edge,#545575);border-radius:var(--radius,8px);box-shadow:0 2px 6px #0006;backdrop-filter:blur(3px);touch-action:manipulation}
+#navPrev{left:2px;top:50%;margin-top:-22px}
+#navNext{right:2px;top:50%;margin-top:-22px}
+#navTop{right:2px;top:6px}
+#navBottom{right:2px;bottom:6px}
+#listNav button[disabled]{opacity:.35}
+@media(max-width:580px){
+#listNav button{width:30px;height:40px;font-size:20px}
+#navPrev,#navNext{margin-top:-20px}
+}
