@@ -1,6 +1,6 @@
 // Each record is a lifetime best. Decimal strings keep even late universes exact.
 const medals=(()=>{
- const sections=['営業','厨房','宇宙','隠し']
+ const sections=['営業','厨房','宇宙','撃退','隠し']
  const rows=[
   ['first',0,'暖簾を出す','ひとつの宇宙で提供','bowls',1,'杯'],
   ['street',0,'路地裏の行列','ひとつの宇宙で提供','bowls',100,'杯'],
@@ -26,42 +26,121 @@ const medals=(()=>{
   ['again',2,'十度目の閉店','宇宙を崩壊させる','loops',10,'回'],
   ['thirty',2,'ビッグバン常連客','宇宙を崩壊させる','loops',30,'回'],
   ['rank',2,'免許皆伝','スペシャルスキルの最高ランク','rank',20,''],
-  ['bare',3,'店主しかいない','生産設備ゼロで100杯を提供','bare',1],
-  ['seven',3,'確変、麺かため','丼を通算777回タップ','taps',777],
-  ['balance',3,'全部普通で','仕込み研究6種をすべて同じ段に揃える（各3段以上）','balance',1],
-  ['army',3,'昨日の敵は今日の常連','一度のタップで2勢力を同時に撃退','double',1],
-  ['clone',3,'発注した覚えがない','一種類の生産設備が1万台以上自己増殖','copies',10000],
-  ['all',3,'七つの暖簾','スペシャルスキル7種類をすべて習得','types',7]
+  ['bare',4,'店主しかいない','生産設備ゼロで100杯を提供','bare',1],
+  ['seven',4,'確変、麺かため','丼を通算777回タップ','taps',777],
+  ['balance',4,'全部普通で','仕込み研究6種をすべて同じ段に揃える（各3段以上）','balance',1],
+  ['army',4,'昨日の敵は今日の常連','一度のタップで2勢力を同時に撃退','double',1],
+  ['clone',4,'発注した覚えがない','一種類の生産設備が1万台以上自己増殖','copies',10000],
+  ['all',4,'七つの暖簾','スペシャルスキル7種類をすべて習得','types',7]
  ]
+ const series=(section,key,desc,unit,goals,names)=>{
+  goals.forEach((n,i)=>rows.push([key+'_'+n,section,names[i],desc,key,n,unit]))
+ }
+ series(0,'taps','丼をタップ','回',[1000,5000,30000,50000,100000,1000000],['湯切り千本ノック','右腕だけ太い','平ザル三万振り','指紋のない店主','腱まで家系','百万回の麺上げ'])
+ series(0,'bowls','ひとつの宇宙で提供','杯',[10n**18n,10n**50n,10n**100n],['宇宙の底が見えた','星の数では足りない','グーゴル杯完売'])
+ series(0,'auto','自動提供の最高記録','杯/秒',[10n**8n,10n**16n,10n**40n],['一億人同時入店','秒間一京の厨房','時間が麺に追いつかない'])
+ series(1,'batch','時間制の仕込みを受け取る','回',[50,100,500,1000],['仕込みは閉店後に','百日分の鶏油','寸胴と暮らす','千釜入魂'])
+ series(1,'built','自費で生産設備を完成','台',[1000,10000,50000],['厨房の不動産王','一万台の火加減','発注書が電話帳'])
+ series(1,'ops','調理の修行の合計','段',[250,1000],['ロットの支配者','平ザルの向こう側'])
+ series(1,'food','仕込み研究の合計','段',[500,2000],['継ぎ足しの系譜','出汁の博士号'])
+ series(1,'taste','美味しさの最高記録','点',[10000],['味覚の限界突破'])
+ series(2,'loops','宇宙を崩壊させる','回',[3,5,20,50,100],['三度目の創業','五代目創業者','宇宙の常連','半世紀分の終末','百回目も家系'])
+ series(2,'rank','スペシャルスキルの最高ランク','',[5,10,30,50],['一芸に秀でる','専業店主','一筋三十段','道を極めし者'])
+ series(2,'rep','宇宙評判の合計','',[500,2000],['星雲の行列','全次元口コミ一位'])
+ series(2,'types','習得したスペシャルスキル','種',[4],['四刀流'])
+ series(3,'wins','侵略勢力を通算撃退','回',[10,50,100,500,1000],['十戦錬磨','迎撃も通常営業','百戦の平ザル','銀河防衛本部','千客撃退'])
+ series(3,'counter','侵略中に丼をタップ','回',[1000,10000],['迎撃千本ノック','戦場の麺上げ'])
+ series(3,'streak','時間切れなしで連続撃退','戦',[30],['三十戦無敗'])
+ const enemies=['醤油','塩','味噌','二郎系']
+ const legends=['カエシの覇王','結晶次元の守り手','赤味噌星雲の英雄','極太麺の壁を越えて']
+ enemies.forEach((name,i)=>series(3,'foe'+i,name+'軍を撃退','回',[1,10,100],[name+'軍に初勝利',name+'軍の天敵',legends[i]]))
+ const secret=(id,title,desc,key=id,n=1)=>rows.push([id,4,title,desc,key,n])
+ secret('lastSecond','閉店間際の逆転','残り1秒以内に撃退する')
+ secret('one','一振りで帰れ','最初の1タップで1勢力以上を撃退する')
+ secret('invite','わざわざ呼びました','宣戦布告した戦いで全勢力を撃退する')
+ secret('pairs','二杯ずつどうぞ','同時襲来を10戦すべて撃退する','pairs',10)
+ secret('even','四方八方お得意様','4勢力をそれぞれ25回以上撃退する')
+ secret('rice','ライス専門店','大寸胴ゼロでライス炊飯器を10台保有する')
+ secret('seats','先に席だけ','生産設備ゼロでカウンターを増席する')
+ secret('crew','工事中も営業中','建設と修行を合わせて10件同時に進める')
+ secret('recipeBook','仕込み七変化','時間制の仕込みを全7種受け取る')
+ secret('overnight','寝る子は炊ける','夜通し炊きの豚骨を10回受け取る','batch2',10)
+ secret('mirror','工場の鏡合わせ','店内設備・ロボ・工場の品質を同じ段に揃える（各5段以上）')
+ secret('rainbow','七色の師範代','全スペシャルスキルをR3以上にする')
+ secret('spacePot','宇宙で店炊き','宇宙複製釜を100台保有する')
+ secret('legion','機械の大行列','湯切りロボを1万台保有する','robot',10000)
+ // Each medal gives one permanent, additive bonus within its category.
+ const labels={hand:'手作業',auto:'自動提供',sale:'売上',pot:'仕込み報酬',build:'新規建設速度',train:'新規修行速度',guard:'侵略時の減収を軽減',strike:'迎撃力'}
+ const kinds={taps:'hand',bowls:'sale',auto:'auto',pots:'auto',robot:'auto',factory:'auto',taste:'sale',food:'train',ops:'hand',batch:'pot',built:'build',rep:'sale',factions:'guard',album:'build',loops:'auto',rank:'train',types:'train',wins:'guard',counter:'hand',streak:'strike'}
+ const special={bare:'hand',seven:'hand',balance:'train',army:'strike',clone:'auto',all:'sale',lastSecond:'guard',one:'strike',invite:'guard',pairs:'strike',even:'sale',rice:'auto',seats:'build',crew:'build',recipeBook:'pot',overnight:'pot',mirror:'build',rainbow:'train',spacePot:'auto',legion:'auto'}
+ const bonusText=(key,n)=>key==='guard'?'侵略時の減収を'+n+'ポイント軽減':labels[key]+' ＋'+n+(key==='strike'?'':'％')
+ const totals={}
+ const bonus=key=>totals[key]||0
+ function tally(){
+  for(const key of Object.keys(labels))totals[key]=0
+  for(const row of rows)if(book().won[row[0]])totals[row[7]]+=row[8]
+ }
+ for(const row of rows){
+  const [id,section,,,key,goal]=row
+  const kind=special[id]||kinds[key]||(goal===100?'strike':goal===10?'guard':'sale')
+  const amount=kind==='strike'?1:kind==='guard'?(section===4?2:1):section===4?5:goal>=10000?4:goal>=100?2:1
+  row[7]=kind;row[8]=amount
+ }
+ const rewardText=row=>bonusText(row[7],row[8])
  const glyph='<svg viewBox="0 0 32 38" aria-hidden="true"><path fill="currentColor" stroke="none" d="M7 19h18l4 18-9-5-4 5-4-5-9 5z"/><circle cx="16" cy="15" r="13" fill="var(--coin)" stroke-width="2.5"/><path d="m16 6 2.6 5.5 6.1.8-4.5 4.3 1.2 6.1-5.4-3-5.4 3 1.2-6.1-4.5-4.3 6.1-.8z" fill="currentColor" stroke="none"/></svg>'
  const book=()=>a.medals
  const count=i=>rows.filter(([id,section])=>(i===undefined||i===section)&&book().won[id]).length
- let selected=0,timerId,shown='',viewKey=''
+ let pendingOnly=false,selected=0,timerId,shown='',viewKey=''
  function mark(){
   const btn=$('medals')
   btn.classList.toggle('new',!!book().unread.length)
   btn.setAttribute('aria-label','勲章 '+count()+' / '+rows.length+(book().unread.length?'　新着あり':''))
  }
  function init(){
-  const legacy=!a.medals&&(a.loop||a.n>0n||a.g.some(Boolean))
+  const legacy=!a.medals?.expanded&&(a.loop||a.n>0n||a.g.some(Boolean))
   a.medals??={best:{},won:{},unread:[],queue:[]}
+  const b=book()
+  if(!b.expanded){
+   // A pre-update save may include wins both before and after the double-reputation perk.
+   a.rep.forEach((rep,i)=>b.best['foe'+i]=String(Math.ceil(rep/(a.ranks[5]>=5?2:1))))
+   b.best.wins=String(sum(enemies.map((_,i)=>Number(b.best['foe'+i]))))
+   b.expanded=true
+  }
+  tally()
   $('medals').onclick=open
   document.addEventListener('visibilitychange',pump)
   check(legacy)
   mark();pump()
  }
- function add(key){
+ function add(key,n=1){
   const b=book().best
-  b[key]=String(BigInt(b[key]||0)+1n)
+  b[key]=String(BigInt(b[key]||0)+BigInt(n))
+ }
+ function victory(ids,battle,now,clear){
+  add('wins',ids.length)
+  for(const id of ids)add('foe'+id)
+  if(ids.length===2)add('double')
+  if(battle.until-now<=1000)add('lastSecond')
+  if(battle.taps===1)add('one')
+  if(clear){
+   if(battle.manual)add('invite')
+   if(battle.pair)add('pairs')
+   book().streak=(book().streak||0)+1
+  }
  }
  function check(legacy=false){
   const b=book()
   const stats={
-   bowls:a.loop?first*step**BigInt(a.loop-1):a.n,auto:rate()/scale,
+   bowls:a.loop?end/step:a.n,auto:rate()/scale,
    pots:a.g[0],robot:a.g[4],factory:a.g[5],taste:taste(),food:sum(a.food),ops:sum(a.ops),
    rep:sum(a.rep),factions:a.rep.filter(Boolean).length,album:(a.album||0)+1,
    loops:a.loop+Number(a.n>=end),rank:Math.max(...a.ranks),types:a.ranks.filter(Boolean).length,
    copies:(a.copies?.g||[]).reduce((max,n)=>Math.max(max,n||0),0),
+   streak:b.streak||0,even:Number(enemies.every((_,i)=>Number(b.best['foe'+i])>=25)),
+   rice:Number(!a.g[0]&&a.g[1]>=10),seats:Number(!a.g.some(Boolean)&&a.shop[0]>0),
+   crew:Number(a.jobs.length>=10),recipeBook:Number(recipes.every((_,i)=>b.best['batch'+i])),
+   mirror:Number(a.shop[2]>=5&&a.shop[2]===a.shop[3]&&a.shop[3]===a.shop[4]),
+   rainbow:Number(Math.min(...a.ranks)>=3),spacePot:Number(a.g[16]>=100),
    bare:Number(!a.g.some(Boolean)&&a.n>=100n),
    balance:Number(a.food[0]>=3&&a.food.every(n=>n===a.food[0]))
   }
@@ -77,17 +156,19 @@ const medals=(()=>{
    }
   }
   if(won.length){
+   tally()
    b.queue.push(...(legacy&&won.length>1?['+'+won.length]:won))
    mark();pump()
   }
   if($('medalList')&&$('modal').open&&(dirty||won.length||shown!==b.best.taps+'/'+b.best.batch))refresh()
+  return won.length>0
  }
  function pump(){
   const b=book()
   if(timerId||document.hidden||!b.queue.length)return
   const snack=$('medalSnack'),id=b.queue[0]
   const row=rows.find(r=>r[0]===id)
-  snack.innerHTML=glyph+'<span><small>'+(row?(row[1]===3?'隠し勲章を獲得！':'勲章を獲得！'):'これまでの記録を反映')+'</small>'+(row?row[2]:id.slice(1)+'個の勲章を獲得！')+'</span>'
+  snack.innerHTML=glyph+'<span><small>'+(row?(row[1]===4?'隠し勲章を獲得！':'勲章を獲得！'):'これまでの記録を反映')+'</small>'+(row?row[2]+'<small>'+rewardText(row)+'</small>':id.slice(1)+'個の勲章を獲得！')+'</span>'
   snack.hidden=false
   if(snack.showPopover&&!snack.matches(':popover-open'))snack.showPopover()
   timerId=setTimeout(()=>{
@@ -98,9 +179,11 @@ const medals=(()=>{
   },2600)
  }
  function open(){
+  pendingOnly=false
   const fresh=book().unread
   selected=fresh.length?rows.find(r=>r[0]===fresh.at(-1))[1]:0
-  modal('<div id="medalHead"><div class="row"><h2>勲章帳</h2><strong id="medalTotal"></strong><button id="medalClose" aria-label="勲章帳を閉じる">×</button></div><div id="medalTabs"></div></div><div id="medalList"></div><small>獲得した勲章と最高記録は宇宙崩壊後も残ります。タップと仕込みの受取は実績導入後から集計します。</small>')
+  modal('<div id="medalHead"><div class="row"><h2>勲章帳</h2><strong id="medalTotal"></strong><button id="medalClose" aria-label="勲章帳を閉じる">×</button></div><div id="medalTabs"></div><label class="awardFilter"><input type="checkbox" id="medalPending"> 未獲得のみ表示</label></div><details id="medalPerks"><summary>発動中の勲章ボーナス</summary><small id="medalStats"></small></details><div id="medalList"></div><small>獲得した勲章と最高記録は宇宙崩壊後も残ります。旧記録の撃退数は評判から保証できる最低回数を反映。建設数・連勝・迎撃タップ・仕込みの種類別記録は今回の更新から集計します。</small>')
+  $('medalPending').onchange=e=>{pendingOnly=e.target.checked;refresh();$('modal').scrollTop=0}
   $('medalClose').onclick=()=>$('modal').close()
   sections.forEach((x,i)=>{
    const btn=document.createElement('button')
@@ -112,7 +195,9 @@ const medals=(()=>{
  function refresh(){
   const b=book()
   shown=b.best.taps+'/'+b.best.batch
-  const current=rows.filter(r=>r[1]===selected)
+  const current=rows.filter(r=>r[1]===selected&&(!pendingOnly||!b.won[r[0]]))
+  const summary=Object.keys(labels).filter(k=>bonus(k)).map(k=>bonusText(k,bonus(k))).join(' ／ ')
+  $('medalStats').textContent=summary||'勲章を獲得すると効果が重なります。'
   const total=count()
   $('medalTotal').textContent=total+' / '+rows.length+' 獲得'
   Array.from($('medalTabs').children).forEach((btn,i)=>{
@@ -122,16 +207,17 @@ const medals=(()=>{
    btn.setAttribute('aria-pressed',i===selected)
    btn.classList.toggle('new',i!==selected&&group.some(([id])=>b.unread.includes(id)))
   })
-  const html=current.map(([id,i,title,desc,key,goal,unit])=>{
-   const earned=b.won[id],hidden=i===3&&!earned
+  const html=current.map(row=>{
+   const [id,i,title,desc,key,goal,unit]=row
+   const earned=b.won[id],hidden=i===4&&!earned
    const target=BigInt(goal),v=earned?target:BigInt(b.best[key]||0)
    const pct=Number(v*10000n/target)/100
-   const gauge=i===3?'':'<div class="medalGauge"><progress max="100" value="'+pct+'" aria-label="'+title+'"></progress><small>'+fmt(v)+' / '+fmt(target)+unit+'</small></div>'
-   return '<div class="award '+(earned?'earned':'')+'">'+glyph+'<div><strong>'+(hidden?'？？？？':title)+'</strong>'+(earned?'<b>獲得済</b>':'')+(hidden?'':'<small>'+desc+'</small>'+gauge)+'</div></div>'
-  }).join('')
+   const gauge=i===4?'':'<div class="medalGauge"><progress max="100" value="'+pct+'" aria-label="'+title+'"></progress><small>'+fmt(v)+' / '+fmt(target)+unit+'</small></div>'
+   return '<div class="award '+(earned?'earned':'')+'">'+glyph+'<div><strong>'+(hidden?'？？？？':title)+'</strong>'+(earned?'<b>獲得済</b>':'')+(hidden?'':'<small>'+desc+'</small>'+gauge+'<small class="prize">'+rewardText(row)+'</small>')+'</div></div>'
+  }).join('')||'<p class="mint">この部門は全勲章を獲得済みです。</p>'
   if(viewKey!==html){$('medalList').innerHTML=html;viewKey=html}
   b.unread=b.unread.filter(id=>!current.some(r=>r[0]===id))
   mark()
  }
- return {init,check,add}
+ return {init,check,add,bonus,victory}
 })()

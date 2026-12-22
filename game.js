@@ -128,7 +128,7 @@ a.ranks=specials.map((_,i)=>a.ranks?.[i]??(a.special===i?1:0))
 delete a.special
 const unspent=()=>a.loop-sum(a.ranks)
 const recipePower=()=>1+a.ranks[1]
-const defense=()=>1+a.ranks[2]
+const defense=()=>1+a.ranks[2]+medals.bonus('strike')
 const endorsement=()=>3*(1+a.ranks[5])
 const craftPoints=()=>qualityPoints(a.ranks[6])
 function breakdown(food=a.food,store=a.shop){
@@ -145,7 +145,7 @@ const hours=()=>24+8*a.perks[5]
 const isBuild=k=>k==='g'||k==='shop'
 const lane=k=>isBuild(k)?0:1
 const slots=l=>1+a.perks[l+2]+(l?evolution.extraSlots():2*a.ranks[0])
-const speed=l=>(1+.5*a.perks[l])*(1+a.ranks[l])
+const speed=(l,v=a.perks[l])=>(2+v)*(1+a.ranks[l])*(100+medals.bonus(l?'train':'build'))/200
 const occupied=l=>a.jobs.filter(j=>lane(j.k)===l).length
 function duration(k,i,n){
  if(!a.loop||k==='perks')return 0
@@ -158,7 +158,7 @@ function clockText(ms){
  return s>=60?Math.floor(s/60)+'分'+(s%60?s%60+'秒':''):s+'秒'
 }
 function perkValue(i,v){
- if(i<2)return '×'+(1+.5*v)*(1+a.ranks[i])
+ if(i<2)return '×'+speed(i,v)
  if(i<4)return (1+v+(i===2?2*a.ranks[0]:evolution.extraSlots()))+'枠'
  return i===4?'各＋'+5*v+'段':(24+8*v)+'時間'
 }
@@ -184,14 +184,14 @@ function rate(g=a.g,t=taste(),store=a.shop){
   base+=(unit===0.5?scale/2n:BigInt(unit)*scale)*BigInt(n)*pow(3,r)/(pow(2,r)*divisor)
  }
  const n=store[0]+store[1]
- const bonuses=BigInt(100+lotBonus(a.ranks[3]))*BigInt(100+branchTotal())*BigInt(100+repeat(t))*BigInt(100+stamps(g))
- return (a.supportUntil?2n:1n)*base*halfUnits()*bonuses*pow(5,n)/(2n*100n**4n*pow(4,n))
+ const bonuses=BigInt(100+medals.bonus("auto"))*BigInt(100+lotBonus(a.ranks[3]))*BigInt(100+branchTotal())*BigInt(100+repeat(t))*BigInt(100+stamps(g))
+ return (a.supportUntil?2n:1n)*base*halfUnits()*bonuses*pow(5,n)/(2n*100n**5n*pow(4,n))
 }
 function showRate(v){
  let b=v/scale,dec=String(v%scale).padStart(6,'0').slice(0,3).replace(/0+$/,'')
  return fmt(b)+(b<10000n&&dec?'.'+dec:'')
 }
-const hit=(ops=a.ops)=>boost(halfUnits()*scale/2n+rate()*8n/100n,sum(ops))*BigInt(1+2*a.ranks[2])
+const hit=(ops=a.ops)=>boost(halfUnits()*scale/2n+rate()*8n/100n,sum(ops))*BigInt(1+2*a.ranks[2])*BigInt(100+medals.bonus('hand'))/100n
 const price=(under=invasion.active(),t=taste())=>invasion.unit(900n+18n*BigInt(t-40),under)
 const level=()=>stages.findLastIndex(s=>s[0]<=a.n)
 function produce(ms){let z=rate()*BigInt(Math.max(0,Math.min(hours()*3600000,ms)))+BigInt(a.rem||0);a.rem=Number(z%(1000n*scale));return z/(1000n*scale)}
@@ -230,7 +230,7 @@ if((page()==='food'||page()==='shop')&&previewPrice!==price())return render()
 updateTimers()
 if(l!==seen){if(seen>=0)toast(name+'！');seen=l}
 showKitchen()
-medals.check()
+if(medals.check())return render()
 for(let b of $('list').querySelectorAll('button[data-cost]'))b.disabled=a.yen<BigInt(b.dataset.cost)||fin}
 const tabs=['equipment','training','quality']
 const pages=[['g','shop'],['ops','food'],['perks']]
@@ -365,6 +365,7 @@ function complete(k,i,qty,silent=false){
  const t=taste(),count=a[k][i]
  if(evolution.split(k,i))evolution.grant(k,i,1)
  a[k][i]+=qty
+ if(k==='g')medals.add('built',qty)
  if(silent)return
  const delta=taste()-t,row=groups[k][i]
  if(k==='food'&&delta>2*recipePower()*qty){
@@ -449,7 +450,7 @@ const recipes=[
  ['夜通し炊きの豚骨','8時間',28800,7200],
  ['追い鶏油','5分',300,150],['瞬間燻製','1分',60,30],['時間圧縮','30秒',30,15],['開闢の一滴','15秒',15,8]
 ]
-const prepYield=i=>rate()*BigInt(potFactor(a.ranks[4]))*BigInt(recipes[i][3])/scale
+const prepYield=i=>rate()*BigInt(potFactor(a.ranks[4]))*BigInt(recipes[i][3])*BigInt(100+medals.bonus('pot'))/(scale*100n)
 function batchYield(b){
  const floor=BigInt(b.amount),current=a.ranks[4]?prepYield(b.id):0n
  return current>floor?current:floor
@@ -476,7 +477,7 @@ function openPrep(){
   $('take').onclick=()=>{
    if(fin||a.batch!==b||Date.now()<b.until)return
    $('modal').close();delete a.batch
-   medals.add("batch")
+   medals.add("batch");medals.add("batch"+b.id)
    const v=batchYield(b)
    gain(v);update();save();beep(770)
    if(!fin)toast('仕込みで '+fmt(v)+' 杯追加！')

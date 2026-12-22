@@ -22,7 +22,8 @@ const invasion=(()=>{
  }
  const score=()=>a.rep.reduce((x,y)=>x+y,0)*endorsement()
  const active=(now=Date.now())=>!!a.raid&&now<a.raid.until
- const unit=(base,under=active())=>base*BigInt(100+score())*BigInt(under?65:100)/10000n
+ const penalty=()=>Math.max(0,35-medals.bonus('guard'))
+ const unit=(base,under=active())=>base*BigInt(100+score())*BigInt(100+medals.bonus('sale'))*BigInt(under?100-penalty():100)/1000000n
  const reward=()=>a.ranks[5]>=5?2:1
  const armies=()=>a.raid?.ids??(a.raid?[a.raid.id]:[])
  function schedule(now){
@@ -35,7 +36,7 @@ const invasion=(()=>{
  function expire(now){
   if(!a.raid||active(now))return
   const id=armies()[0]
-  schedule(a.raid.until);delete a.raid
+  a.medals.streak=0; schedule(a.raid.until);delete a.raid
   if(!fin){toast('撤退。売上回復');voice('時間切れだ。撤退するぞ。……次は開店前から並ぶ。',offset+id)}
  }
  function start(now,manual=false){
@@ -47,7 +48,7 @@ const invasion=(()=>{
    a.deck.splice(a.deck.indexOf(pick),1);ids.push(pick)
   }
   const id=ids[0]
-  a.raid={id,ids,hits:0,until:now+45000}
+  a.raid={id,ids,hits:0,until:now+45000,manual,pair:ids.length===2,taps:0}
   voice(manual?'侵略要請が届いたんだが、どういうことだ？':factions[id][6],offset+id);beep(170);save()
  }
  function check(now){
@@ -67,12 +68,14 @@ const invasion=(()=>{
   expire(now)
   const battle=a.raid
   if(!battle||fin)return
+  medals.add('counter')
+  battle.taps=(battle.taps??(battle.hits?1:0))+1
   battle.hits+=defense()
   if(kitchen.moving())$('enemy').animate([{transform:'translateX(4px) rotate(9deg)'},{transform:'translateX(-3px)'},{transform:'none'}],{duration:145})
   const won=armies().filter(i=>battle.hits>=factions[i][3])
   if(won.length){
-   if(won.length===2)medals.add("double")
    const left=armies().filter(i=>!won.includes(i))
+   medals.victory(won,battle,now,!left.length)
    if(left.length){battle.ids=left;battle.id=left[0]}
    else{delete a.raid;schedule(now)}
    for(const id of won)a.rep[id]+=reward()
@@ -98,6 +101,7 @@ const invasion=(()=>{
    $('hostile').textContent=ids.map(i=>factions[i][0]).join('＋')+'襲来！'
   }
   const hp=Math.max(...ids.map(i=>factions[i][3]))
+  $('raidLoss').textContent='売上 −'+penalty()+'%'
   $('deadline').textContent=Math.max(0,Math.ceil((until-Date.now())/1000))+'秒'
   $('remainingHits').textContent=(ids.length>1?'同時迎撃 ':'丼を')+'あと'+Math.ceil((hp-hits)/defense())+'回'
   $('resistance').style.width=(100*(1-hits/hp))+'%'
@@ -116,7 +120,7 @@ const invasion=(()=>{
  }
  function summary(container){
   const r=a.ranks[5],[lo,hi,cut]=evolution.raids(r)
-  container.innerHTML='<h2>宇宙別の評判</h2><b class="gold">恒久売上ボーナス ＋'+score()+'％</b>'+(r?'<small class="mint">のれん分け　自動提供 ＋'+branchTotal()+'％</small>':'')+(r>=3?'<button class="buy" id="callRaid">宣戦布告</button>':'')+'<div id="armies"></div><p>丼をタップして1勢力撃退で評判＋'+reward()+'・売上＋'+reward()*endorsement()+'％。周回後も有効。</p><small>100杯から襲来。最大45秒間、売上−35％。次は'+lo+'〜'+hi+'秒後。閉店中の新規襲来なし。'+(cut?'1勢力撃退で全作業を'+cut+'秒短縮。':'')+(r>=10?'2勢力を同時迎撃。':'')+(r>=20?'撃退後30秒間は自動提供2倍。':'')+'</small>'
+  container.innerHTML='<h2>宇宙別の評判</h2><b class="gold">恒久売上ボーナス ＋'+score()+'％</b>'+(r?'<small class="mint">のれん分け　自動提供 ＋'+branchTotal()+'％</small>':'')+(r>=3?'<button class="buy" id="callRaid">宣戦布告</button>':'')+'<div id="armies"></div><p>丼をタップして1勢力撃退で評判＋'+reward()+'・売上＋'+reward()*endorsement()+'％。周回後も有効。</p><small>100杯から襲来。最大45秒間、売上−'+penalty()+'％。次は'+lo+'〜'+hi+'秒後。閉店中の新規襲来なし。'+(cut?'1勢力撃退で全作業を'+cut+'秒短縮。':'')+(r>=10?'2勢力を同時迎撃。':'')+(r>=20?'撃退後30秒間は自動提供2倍。':'')+'</small>'
   if($('callRaid')){$('callRaid').onclick=declare;refresh()}
   factions.forEach((f,i)=>{
    const row=document.createElement('div'),c=document.createElement('canvas')

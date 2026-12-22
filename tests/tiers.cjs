@@ -49,3 +49,44 @@ test('medals: copies from non-contiguous equipment slots',`
  assert(a.medals.won.clone)
  assert.equal(a.medals.best.copies,'10000')
 `,10)
+test('medals: migrate reputation conservatively and restore bonuses once',`
+ document.hidden=true;document.addEventListener=()=>{}
+ r[5]=5;a.rep=[11,8,1,0];a.medals.best.taps='10000';a.medals.won.master=true
+ medals.init()
+ assert.equal(a.medals.best.wins,'11')
+ assert.equal(a.medals.best.foe0,'6')
+ assert(medals.bonus('hand')>=4)
+ const prior=hit()
+ medals.init();assert.equal(hit(),prior)
+ a.raid={id:0,hits:14,until:now+45000};invasion.defend(now)
+ assert.equal(a.rep[0],13);assert.equal(a.medals.best.wins,'12')
+ assert.equal(a.medals.best.foe0,'7')
+ assert.equal(a.medals.best.counter,'1')
+ assert.equal(a.medals.streak,1)
+ a.raid={id:3,hits:0,until:now};invasion.expire(now)
+ assert.equal(a.medals.streak,0)
+`)
+test('medals: two invaders count as two wins, one battle',`
+ document.hidden=true;r[2]=25;r[5]=10
+ a.raid={id:0,ids:[0,1],hits:0,until:now+45000,manual:true,pair:true}
+ invasion.defend(now);medals.check()
+ assert.equal(a.medals.best.wins,'2');assert.equal(a.medals.streak,1)
+ assert.equal(a.medals.best.pairs,'1')
+ assert(a.medals.won.army&&a.medals.won.invite&&a.medals.won.one)
+ assert.equal(a.medals.best.foe0,'1');assert.equal(a.medals.best.foe1,'1')
+ assert(defense()>26);assert(price(true)*100n>price(false)*65n)
+`)
+test('medals: all 100 unlock and affect actual calculations',`
+ document.hidden=true
+ a.g.fill(10000);a.shop.fill(10);a.food.fill(400);a.ops.fill(400);a.rep.fill(500);a.album=6
+ r.fill(50);a.n=end;a.jobs=Array(10).fill({});a.copies={g:[10000]}
+ const b=a.medals;b.streak=30
+ for(const k of ['taps','counter','built','wins','batch','pairs','foe0','foe1','foe2','foe3','bare','rice','seats','double','lastSecond','one','invite'])medals.add(k,1000000)
+ recipes.forEach((_,i)=>medals.add('batch'+i,10))
+ const initial=[rate(),hit(),price(),prepYield(0),speed(0),speed(1),defense()]
+ medals.check();medals.check()
+ assert.equal(Object.keys(b.won).length,100)
+ const after=[rate(),hit(),price(),prepYield(0),speed(0),speed(1),defense()]
+ after.forEach((x,i)=>assert(x>initial[i]))
+ assert(medals.bonus('guard')<35)
+`,100)
