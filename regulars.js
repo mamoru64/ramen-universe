@@ -200,6 +200,13 @@ function condOK(cond){
  }
  return true
 }
+// Unread badge on the book icon in the voice area: counts newly collected
+// lines until the book is opened. Persisted in the save like a.book.
+function bookBadge(){
+ const el=$('bookBadge');if(!el)return
+ const n=a.bookUnread||0
+ el.hidden=!n;el.textContent=n>99?'99+':n
+}
 function bookRegister(msg,n){
  if(!regulars[n])return
  a.book??={}
@@ -210,6 +217,7 @@ function bookRegister(msg,n){
  if(j<0||seen.includes(j))return
  const was=bookComplete(n)
  seen.push(j);a.book[n]=seen
+ a.bookUnread=(a.bookUnread||0)+1;bookBadge()
  if(!was&&bookComplete(n)&&typeof toast==='function')toast('常連図鑑コンプリート！ '+regulars[n].name+'　自動提供 +2%')
 }
 // Speak one line from regular i, strongly preferring unseen lines so a
@@ -273,28 +281,54 @@ function radarSVG(g){
  })
  return s+'</svg>'
 }
+const bookSections=[['最初の常連',0,5],['宇宙の常連',5,11],['条件付き常連',11,19]]
+function bookCard(g,i){
+ const met=bookMet(i),seen=bookSeen(i).length,total=bookLines(i).length
+ const card=document.createElement(met?'button':'div')
+ card.className='bookCard'+(met?'':' unknown')+(bookComplete(i)?' complete':'')
+ const photo=document.createElement('span');photo.className='bookPhoto'
+ const face=document.createElement('canvas');portrait(face,i);photo.append(face)
+ const name=document.createElement('b');name.textContent=met?g.name:'？？？'
+ card.append(photo,name)
+ if(met){
+  const dots=document.createElement('span');dots.className='bookDots'
+  for(let j=0;j<total;j++){const d=document.createElement('i');if(j<seen)d.className='on';dots.append(d)}
+  const sub=document.createElement('small');sub.textContent=seen+' / '+total
+  card.append(dots,sub)
+  if(bookComplete(i)){const st=document.createElement('span');st.className='bookStamp';st.textContent='★';card.append(st)}
+  card.onclick=()=>regularPage(i)
+ }else{
+  const sub=document.createElement('small');sub.className='bookHint';sub.textContent=g.hint||'まだ会っていない'
+  card.append(sub)
+ }
+ return card
+}
 function regularBook(){
+ a.bookUnread=0;bookBadge()
  const done=regulars.filter((g,i)=>bookLines(i).length&&bookComplete(i)).length
  const total=regulars.reduce((s,_,i)=>s+bookLines(i).length,0)
  const got=regulars.reduce((s,_,i)=>s+bookSeen(i).length,0)
- modal('<h2>常連図鑑</h2><small>画面を開いている時に聞いたセリフだけが記録されます ・ '+got+' / '+total+' ・ コンプリート '+done+'人（自動提供 +'+done*2+'%）</small><div id="bookGrid"></div><button class="small" id="toReviews">口コミ履歴</button>')
+ const pct=total?Math.round(got/total*100):0
+ modal('<div class="bookTop"><h2>常連図鑑</h2><small>画面を開いている時に聞いたセリフだけが記録されます</small>'
+  +'<div class="bookBar"><div style="width:'+pct+'%"></div></div>'
+  +'<small class="bookStats">セリフ '+got+' / '+total+'（'+pct+'%）・ コンプリート '+done+'人（自動提供 +'+done*2+'%）</small></div>'
+  +'<div id="bookBody"></div><button class="small" id="toReviews">口コミ履歴</button>')
  $('toReviews').onclick=()=>reviewHistory(true)
- regulars.forEach((g,i)=>{
-  if(!bookLines(i).length)return
-  const met=bookMet(i),card=document.createElement(met?'button':'div')
-  card.className='bookCard'+(met?'':' unknown')
-  const face=document.createElement('canvas');portrait(face,i)
-  const name=document.createElement('b');name.textContent=met?g.name:'？？？'
-  const sub=document.createElement('small')
-  sub.textContent=met?bookSeen(i).length+' / '+bookLines(i).length+(bookComplete(i)?' ★':''):(g.hint||'まだ会っていない')
-  card.append(face,name,sub)
-  if(met)card.onclick=()=>regularPage(i)
-  $('bookGrid').append(card)
- })
+ for(const [title,from,to] of bookSections){
+  const h=document.createElement('h3');h.className='bookSection';h.textContent=title
+  const grid=document.createElement('div');grid.className='bookGrid'
+  for(let i=from;i<to;i++)if(bookLines(i).length)grid.append(bookCard(regulars[i],i))
+  $('bookBody').append(h,grid)
+ }
 }
 function regularPage(i){
- const g=regulars[i],seen=bookSeen(i),lines=bookLines(i)
- modal('<h2>'+g.name+'</h2><div class="bookHead"><canvas id="bookFace"></canvas><div><b class="gold">いつもの注文：'+g.order+'</b><p>'+g.profile+'</p></div></div>'+radarSVG(g)+'<p class="bookReward">'+(bookComplete(i)?'★ コンプリート済み　自動提供 +2%':'セリフ '+seen.length+' / '+lines.length+'　コンプリートで自動提供 +2%')+'</p><div id="bookLines"></div><button class="small" id="toBook">図鑑に戻る</button>')
+ const g=regulars[i],seen=bookSeen(i),lines=bookLines(i),complete=bookComplete(i)
+ modal('<div class="bookPage">'+(complete?'<span class="bookStamp big">★<small>コンプリート</small></span>':'')
+  +'<h2>'+g.name+'</h2><div class="bookHead"><span class="bookPhoto big"><canvas id="bookFace"></canvas></span>'
+  +'<div><span class="bookOrder">いつもの注文：'+g.order+'</span><p>'+g.profile+'</p></div></div>'
+  +'<div class="bookRadar">'+radarSVG(g)+'</div>'
+  +'<p class="bookReward">'+(complete?'★ コンプリート済み　自動提供 +2%':'セリフ '+seen.length+' / '+lines.length+'　コンプリートで自動提供 +2%')+'</p>'
+  +'<div id="bookLines"></div></div><button class="small" id="toBook">図鑑に戻る</button>')
  portrait($('bookFace'),i)
  $('toBook').onclick=regularBook
  lines.forEach((l,j)=>{
