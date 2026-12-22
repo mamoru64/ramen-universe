@@ -1,5 +1,5 @@
 const fs=require('fs'),assert=require('node:assert/strict')
-const src=['evolution.js','invasion.js','medals.js','game.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n').split('evolution.init(last);')[0]
+const src=['evolution.js','fever.js','invasion.js','medals.js','game.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n').split('evolution.init(last);')[0]
 function test(name,body,loop=30,overrides={}){
  const data={n:'0',yen:'0',loop,g:[],log:[],t:1000000,...overrides}
  new Function('data','assert',`
@@ -16,7 +16,7 @@ r.fill(20);assert.equal(slots(1),3);assert.equal(cost('g',0,1),8100n);assert.equ
 assert.deepEqual([1,3,5,10,20,30].map(evolution.period),[60000,50000,40000,30000,20000,15000]);specialMenu(false);openPrep()`)
 test('split, mutation, cap',`r[3]=20;complete('g',0,1,true);assert.equal(a.g[0],2);Math.random=()=>0;evolution.grow();assert.deepEqual(a.g.slice(0,3),[3,1,0]);complete('g',1,1,true);assert.equal(a.g[1],3);a.g[15]=1;evolution.grow();assert.equal(a.g[16],0);evolution.grant('g',0,1e10);assert.equal(cost('g',0,a.g[0]),10800n);assert.equal(duration('g',0,a.g[0]),5000);a.shop[0]=1;evolution.grow();assert.equal(a.shop[0],2)`)
 test('shorten multiple items',`a.jobs=[{k:'g',i:0,left:4,until:now+3000},{k:'ops',i:0,left:2,until:now+5000}];evolution.cut(now,15000,true);assert.equal(a.g[0],3);assert.equal(a.ops[0],0);assert.equal(a.jobs[0].until,now+9000);evolution.cut(now,20000);assert.equal(a.ops[0],2);assert.equal(a.g[0],4);assert.equal(a.n,0n);assert.equal(a.jobs.length,0)`)
-test('double raid, support and cooldown',`r[5]=20;r[2]=30;a.g[0]=10;a.n=100n;a.jobs=[{k:'ops',i:0,left:10,until:now+5000}];a.nextRaid=now-1;invasion.check(now);assert.equal(new Set(a.raid.ids).size,2);invasion.defend(now);assert.equal(sum(a.rep),4);assert.equal(a.jobs.length,0);assert(!a.raid);assert(a.nextRaid>=now+15000&&a.nextRaid<=now+30000);let base=rate();let z=settle(now,now+60000,true);assert.equal(z,base*45n/scale);assert.equal(a.supportUntil,undefined);invasion.summary($('body'));$('callRaid').onclick();assert(a.raid);invasion.defend(Date.now());$('callRaid').onclick();assert(!a.raid)`)
+test('double raid, support and cooldown',`Math.random=()=>0.5;r[5]=20;r[2]=30;a.g[0]=10;a.n=100n;a.jobs=[{k:'ops',i:0,left:10,until:now+5000}];a.nextRaid=now-1;invasion.check(now);assert.equal(new Set(a.raid.ids).size,2);invasion.defend(now);assert.equal(sum(a.rep),4);assert.equal(a.jobs.length,0);assert(!a.raid);assert(a.nextRaid>=now+15000&&a.nextRaid<=now+30000);let base=rate();let z=settle(now,now+60000,true);assert.equal(z,base*45n/scale);assert.equal(a.supportUntil,undefined);invasion.summary($('body'));$('callRaid').onclick();assert(a.raid);invasion.defend(Date.now());$('callRaid').onclick();assert(!a.raid)`)
 test('offline 72h',`Math.random=()=>0.5;r[3]=30;a.perks[5]=6;a.g[0]=10;a.shop[1]=2;evolution.init(now);settle(now,now+72*3600000,true);assert.equal(a.g[0],1e9+10);assert.equal(a.shop[1],52);assert(a.n>0n);assert.equal(a.nextCopy,now+72*3600000+15000)`)
 test('legacy raid and offline boundary',`a.raid={id:0,hits:14,until:now+5000};invasion.defend(now);assert.equal(a.rep[0],1);assert(!a.raid);r[3]=5;a.g[0]=100;a.nextCopy=now+40000;settle(now,now+39999,true);assert.equal(a.g[0],100);settle(now+39999,now+40000,true);assert.equal(a.g[0],112);assert.equal(a.nextCopy,now+80000)`)
 test('single-tap multi-target damage',`r[5]=10;a.raid={id:0,ids:[0,3],hits:14,until:now+45000};invasion.defend(now);assert.equal(a.rep[0],2);assert.equal(a.raid.id,3);assert.equal(a.raid.hits,15);invasion.expire(now+45001);assert(!a.raid);assert.equal(a.rep[3],0)`)
@@ -293,3 +293,61 @@ test('timing: old queued orders keep their entire schedule after reload',`
 test('timing: first universe remains instant for all upgrades',`
  for(const k of Object.keys(groups))assert.equal(totalDuration(k,groups[k].length-1,500,5000),0)
 `,0)
+test('boss: exact 10x taps after skill rounding, saved target, 100s once',`
+ Math.random=()=>0;a.n=100n;a.nextRaid=now;a.perks[12]=5
+ invasion.check(now);assert(a.raid.boss)
+ assert.equal(a.raid.until,now+60000)
+ assert.equal(a.raid.targets[0],30)
+ a.raid=JSON.parse(JSON.stringify(a.raid))
+ for(let i=0;i<29;i++)invasion.defend(now)
+ assert(a.raid);assert(!a.feverUntil)
+ invasion.defend(now)
+ assert(!a.raid);assert.equal(a.feverUntil,now+100000);assert.equal(a.rep[0],1)
+ a.nextRaid=now+1;invasion.check(now+1);assert(!a.raid.boss)
+ assert.equal(a.raid.until,now+45001)
+`)
+test('boss: 15 percent boundary, timeout, no reward',`
+ a.n=100n;a.nextRaid=now;Math.random=()=>.15;invasion.check(now)
+ assert(!a.raid.boss);assert.equal(a.raid.until,now+45000)
+ invasion.expire(now+45000);a.nextRaid=now+45001;Math.random=()=>.149
+ invasion.check(now+45001);assert(a.raid.boss)
+ invasion.defend(a.raid.until);assert(!a.raid);assert(!a.feverUntil);assert.equal(sum(a.rep),0)
+`)
+test('boss: both armies must fall, support and fever expire separately',`
+ r[5]=20;a.g[0]=2;Math.random=()=>0;a.n=100n;a.nextRaid=now
+ invasion.check(now)
+ for(let i=0;i<150;i++)invasion.defend(now)
+ assert.equal(a.raid.ids.length,1);assert(!a.feverUntil)
+ for(let i=0;i<30;i++)invasion.defend(now)
+ assert(!a.raid);assert.equal(rate(),20n*halfUnits()*scale/2n*5n)
+ settle(now,now+30000,true);assert(!a.supportUntil);assert(a.feverUntil)
+ settle(now+30000,now+100000,true);assert(!a.feverUntil)
+`)
+test('fever: 10x production and revenue, never 100x, including overnight rollover',`
+ a.g[0]=2
+ const auto=rate(),manual=hit(),prep=prepYield(0),yen=price(false)
+ a.feverUntil=now+100000
+ assert.equal(rate(),auto*10n);assert.equal(hit(),manual*10n)
+ assert.equal(batchYield({id:0,amount:String(prep)}),prep*10n)
+ const queued={id:0,amount:String(prepBase(0))}
+ assert.equal(prepYield(0),prep*10n)
+ const output=settle(now,now+125000,true)
+ assert.equal(output,1025n);assert.equal(a.yen,1025n*yen)
+ assert.equal(batchYield(queued),prep);assert.equal(hit(),manual);assert.equal(rate(),auto)
+`,0)
+test('fever: music only while audible, visible and within the 100-second window',`
+ let notes=0,stopped=0
+ const param={setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}}
+ ctx={state:'running',currentTime:0,createGain:()=>({gain:{...param},connect(){},disconnect(){stopped++}}),createOscillator:()=>({frequency:param,connect(v){return v},start(){notes++},stop(){}})}
+ a.feverUntil=now+100000
+ try{
+  a.audio=false;fever.sync();assert.equal(notes,0)
+  a.audio=true;fever.sync();assert(notes>0)
+  fever.sync();assert.equal(stopped,0)
+  document.hidden=true;fever.sync();assert.equal(stopped,1)
+  document.hidden=false;fever.sync()
+  a.audio=false;fever.sync();assert.equal(stopped,2)
+  a.audio=true;fever.sync();a.feverUntil=now-1;fever.sync()
+  assert.equal(stopped,3);assert($('fever').hidden)
+ }finally{fever.stop()}
+`)
