@@ -23,7 +23,7 @@ const invasion=(()=>{
  const score=()=>famePercent(sum(a.rep))
  const active=(now=Date.now())=>!!a.raid&&now<a.raid.until
  const penalty=()=>Math.max(0,35-medals.bonus('guard')-2*a.perks[13])
- const unit=(base,under=active())=>base*BigInt(1000+sum(a.rep)*fameTenths())*BigInt(100+medals.bonus('sale'))*BigInt(under?100-penalty():100)/10000000n
+ const unit=(base,under=active())=>base*BigInt(1000+sum(a.rep)*fameTenths())*BigInt(100+medals.bonus('sale'))*BigInt(under?200-2*penalty():200)/20000000n
  const reward=()=>a.ranks[5]>=5?2:1
  const bossChance=0.15
  const target=i=>a.raid.targets?.[i]??factions[i][3]

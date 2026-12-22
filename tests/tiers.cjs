@@ -88,7 +88,7 @@ test('medals: all 100 unlock and affect actual calculations',`
  assert.equal(Object.keys(b.won).length,100)
  const after=[rate(),hit(),price(),prepYield(0),speed(0),speed(1),defense()]
  after.forEach((x,i)=>assert(x>initial[i]))
- assert(medals.bonus('guard')<35)
+ assert.equal(medals.bonus('guard'),14);assert.equal(medals.bonus('strike'),15);assert.equal(medals.bonus('auto'),94);assert.equal(medals.bonus('sale'),90)
 `,100)
 test('accelerated collapse targets and intermediate equipment thresholds',`
  assert.equal(end,10n**1874n)
@@ -387,4 +387,22 @@ test('medals: platinum notification includes a rank label and medal color',`
  assert.equal($('medalSnack').dataset.rank,'platinum')
  assert.match($('medalSnack').innerHTML,/プラチナ ・ 勲章を獲得！/)
  assert.match($('medalSnack').innerHTML,/百万回の麺上げ/)
+`,0)
+test('rank rewards: existing medals use the new rates once, including fractional guard',`
+ document.hidden=true;document.addEventListener=()=>{}
+ a.medals.expanded=true
+ const won=a.medals.won
+ for(const [id,amount] of [['hand',2],['taps_1000',4],['master',6],['taps_100000',10]]){
+  const prior=medals.bonus('hand')
+  won[id]=true;medals.init()
+  assert.equal(medals.bonus('hand'),prior+amount)
+ }
+ medals.init();assert.equal(hit(),1220000n)
+ won.wins_10=true;medals.init()
+ assert.equal(medals.bonus('guard'),0.5)
+ assert.equal(invasion.unit(1000n,true),655n)
+ assert.equal(invasion.unit(1000n,false),1000n)
+ won.one=true;medals.init();assert.equal(defense(),2)
+ won.army=true;medals.init();assert.equal(defense(),4)
+ assert.deepEqual(a.medals.queue,[])
 `,0)

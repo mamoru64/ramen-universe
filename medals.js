@@ -69,7 +69,7 @@ const medals=(()=>{
  secret('rainbow','七色の師範代','全スペシャルスキルをR3以上にする')
  secret('spacePot','宇宙で店炊き','宇宙複製釜を100台保有する')
  secret('legion','機械の大行列','湯切りロボを1万台保有する','robot',10000)
- // Rank is presentation metadata, derived independently of rewards and save order.
+ // Display and rewards share the same rank, independent of save order.
  const metals=['bronze','silver','gold','platinum']
  const rankNames=['銅','銀','金','プラチナ']
  // Minimum goals for silver, gold and platinum, in the metric's own units.
@@ -97,6 +97,9 @@ const medals=(()=>{
  const kinds={taps:'hand',bowls:'sale',auto:'auto',pots:'auto',robot:'auto',factory:'auto',taste:'sale',food:'train',ops:'hand',batch:'pot',built:'build',rep:'sale',factions:'guard',album:'build',loops:'auto',rank:'train',types:'train',wins:'guard',counter:'hand',streak:'strike'}
  const special={bare:'hand',seven:'hand',balance:'train',army:'strike',clone:'auto',all:'sale',lastSecond:'guard',one:'strike',invite:'guard',pairs:'strike',even:'sale',rice:'auto',seats:'build',crew:'build',recipeBook:'pot',overnight:'pot',mirror:'build',rainbow:'train',spacePot:'auto',legion:'auto'}
  const bonusText=(key,n)=>key==='guard'?'侵略時の減収を'+n+'ポイント軽減':labels[key]+' ＋'+n+(key==='strike'?'':'％')
+ // Guard totals 14 points, leaving 1% loss even with the full 20-point perk.
+ const percent=[2,4,6,10],guard=[0.5,1,1.5,3]
+ const strike={silver:1,gold:2} // Only these two ranks grant whole hits.
  const totals={}
  const bonus=key=>totals[key]||0
  function tally(){
@@ -104,10 +107,11 @@ const medals=(()=>{
   for(const row of rows)if(book().won[row[0]])totals[row[7]]+=row[8]
  }
  for(const row of rows){
-  const [id,section,,,key,goal]=row
+  const [id,,,,key,goal]=row
   const kind=special[id]||kinds[key]||(goal===100?'strike':goal===10?'guard':'sale')
-  const amount=kind==='strike'?1:kind==='guard'?(section===4?2:1):section===4?5:goal>=10000?4:goal>=100?2:1
-  row[7]=kind;row[8]=amount
+  const rank=rankOf(row)
+  row[7]=kind
+  row[8]=kind==='strike'?strike[metals[rank]]:kind==='guard'?guard[rank]:percent[rank]
  }
  const rewardText=row=>bonusText(row[7],row[8])
  const glyph='<svg viewBox="0 0 32 38" aria-hidden="true"><path fill="currentColor" stroke="none" d="M7 19h18l4 18-9-5-4 5-4-5-9 5z"/><circle cx="16" cy="15" r="13" fill="var(--coin)" stroke-width="2.5"/><path d="m16 6 2.6 5.5 6.1.8-4.5 4.3 1.2 6.1-5.4-3-5.4 3 1.2-6.1-4.5-4.3 6.1-.8z" fill="currentColor" stroke="none"/></svg>'
@@ -207,7 +211,7 @@ const medals=(()=>{
   pendingOnly=false
   const fresh=book().unread
   selected=fresh.length?rows.find(r=>r[0]===fresh.at(-1))[1]:0
-  modal('<div id="medalHead"><div class="row"><h2>勲章帳</h2><strong id="medalTotal"></strong><button id="medalClose" aria-label="勲章帳を閉じる">×</button></div><div id="rankTotals" aria-label="全称号のランク別獲得数"></div><div id="medalTabs"></div><label class="awardFilter"><input type="checkbox" id="medalPending"> 未獲得のみ表示</label></div><details id="medalPerks"><summary>発動中の勲章ボーナス</summary><small id="medalStats"></small></details><div id="medalList"></div><small>獲得した勲章と最高記録は宇宙崩壊後も残ります。ランクは達成条件の難しさを示します。隠し勲章のランクは獲得すると判明します。</small>')
+  modal('<div id="medalHead"><div class="row"><h2>勲章帳</h2><strong id="medalTotal"></strong><button id="medalClose" aria-label="勲章帳を閉じる">×</button></div><div id="rankTotals" aria-label="全称号のランク別獲得数"></div><div id="medalTabs"></div><label class="awardFilter"><input type="checkbox" id="medalPending"> 未獲得のみ表示</label></div><details id="medalPerks"><summary>発動中の勲章ボーナス</summary><small id="medalStats"></small><small>銅・銀・金・プラチナの順に、1個あたり＋'+percent.join('／')+'％。減収軽減は'+guard.join('／')+'ポイント、迎撃力は銀＋'+strike.silver+'・金＋'+strike.gold+'。同じ効果は加算されます。</small></details><div id="medalList"></div><small>獲得した勲章と最高記録は宇宙崩壊後も残ります。ランクは達成条件の難しさを示します。隠し勲章のランクは獲得すると判明します。</small>')
   $('medalPending').onchange=e=>{pendingOnly=e.target.checked;refresh();$('modal').scrollTop=0}
   $('medalClose').onclick=()=>$('modal').close()
   sections.forEach((x,i)=>{
