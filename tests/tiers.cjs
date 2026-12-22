@@ -245,3 +245,51 @@ test('balance: full training slots still benefit from both special tiers',`
  a.perks[3]=6;assert.equal(slots(1),9);assert.equal(trainingBonus(),0)
  assert.equal(speed(1),11)
 `)
+test('timing: entry pacing, tier progression and paid-level bands',`
+ assert.equal(duration('g',0,0),3000)
+ assert.equal(duration('food',0,0),8000)
+ assert.equal(duration('perks',5,10),0)
+ for(const k of ['g','shop','ops','food']){
+  const i=groups[k].length-1
+  assert(duration(k,i,0)>duration(k,i,0,1))
+  for(let j=1;j<=i;j++)assert(duration(k,j,100)>duration(k,j-1,100))
+  for(const level of [60,120,240,480,960]){
+   assert.equal(duration(k,i,level*2)-duration(k,i,level),k==='g'?60000:120000)
+  }
+ }
+ assert.equal(duration('food',0,510),494000)
+ assert.equal(duration('g',73,0),557000)
+ assert.equal(clockText(90061000),'1日1時間1分1秒')
+`,29)
+test('timing: MAX totals match individual steps with boosts and free copies',`
+ r[0]=5;r[1]=10;r[6]=3;a.perks[0]=35;a.perks[1]=42;a.food.fill(200)
+ const before=duration('g',3,0);evolution.grant('g',3,1000000)
+ for(const [k,i] of [['g',3],['shop',4],['ops',2],['food',5]]){
+  const n=59+evolution.copies(k,i)
+  for(const version of [1,workTiming]){
+   let ms=0
+   for(let j=0;j<3000;j++)ms+=duration(k,i,n+j,version)
+   assert.equal(totalDuration(k,i,n,3000,version),ms)
+  }
+ }
+ assert.equal(duration('g',3,1000000),before)
+`,29)
+test('timing: old queued orders keep their entire schedule after reload',`
+ a.food[5]=119
+ for(const version of [undefined,workTiming]){
+  a.food[5]=119
+  const span=duration('food',5,119,version??1)
+  const job={k:'food',i:5,left:4,span,until:now+span,timing:version}
+  a.jobs=JSON.parse(JSON.stringify([job]))
+  const total=remainingWork(a.jobs[0],now)
+  if(!version)assert.equal(total,4*143000)
+  else assert(total>4*143000)
+  settle(now,now+total-1,true)
+  assert.equal(a.food[5],122);assert.equal(a.jobs[0].left,1)
+  settle(now+total-1,now+total,true)
+  assert.equal(a.food[5],123);assert.equal(a.jobs.length,0)
+ }
+`,29)
+test('timing: first universe remains instant for all upgrades',`
+ for(const k of Object.keys(groups))assert.equal(totalDuration(k,groups[k].length-1,500,5000),0)
+`,0)

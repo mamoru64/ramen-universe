@@ -195,18 +195,41 @@ const speed=(l,v=a.perks[l],r=a.ranks[l])=>{
  return Number((base*special*(100+medals.bonus(l?'train':'build'))/1000).toFixed(6))
 }
 const occupied=l=>a.jobs.filter(j=>lane(j.k)===l).length
-function duration(k,i,n){
- if(!a.loop||k==='perks')return 0
- n=evolution.paid(k,i,n)
- const seconds=k==='g'?3+2*i:k==='shop'?10+5*i:k==='ops'?5+4*i:8+3*i
- return Math.ceil(1000*(seconds+Math.min(120,2*n))/speed(lane(k))/(isBuild(k)?evolution.artisan():1))
+// Orders without a timing version were bought before the extended curve.
+const workTiming=2
+function duration(k,i,n,timing=workTiming){
+ return totalDuration(k,i,n,1,timing)
 }
-function totalDuration(k,i,count,qty){
- // Duration stops increasing after 60 paid levels.
- const ramp=Math.min(qty,Math.max(0,60-evolution.paid(k,i,count)))
- let ms=0
- for(let j=0;j<ramp;j++)ms+=duration(k,i,count+j)
- return ms+(qty-ramp)*duration(k,i,count+ramp)
+function totalDuration(k,i,count,qty,timing=workTiming){
+ if(!a.loop||k==='perks'||qty<=0)return 0
+ const base=k==='g'?3+2*i:k==='shop'?10+5*i:k==='ops'?5+4*i:8+3*i
+ const legacy=timing!==workTiming
+ const tier=legacy?0:k==='g'?Math.floor(Math.max(0,i-3)**2/12):
+  k==='shop'?3*i*i:k==='ops'?5*i*i:2*i*i
+ const pace=speed(lane(k)),craft=isBuild(k)?evolution.artisan():1
+ const span=extra=>Math.ceil(1000*(base+tier+extra)/pace/craft)
+ let n=evolution.paid(k,i,count),ms=0
+ const end=n+qty
+ for(;n<end&&n<60;n++)ms+=span(2*n)
+ if(legacy)return ms+(end-n)*span(120)
+ // Each doubling adds 60 seconds for equipment, 120 for other work.
+ // Group equal durations so MAX and the gauge sum exactly the billed steps.
+ const step=k==='g'?1:2
+ while(n<end){
+  const band=Math.floor(Math.log2(n/60)),width=2**band
+  const offset=n-60*width,block=Math.floor(offset/width)
+  const size=Math.min(end-n,width-offset%width)
+  ms+=size*span(120+step*(60*band+block))
+  n+=size
+ }
+ return ms
+}
+function jobDuration(j,n){
+ return duration(j.k,j.i,n,j.timing??1)
+}
+function remainingWork(j,now){
+ const next=a[j.k][j.i]+1
+ return Math.max(0,j.until-now)+totalDuration(j.k,j.i,next,j.left-1,j.timing??1)
 }
 function shortTime(ms){
  const minutes=Math.ceil(ms/60000)
@@ -216,6 +239,10 @@ function shortTime(ms){
 }
 function clockText(ms){
  const s=Math.ceil(Math.max(0,ms)/1000)
+ if(s>=3600){
+  const h=Math.floor(s/3600),m=Math.floor(s/60)%60
+  return (h>=24?Math.floor(h/24)+'日':'')+(h%24?h%24+'時間':'')+(m?m+'分':'')+(s%60?s%60+'秒':'')
+ }
  return s>=60?Math.floor(s/60)+'分'+(s%60?s%60+'秒':''):s+'秒'
 }
 function perkValue(i,v){
@@ -452,7 +479,7 @@ function render(){
   }else if(!locked){
    for(let j=0;j<qty;j++)c+=cost(k,i,count+j)
   }
-  const ms=locked?0:totalDuration(k,i,count,qty)
+  const ms=locked||job?0:totalDuration(k,i,count,qty)
   let desc='',gainLine='',effect='',summary=''
   const next=a[k].slice();next[i]+=qty+Number(qty>0&&evolution.split(k,i))
   if(locked)desc=k==='shop'?gear[i+1][0]+'で解放':i>=16?fmt(base)+'杯で解放':a.g[i-2]||i===3?gear[i-1][0]+'で解放':'前の設備で解放'
@@ -500,7 +527,7 @@ function render(){
   const amount=fmt(c,13) // 極まで和数。以降は購入欄・詳細・読み上げで同じ指数表記。
   const quantity=qty>1||max&&a.yen>=c?'×'+qty:''
   const quote=(quantity?quantity+'　':'')+amount+'円'+(ms?'　'+clockText(ms):'')
-  details.onclick=()=>modal('<h2>'+label+' '+(locked?'':badge)+'</h2>'+lines.filter(Boolean).map(line=>'<p>'+line+'</p>').join('')+(!locked&&qty?'<small>'+quote+'</small>':''))
+  details.onclick=()=>modal('<h2>'+label+' '+(locked?'':badge)+'</h2>'+lines.filter(Boolean).map(line=>'<p>'+line+'</p>').join('')+(job?'<small>残り '+job.left+'件　あと '+clockText(remainingWork(job,Date.now()))+'</small>':!locked&&qty?'<small>'+quote+'</small>':''))
   icon(canvas,locked?'lock':sprite)
   el.classList.toggle('locked',locked)
   b.disabled=true;b.onclick=null;b.title='';b.classList.remove('compactPrice','stackedPrice')
@@ -529,7 +556,7 @@ function render(){
     }else if(b.dataset.cost!==String(c))return
     a.yen-=c;beep(660)
     if(ms){
-     const span=duration(k,i,count);a.jobs.push({k,i,left:qty,span,until:now+span})
+     const span=duration(k,i,count);a.jobs.push({k,i,left:qty,span,until:now+span,timing:workTiming})
      toast(name+' '+(isBuild(k)?'建設':'修行')+'開始！ '+clockText(totalDuration(k,i,count,qty)))
     }else{
      const laneId=i===3?1:i
@@ -624,7 +651,7 @@ function specialMenu(next){
   $('modal').close();render();update();save();toast(specials[choice][0]+' R'+a.ranks[choice]+' 発動！')
  }
 }
-$('config').onclick=()=>{modal('<h2>営業の手引き</h2><p>丼をタップして一杯提供。累計100杯から外宇宙の軍勢が襲来します。丼の下のゲージをタップすると、右に詳細が出ます。星は美味しさ、惑星は次の段階、盾は撃退した勢力です。2周目からはハンマーが建設、平ザルが修行。枠ごとに次の1件の進捗を表示します。今の売上は一杯 '+fmt(price())+'円。まずは10杯分で大寸胴を買おう。</p><p>設備は一つ買うと次が解放。自動提供の毎秒杯数の'+(handTenths()/10)+'％が手作業にも加算される。調理の修行で手作業が1段につき1.1倍。端数は次回に持ち越し。購入数は ×1 → ×10 → 節目まで（生産設備のみ）→ MAX の順に切り替え。MAXは所持金と強化上限の範囲で、選んだ項目を買えるだけ購入。</p><p>同じ設備の保有数を5・10・25・50・100・150・200と買い足すたびに、その設備の生産力が1.5倍。節目を一つ達成するごとに全店の自動提供にも1％ずつ加算。購入前の増加量はこの効果を含む。</p><p>美味しさは40点から上限なし。設備の品質・ロボ・工場は各＋'+craftPoints()+'点。増席と拡張は自動提供が各1.25倍。仕込み研究は各＋'+2*recipePower()+'点、ペアが揃うとさらに＋'+pairPoints()+'点。</p><p>調理・仕込み研究・永久スキル・宇宙評判は次の宇宙でも有効。設備・店舗改装は建て直し。</p><p>2周目から建設と修行に各1枠。まとめ買いは1枠で順に完成し、同じ項目は完了まで追加不可。速度強化は進行中の作業にも有効。永久スキルは即時取得。高レベルでは通常スキルの伸びが緩やかになります。建設・修行、職人、営業、迎撃の4系統があり、すべて継承。ⓘで周回ごとの上限上昇を確認できます。</p><p>1点ごとに基本単価が18円上がる。再来店で自動提供が60点で25％、80点で50％、100点で100％増える。以降は50点ごとに25％ずつ加算。ゲージは次の節目までの達成率。</p><p>累計'+fmt(end)+'杯で宇宙崩壊。現在 '+(a.loop+1)+' 周目、基礎提供倍率 ×'+mult()+'。宇宙崩壊ごとに基礎提供倍率＋0.5、スペシャルスキル＋1点。習得した効果はすべて重なります。崩壊ラインは前の宇宙の1億倍、1兆倍、1京倍と、倍率が毎周1万倍ずつ大きくなります。次の宇宙は累計'+fmt(nextEnd)+'杯で崩壊。設備が2種類増え、調理上限も上がる。</p><small>このブラウザに自動保存。留守中は最大'+hours()+'時間分を加算。口コミはすべて創作です。</small><button class="small" id="motion">厨房の動き</button><button class="small" id="erase">最初から</button>')
+$('config').onclick=()=>{modal('<h2>営業の手引き</h2><p>丼をタップして一杯提供。累計100杯から外宇宙の軍勢が襲来します。丼の下のゲージをタップすると、右に詳細が出ます。星は美味しさ、惑星は次の段階、盾は撃退した勢力です。2周目からはハンマーが建設、平ザルが修行。枠ごとに次の1件の進捗を表示します。今の売上は一杯 '+fmt(price())+'円。まずは10杯分で大寸胴を買おう。</p><p>設備は一つ買うと次が解放。自動提供の毎秒杯数の'+(handTenths()/10)+'％が手作業にも加算される。調理の修行で手作業が1段につき1.1倍。端数は次回に持ち越し。購入数は ×1 → ×10 → 節目まで（生産設備のみ）→ MAX の順に切り替え。MAXは所持金と強化上限の範囲で、選んだ項目を買えるだけ購入。</p><p>同じ設備の保有数を5・10・25・50・100・150・200と買い足すたびに、その設備の生産力が1.5倍。節目を一つ達成するごとに全店の自動提供にも1％ずつ加算。購入前の増加量はこの効果を含む。</p><p>美味しさは40点から上限なし。設備の品質・ロボ・工場は各＋'+craftPoints()+'点。増席と拡張は自動提供が各1.25倍。仕込み研究は各＋'+2*recipePower()+'点、ペアが揃うとさらに＋'+pairPoints()+'点。</p><p>調理・仕込み研究・永久スキル・宇宙評判は次の宇宙でも有効。設備・店舗改装は建て直し。</p><p>2周目から建設と修行に各1枠。上位の項目ほど時間がかかります。有料で60段上げた後も、段数が倍になるごとに生産設備は基本工期が1分、改装・修行は2分延びます。自己増殖分は対象外。まとめ買いは1枠で順に完成し、同じ項目は完了まで追加不可。速度強化は進行中の作業にも有効。永久スキルは即時取得。高レベルでは通常スキルの伸びが緩やかになります。建設・修行、職人、営業、迎撃の4系統があり、すべて継承。ⓘで周回ごとの上限上昇を確認できます。</p><p>1点ごとに基本単価が18円上がる。再来店で自動提供が60点で25％、80点で50％、100点で100％増える。以降は50点ごとに25％ずつ加算。ゲージは次の節目までの達成率。</p><p>累計'+fmt(end)+'杯で宇宙崩壊。現在 '+(a.loop+1)+' 周目、基礎提供倍率 ×'+mult()+'。宇宙崩壊ごとに基礎提供倍率＋0.5、スペシャルスキル＋1点。習得した効果はすべて重なります。崩壊ラインは前の宇宙の1億倍、1兆倍、1京倍と、倍率が毎周1万倍ずつ大きくなります。次の宇宙は累計'+fmt(nextEnd)+'杯で崩壊。設備が2種類増え、調理上限も上がる。</p><small>このブラウザに自動保存。留守中は最大'+hours()+'時間分を加算。口コミはすべて創作です。</small><button class="small" id="motion">厨房の動き</button><button class="small" id="erase">最初から</button>')
 const label=()=>{$('motion').textContent='厨房の動き '+(kitchen.moving()?'ON':'OFF');$('motion').setAttribute('aria-pressed',kitchen.moving())}
 label();$('motion').onclick=()=>{a.motion=!kitchen.moving();kitchen.refresh();label();save()}
 $('erase').onclick=()=>{modal('<h2>記録を消しますか？</h2><p>周回を含む全記録が消えます。</p><button id="yes" class="buy">記録を消す</button>');$('yes').onclick=()=>reset(0)}}
@@ -695,7 +722,7 @@ function openPrep(){
 $('batch').onclick=openPrep
 function rescale(j,now,factor){
  j.until=now+Math.ceil((j.until-now)*factor)
- j.span=j.span?Math.ceil(j.span*factor):duration(j.k,j.i,a[j.k][j.i])
+ j.span=j.span?Math.ceil(j.span*factor):jobDuration(j,a[j.k][j.i])
 }
 // Calculate earnings at the rates actually in force between completions.
 function settle(from,now,offline=false,awayBonus=offline){
@@ -728,7 +755,7 @@ function settle(from,now,offline=false,awayBonus=offline){
   complete(j.k,j.i,1,offline||j.left>1)
   changed=completed=true
   if(--j.left){
-   j.span=duration(j.k,j.i,a[j.k][j.i])
+   j.span=jobDuration(j,a[j.k][j.i])
    j.until+=j.span
   }else a.jobs.splice(a.jobs.indexOf(j),1)
  }

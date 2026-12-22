@@ -37,11 +37,11 @@ const meters=(()=>{
   const title=name+'　'+list.length+' / '+slots(l)+'枠'
   const id=l?'practice':'build'
   const details=open===id&&list.map(j=>{
-   const qty=a[j.k][j.i],left=Math.max(0,j.until-now)
-   const total=left+totalDuration(j.k,j.i,qty+1,j.left-1)
+   const left=Math.max(0,j.until-now)
+   const total=remainingWork(j,now)
    return '<div class="task"><b>'+groups[j.k][j.i][0]+'</b><small>あと '+clockText(left)+(j.left>1?' ／ 残り'+j.left+'件<br>すべて完了まで '+clockText(total):'')+'</small></div>'
   })
-  const values=list.map(j=>1-(j.until-now)/(j.span||duration(j.k,j.i,a[j.k][j.i])))
+  const values=list.map(j=>1-(j.until-now)/(j.span||jobDuration(j,a[j.k][j.i])))
   // Compact large teams without losing individual timers in the popover.
   if(slots(l)>27&&values.length>26)values.splice(26,Infinity,Math.max(...values.slice(26)))
   while(values.length<Math.min(27,slots(l)))values.push(null)
