@@ -1,12 +1,12 @@
 const fs=require('fs'),assert=require('node:assert/strict')
-const src=['evolution.js','invasion.js','game.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n').split('evolution.init(last);')[0]
+const src=['evolution.js','invasion.js','medals.js','game.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n').split('evolution.init(last);')[0]
 function test(name,body,loop=30){
  const data={n:'0',yen:'0',loop,g:[],log:[],t:1000000}
  new Function('data','assert',`
  const Math=Object.create(globalThis.Math),elements={},$=id=>elements[id]??={dataset:{},style:{},classList:{toggle(){}},append(){},querySelectorAll(){return[]},showModal(){},close(){}},document={createElement:()=>({setAttribute(){},prepend(){}})},sprites={},regulars=[],reviewHistory=()=>{},localStorage={getItem:()=>JSON.stringify(data),setItem(){}},meters={close(){}},kitchen={moving:()=>false},icon=()=>{}
  `+src+`
  render=update=toast=voice=()=>{};finish=()=>{fin=true}
- const now=Date.now(),r=a.ranks
+ a.medals={best:{},won:{},unread:[],queue:[]};$('medals').setAttribute=()=>{};const now=Date.now(),r=a.ranks
  `+body)(data,assert)
  console.log(name,'OK')
 }
@@ -17,6 +17,35 @@ assert.deepEqual([1,3,5,10,20,30].map(evolution.period),[60000,50000,40000,30000
 test('split, mutation, cap',`r[3]=20;complete('g',0,1,true);assert.equal(a.g[0],2);Math.random=()=>0;evolution.grow();assert.deepEqual(a.g.slice(0,3),[3,1,0]);complete('g',1,1,true);assert.equal(a.g[1],3);a.g[15]=1;evolution.grow();assert.equal(a.g[16],0);evolution.grant('g',0,1e10);assert.equal(cost('g',0,a.g[0]),10800n);assert.equal(duration('g',0,a.g[0]),5000);a.shop[0]=1;evolution.grow();assert.equal(a.shop[0],2)`)
 test('shorten multiple items',`a.jobs=[{k:'g',i:0,left:4,until:now+3000},{k:'ops',i:0,left:2,until:now+5000}];evolution.cut(now,15000,true);assert.equal(a.g[0],3);assert.equal(a.ops[0],0);assert.equal(a.jobs[0].until,now+9000);evolution.cut(now,20000);assert.equal(a.ops[0],2);assert.equal(a.g[0],4);assert.equal(a.n,0n);assert.equal(a.jobs.length,0)`)
 test('double raid, support and cooldown',`r[5]=20;r[2]=30;a.g[0]=10;a.n=100n;a.jobs=[{k:'ops',i:0,left:10,until:now+5000}];a.nextRaid=now-1;invasion.check(now);assert.equal(new Set(a.raid.ids).size,2);invasion.defend(now);assert.equal(sum(a.rep),4);assert.equal(a.jobs.length,0);assert(!a.raid);assert(a.nextRaid>=now+15000&&a.nextRaid<=now+30000);let base=rate();let z=settle(now,now+60000,true);assert.equal(z,base*45n/scale);assert.equal(a.supportUntil,undefined);invasion.summary($('body'));$('callRaid').onclick();assert(a.raid);invasion.defend(Date.now());$('callRaid').onclick();assert(!a.raid)`)
-test('offline 72h',`r[3]=30;a.perks[5]=6;a.g[0]=10;a.shop[1]=2;evolution.init(now);settle(now,now+72*3600000,true);assert.equal(a.g[0],1e9+10);assert.equal(a.shop[1],52);assert(a.n>0n);assert.equal(a.nextCopy,now+72*3600000+15000)`)
+test('offline 72h',`Math.random=()=>0.5;r[3]=30;a.perks[5]=6;a.g[0]=10;a.shop[1]=2;evolution.init(now);settle(now,now+72*3600000,true);assert.equal(a.g[0],1e9+10);assert.equal(a.shop[1],52);assert(a.n>0n);assert.equal(a.nextCopy,now+72*3600000+15000)`)
 test('legacy raid and offline boundary',`a.raid={id:0,hits:14,until:now+5000};invasion.defend(now);assert.equal(a.rep[0],1);assert(!a.raid);r[3]=5;a.g[0]=100;a.nextCopy=now+40000;settle(now,now+39999,true);assert.equal(a.g[0],100);settle(now+39999,now+40000,true);assert.equal(a.g[0],112);assert.equal(a.nextCopy,now+80000)`)
 test('single-tap multi-target damage',`r[5]=10;a.raid={id:0,ids:[0,3],hits:14,until:now+45000};invasion.defend(now);assert.equal(a.rep[0],2);assert.equal(a.raid.id,3);assert.equal(a.raid.hits,15);invasion.expire(now+45001);assert(!a.raid);assert.equal(a.rep[3],0)`)
+test('medals: two simultaneous awards, stable after repeat checks',`
+ document.hidden=true
+ medals.check()
+ assert.deepEqual(a.medals.queue,[])
+ a.n=1n;medals.check();assert.deepEqual(a.medals.queue,['first'])
+ a.n=100n;medals.check();medals.check()
+ assert.deepEqual(a.medals.queue,['first','street','bare'])
+ for(let i=0;i<777;i++)medals.add('taps')
+ medals.check()
+ assert(a.medals.won.seven&&a.medals.won.hand)
+ a.g[0]=3;medals.check();a.g[0]=0;medals.check()
+ assert.equal(a.medals.best.pots,'3')
+`,0)
+test('medals: migrate, exact high scores and earned record after collapse',`
+ document.hidden=true;medals.check(true)
+ assert.equal(a.medals.queue.length,1);assert(a.medals.won.end)
+ assert.equal(a.medals.best.bowls,String(first*step**28n))
+ a.n=end;medals.check()
+ assert(a.medals.won.thirty)
+ const location={reload(){}}
+ reset(30,0)
+ assert(a.medals.won.thirty);assert.equal(a.medals.best.bowls,String(end))
+`,29)
+test('medals: copies from non-contiguous equipment slots',`
+ document.hidden=true
+ evolution.grant('g',4,10000);medals.check()
+ assert(a.medals.won.clone)
+ assert.equal(a.medals.best.copies,'10000')
+`,10)

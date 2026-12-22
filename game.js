@@ -195,7 +195,7 @@ const hit=(ops=a.ops)=>boost(halfUnits()*scale/2n+rate()*8n/100n,sum(ops))*BigIn
 const price=(under=invasion.active(),t=taste())=>invasion.unit(900n+18n*BigInt(t-40),under)
 const level=()=>stages.findLastIndex(s=>s[0]<=a.n)
 function produce(ms){let z=rate()*BigInt(Math.max(0,Math.min(hours()*3600000,ms)))+BigInt(a.rem||0);a.rem=Number(z%(1000n*scale));return z/(1000n*scale)}
-function tap(){let z=hit()+BigInt(a.manual);a.manual=Number(z%scale);return z/scale}
+function tap(){medals.add("taps");let z=hit()+BigInt(a.manual);a.manual=Number(z%scale);return z/scale}
 function toast(msg){$('toast').textContent=msg;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,2500)}
 function beep(f){if(!a.audio)return;try{ctx??=new AudioContext();ctx.resume();let o=ctx.createOscillator(),v=ctx.createGain();o.type='square';o.frequency.value=f;o.frequency.setValueAtTime(f*1.5,ctx.currentTime+.05);v.gain.value=.035;v.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.17);o.connect(v).connect(ctx.destination);o.start();o.stop(ctx.currentTime+.18)}catch{}}
 function voice(msg,n){if(msg){a.log.unshift([msg,n,fmt(a.n)]);a.log.length=Math.min(60,a.log.length)}
@@ -230,6 +230,7 @@ if((page()==='food'||page()==='shop')&&previewPrice!==price())return render()
 updateTimers()
 if(l!==seen){if(seen>=0)toast(name+'！');seen=l}
 showKitchen()
+medals.check()
 for(let b of $('list').querySelectorAll('button[data-cost]'))b.disabled=a.yen<BigInt(b.dataset.cost)||fin}
 const tabs=['equipment','training','quality']
 const pages=[['g','shop'],['ops','food'],['perks']]
@@ -389,7 +390,7 @@ function reset(n,choice){
  fin=true
  const old=a
  a=fresh(n)
- if(n)Object.assign(a,{motion:old.motion,audio:old.audio,album:old.album,rep:old.rep,
+ if(n)Object.assign(a,{motion:old.motion,audio:old.audio,album:old.album,rep:old.rep,medals:old.medals,
   ops:old.ops,food:old.food,perks:old.perks,shop:shop.map(()=>0),ranks:old.ranks.map((r,i)=>r+Number(i===choice)),jobs:[]})
  save();location.reload()
 }
@@ -434,7 +435,7 @@ $('config').onclick=()=>{modal('<h2>営業の手引き</h2><p>丼をタップし
 const label=()=>{$('motion').textContent='厨房の動き '+(kitchen.moving()?'ON':'OFF');$('motion').setAttribute('aria-pressed',kitchen.moving())}
 label();$('motion').onclick=()=>{a.motion=!kitchen.moving();kitchen.refresh();label();save()}
 $('erase').onclick=()=>{modal('<h2>記録を消しますか？</h2><p>周回を含む全記録が消えます。</p><button id="yes" class="buy">記録を消す</button>');$('yes').onclick=()=>reset(0)}}
-function finish(){if(fin)return;fin=true;showKitchen();save();$('modal').close();let el=$('serve');el.classList.add('doom');let sky=document.createElement('div');sky.style='position:absolute;inset:0;display:grid;grid-template-columns:repeat(12,1fr);align-content:center';el.append(sky)
+function finish(){if(fin)return;fin=true;showKitchen();medals.check();save();$('modal').close();let el=$('serve');el.classList.add('doom');let sky=document.createElement('div');sky.style='position:absolute;inset:0;display:grid;grid-template-columns:repeat(12,1fr);align-content:center';el.append(sky)
 let j=0,id=setInterval(()=>{let c=document.createElement('canvas');icon(c,'bowl');c.style='width:100%;height:auto';sky.append(c);if(++j===96){clearInterval(id);sky.animate([{transform:'scale(1)'},{transform:'rotate(400deg) scale(0)'}],{duration:1600,fill:'forwards'});beep(90)}},12)
 setTimeout(()=>{el.innerHTML='<strong style="font-size:28px">宇宙崩壊</strong><br>営業記録を見る';el.onclick=ending;ending()},3100)}
 function ending(){
@@ -475,6 +476,7 @@ function openPrep(){
   $('take').onclick=()=>{
    if(fin||a.batch!==b||Date.now()<b.until)return
    $('modal').close();delete a.batch
+   medals.add("batch")
    const v=batchYield(b)
    gain(v);update();save();beep(770)
    if(!fin)toast('仕込みで '+fmt(v)+' 杯追加！')
@@ -552,6 +554,6 @@ function tick(){
  if(!fin&&!a.raid&&now-lastTalk>13000&&a.n>0)talk()
  update()
 }
-evolution.init(last);invasion.adjust(last);meters.init()
+evolution.init(last);invasion.adjust(last);meters.init();medals.init()
 if(a.log.length)voice();else talk();sound();let bonus=settle(a.t,last,true);if(a.n>=end)finish();else if(bonus>=1)toast('留守中に '+fmt(bonus)+' 杯提供！')
 render();save();setInterval(tick,150);setInterval(save,3000);addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{tick();save()})

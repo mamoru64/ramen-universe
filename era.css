@@ -305,3 +305,39 @@ body:not([data-era=shop]):not([data-era=robot]) .meter[data-kind=practice]{--pai
  .raidInfo .row{font-size:11px}
  .raidInfo .row #hostile{max-width:100%}
 }
+#medals,#medalTabs button{position:relative}
+#medals.new::after,#medalTabs .new::after{content:"";position:absolute;top:-3px;right:-3px;width:9px;height:9px;background:#ffbd26;border:2px solid #8a210b;border-radius:50%}
+@media(max-width:460px){
+ .tools{gap:4px}
+ .tools button{padding:3px;min-width:32px;height:32px}
+ header h1{font-size:min(4.6vw,20px);letter-spacing:-.05em}
+ header h1 canvas{width:27px;height:27px;margin-right:3px}
+}
+@media(max-width:355px){header h1 canvas{display:none}}
+#modal:has(#medalHead){width:min(480px,95%);padding:0 16px 15px}
+#medalHead{position:sticky;top:0;z-index:1;background:var(--paper);margin:0 -16px;padding:12px 16px;border-bottom:1px solid var(--line)}
+#medalHead h2{font-size:22px;margin:0;color:var(--gold)}
+#medalHead button{margin:0}
+#medalClose{font-size:24px;width:38px;height:38px}
+#medalTabs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:8px}
+#medalTabs button{border-radius:var(--radius);padding:5px 0;background:var(--well);border:1px solid var(--line);font-size:14px}
+#medalTabs [aria-pressed=true]{background:var(--night);color:var(--lit);border-color:var(--edge)}
+#medalTabs small{font-size:12px;line-height:1.2;color:inherit}
+.award{display:flex;align-items:center;gap:13px;padding:13px 0;border-bottom:1px dashed var(--line)}
+.award>div{flex:1;min-width:0;font-size:15px}
+.award svg,#medalSnack svg{width:34px;height:40px;flex:none;color:var(--soft);--coin:var(--panel);opacity:.45}
+.award.earned svg,#medalSnack svg{--coin:#ffcf53;color:#942d18;opacity:1;filter:drop-shadow(0 1px 0 #ffed9e)}
+.award b{font-size:11px;color:var(--mint);margin-left:8px}
+.award small{font-size:12px}
+.medalGauge{display:flex;align-items:center;gap:10px;margin-top:5px}
+.medalGauge progress{appearance:none;min-width:0;width:0;flex:1;height:9px;overflow:hidden;border:0;background:var(--well);border-radius:6px}
+.medalGauge progress::-webkit-progress-bar{background:var(--well)}
+.medalGauge progress::-webkit-progress-value{background:var(--mint);border-radius:6px}
+.medalGauge progress::-moz-progress-bar{background:var(--mint)}
+#medalList{margin-bottom:12px}
+#medalSnack:not([hidden]){display:flex;position:fixed;inset:auto 0 max(15px,env(safe-area-inset-bottom));margin:0 auto;align-items:center;gap:12px;width:max-content;max-width:94vw;padding:9px 22px 9px 14px;pointer-events:none;background:#311b15;color:#fff5db;border:2px solid #f6bf54;border-radius:12px;box-shadow:0 3px 14px #0006;z-index:30}
+#medalSnack small{color:#ffd464;font-size:12px}
+@media(prefers-reduced-motion:no-preference){
+ #medalSnack:not([hidden]){animation:medalUp .24s ease-out}
+ @keyframes medalUp{from{opacity:0;transform:translateY(15px)}}
+}

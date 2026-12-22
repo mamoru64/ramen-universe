@@ -71,6 +71,7 @@ const invasion=(()=>{
   if(kitchen.moving())$('enemy').animate([{transform:'translateX(4px) rotate(9deg)'},{transform:'translateX(-3px)'},{transform:'none'}],{duration:145})
   const won=armies().filter(i=>battle.hits>=factions[i][3])
   if(won.length){
+   if(won.length===2)medals.add("double")
    const left=armies().filter(i=>!won.includes(i))
    if(left.length){battle.ids=left;battle.id=left[0]}
    else{delete a.raid;schedule(now)}
