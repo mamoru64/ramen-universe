@@ -176,3 +176,39 @@ test('MAX large previews match exact charges and update at the next yen',`
   }
  }
 `)
+test('perks: migrate original save and expand limits',`
+ assert.deepEqual(a.perks,[10,10,4,3,8,6,...Array(10).fill(0)])
+ assert.equal(speed(0),6);assert.equal(speed(1),6);assert.equal(hours(),72)
+ assert.equal(slots(0),5);assert.equal(slots(1),4)
+ assert.deepEqual(perks.map((_,i)=>perkLimit(i)).slice(0,6),[136,136,37,8,74,18])
+ assert.equal(slots(1,perkLimit(3)),9)
+ r[1]=20;assert.equal(slots(1,perkLimit(3)),9)
+ assert.deepEqual(perkMenus.flatMap(menu=>menu.slice(1)).sort((a,b)=>a-b),perks.map((_,i)=>i))
+ for(let i=0;i<perks.length;i++){
+  const count=a.perks[i],limit=perkLimit(i)
+  let budget=0n
+  for(let n=count;n<limit;n++)budget+=cost('perks',i,n)
+  assert.equal(maxOrder('perks',i,count,limit,budget-1n).qty,limit-count-1)
+  const q=maxOrder('perks',i,count,limit,budget*10n)
+  assert.equal(q.qty,limit-count);assert.equal(q.sum,budget);assert.equal(q.next,null)
+  assert(!/NaN|undefined/.test(perkValue(i,limit)))
+ }
+`,29,{perks:[10,10,4,3,8,6]})
+test('perks: craft, prep, offline and combat effects',`
+ a.g[0]=10;a.food[0]=5;a.food[1]=3
+ const t=taste(),h=hit()
+ a.perks[6]=4;assert(hit()>h)
+ a.perks[7]=5;assert.equal(tapBuildCut(),50)
+ a.perks[8]=3;assert.equal(taste(),t+9)
+ a.perks[9]=10;assert.equal(prepSeconds(900),450)
+ const before=prepYield(0)
+ a.perks[10]=10;assert.equal(prepYield(0),rate()*675n/scale);assert(prepYield(0)>before)
+ a.perks[5]=18;assert.equal(hours(),168)
+ a.perks[11]=10;assert.equal(produce(100000,true),rate()*130n/scale)
+ a.perks[12]=6;assert.equal(defense(),7)
+ const low=price(true);a.perks[13]=5;assert(price(true)>low)
+ a.perks[14]=3;a.raid={id:0,ids:[0],hits:14,until:now+30000}
+ a.jobs=[{k:'ops',i:0,span:5000,left:1,until:now+5000}]
+ invasion.defend(now);assert.equal(a.jobs[0].until,now+2000)
+ const sale=price(false);a.perks[15]=2;assert(price(false)>sale)
+`,0)

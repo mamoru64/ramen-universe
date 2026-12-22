@@ -27,14 +27,27 @@ const shop=[
  ['ロボの性能','robot',2000,'湯切りの精度','ロボのくせに俺のやわめ覚えてるじゃねえか。'],
  ['工場の研究','pot',20000,'出汁の再現性','工場炊きでこの骨の厚みか。明日も来るわ。']
 ]
+// Indices are permanent save IDs. Rows: name, icon, price, label, initial cap,
+// price factor, extra levels per collapse, explanation.
 const perks=[
- ['早建て工法','clock',500,'建設速度',10],
- ['反復稽古','noodle',700,'修行速度',10],
- ['建設班の増員','shop',8000,'同時建設',4],
- ['弟子の育成','face',12000,'同時修行',3],
- ['技の限界突破','star',30000,'調理の上限',8],
- ['夜間営業','clock',50000,'留守中の提供上限',6]
+ ['早建て工法','clock',500,'建設速度',20,30,4,'進行中の建設も加速。'],
+ ['反復稽古','noodle',700,'修行速度',20,30,4,'進行中の調理と仕込み研究も加速。'],
+ ['建設班の増員','shop',8000,'同時建設',8,100,1,'異なる設備や改装を並行して建設。'],
+ ['弟子の育成','face',12000,'同時修行',8,100,0,'調理3種と仕込み研究6種を並行。始まりの寸胴の追加枠を含め最大9枠。'],
+ ['技の限界突破','star',30000,'調理上限',16,80,2,'平ザル・盛り付け・ロット管理の上限をそれぞれ拡張。'],
+ ['夜間営業','clock',50000,'留守上限',18,50,0,'留守中も最大7日分まで自動提供。'],
+ ['二丁平ザル','noodle',1800,'秒産連動',12,24,2,'毎秒の自動提供数のうち、1タップに加わる割合を増やす。'],
+ ['棟梁の掛け声','shop',120000,'建設短縮',10,70,1,'丼をタップするたび、すべての建設の残り時間を短縮。千手平ザルと加算。'],
+ ['味の組み立て','star',4000,'相性',12,40,2,'仕込み研究のペア1組・1段あたりの美味しさ。研究済みのペアにも適用。'],
+ ['圧力寸胴','clock',3500,'仕込み速度',12,32,1,'時間制の仕込みを加速。仕込み中の残り時間にも適用。'],
+ ['追い炊き','pot',6000,'仕込み報酬',15,45,3,'次に始める時間制の仕込みから追加提供数が増える。'],
+ ['深夜の行列','rice',9000,'留守中',15,55,2,'画面を閉じている間やバックグラウンドでの自動提供数が増える。'],
+ ['迎撃の号令','bowl',2500,'迎撃力',6,80,0,'侵略中の1タップに迎撃回数を追加。'],
+ ['鉄壁の暖簾','shop',12000,'減収軽減',10,65,0,'侵略中の売上減少率を1段につき2ポイント軽減。勲章と加算。'],
+ ['援軍の出前','robot',25000,'撃退短縮',10,90,1,'1勢力撃退ごとにすべての建設・修行を短縮。銀河のれん分けと加算。'],
+ ['宇宙の口コミ','face',80000,'評判1点',8,100,1,'評判1点あたりの売上ボーナス。これまでに撃退した分も対象。']
 ]
+const perkMenus=[['建設・修行',0,1,2,3],['職人',4,6,7,8],['営業',5,9,10,11],['迎撃',12,13,14,15]]
 // Stable save order. First three entries preserve the original gifts at rank one.
 const lotBonus=r=>50*r
 const potFactor=r=>1+3*r
@@ -134,19 +147,23 @@ if(!a.ops){
  a.shop=[0,0,q[1]||0,q[2]||0,q[3]||0]
  delete a.q;delete a.s
 }
-a.perks??=perks.map(()=>0)
+a.perks=perks.map((_,i)=>a.perks?.[i]??0)
+const perkLimit=i=>Math.max(a.perks[i],perks[i][4]+a.loop*perks[i][6]-(i===3?evolution.extraSlots():0))
 a.jobs??=[]
 a.ranks=specials.map((_,i)=>a.ranks?.[i]??(a.special===i?1:0))
 delete a.special
 const unspent=()=>a.loop-sum(a.ranks)
 const recipePower=()=>1+a.ranks[1]
-const defense=()=>1+a.ranks[2]+medals.bonus('strike')
-const endorsement=()=>3*(1+a.ranks[5])
+const defense=()=>1+a.perks[12]+a.ranks[2]+medals.bonus('strike')
+const endorsement=()=>3*(1+a.ranks[5])+a.perks[15]
+const pairPoints=(v=a.perks[8])=>2*recipePower()+v
+const prepSpeed=(v=a.perks[9])=>100+10*v
+const tapBuildCut=()=>evolution.tapCut()+10*a.perks[7]
 const craftPoints=()=>qualityPoints(a.ranks[6])
 function breakdown(food=a.food,store=a.shop){
  const craft=craftPoints()*sum(store.slice(2)),recipe=2*sum(food)*recipePower()
  let harmony=0
- for(let i=0;i<food.length;i+=2)harmony+=2*Math.min(food[i],food[i+1])*recipePower()
+ for(let i=0;i<food.length;i+=2)harmony+=pairPoints()*Math.min(food[i],food[i+1])
  return {craft,recipe,harmony,total:40+craft+recipe+harmony}
 }
 const taste=()=>breakdown().total
@@ -156,7 +173,7 @@ const limits=()=>[24,16,8].map((n,i)=>Math.max(a.ops[i],n+[11,8,4][i]*a.loop+5*a
 const hours=()=>24+8*a.perks[5]
 const isBuild=k=>k==='g'||k==='shop'
 const lane=k=>isBuild(k)?0:1
-const slots=l=>1+a.perks[l+2]+(l?evolution.extraSlots():2*a.ranks[0])
+const slots=(l,v=a.perks[l+2])=>l?Math.min(9,1+v+evolution.extraSlots()):1+v+2*a.ranks[0]
 const speed=(l,v=a.perks[l])=>(2+v)*(1+a.ranks[l])*(100+medals.bonus(l?'train':'build'))/200
 const occupied=l=>a.jobs.filter(j=>lane(j.k)===l).length
 function duration(k,i,n){
@@ -183,9 +200,10 @@ function clockText(ms){
  return s>=60?Math.floor(s/60)+'分'+(s%60?s%60+'秒':''):s+'秒'
 }
 function perkValue(i,v){
- if(i<2)return '×'+speed(i,v)
- if(i<4)return (1+v+(i===2?2*a.ranks[0]:evolution.extraSlots()))+'枠'
- return i===4?'各＋'+5*v+'段':(24+8*v)+'時間'
+ if(i<2)return '×'+Number(speed(i,v).toFixed(3))
+ if(i<4)return slots(i-2,v)+'枠'
+ return [5*v+'段増',24+8*v+'時間',8+v+'%',10*v+'ms','+'+pairPoints(v)+'点',
+  '×'+prepSpeed(v)/100,'+'+5*v+'%','+'+3*v+'%','+'+v,'−'+2*v+'pt',v+'秒','+'+(3*(1+a.ranks[5])+v)+'%'][i-4]
 }
 function researchName(i,n){
  if(n<2)return research[i][3]
@@ -216,10 +234,10 @@ function showRate(v){
  let b=v/scale,dec=String(v%scale).padStart(6,'0').slice(0,3).replace(/0+$/,'')
  return fmt(b)+(b<10000n&&dec?'.'+dec:'')
 }
-const hit=(ops=a.ops)=>boost(halfUnits()*scale/2n+rate()*8n/100n,sum(ops))*BigInt(1+2*a.ranks[2])*BigInt(100+medals.bonus('hand'))/100n
+const hit=(ops=a.ops)=>boost(halfUnits()*scale/2n+rate()*BigInt(8+a.perks[6])/100n,sum(ops))*BigInt(1+2*a.ranks[2])*BigInt(100+medals.bonus('hand'))/100n
 const price=(under=invasion.active(),t=taste())=>invasion.unit(900n+18n*BigInt(t-40),under)
 const level=()=>stages.findLastIndex(s=>s[0]<=a.n)
-function produce(ms){let z=rate()*BigInt(Math.max(0,Math.min(hours()*3600000,ms)))+BigInt(a.rem||0);a.rem=Number(z%(1000n*scale));return z/(1000n*scale)}
+function produce(ms,offline=false){let z=rate()*BigInt(offline?100+3*a.perks[11]:100)/100n*BigInt(Math.max(0,Math.min(hours()*3600000,ms)))+BigInt(a.rem||0);a.rem=Number(z%(1000n*scale));return z/(1000n*scale)}
 function tap(){medals.add("taps");let z=hit()+BigInt(a.manual);a.manual=Number(z%scale);return z/scale}
 function toast(msg){$('toast').textContent=msg;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,2500)}
 function beep(f){if(!a.audio)return;try{ctx??=new AudioContext();ctx.resume();let o=ctx.createOscillator(),v=ctx.createGain();o.type='square';o.frequency.value=f;o.frequency.setValueAtTime(f*1.5,ctx.currentTime+.05);v.gain.value=.035;v.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.17);o.connect(v).connect(ctx.destination);o.start();o.stop(ctx.currentTime+.18)}catch{}}
@@ -261,16 +279,19 @@ for(let b of $('list').querySelectorAll('button[data-cost]'))b.disabled=a.yen<Bi
 const tabs=['equipment','training','quality']
 const pages=[['g','shop'],['ops','food'],['perks']]
 const selected=[0,0,0],scroll={}
+let perkGroup=0
 const page=()=>pages[tab][selected[tab]]
 let bulk=1,previewPrice=null
 const MAX='MAX',quotes=new Map()
 let refreshAt=null
-const factorFor=(k,i)=>BigInt(k==='ops'?[3,4,12][i]:k==='shop'?16:k==='food'?10:[30,30,100,100,80,50][i])
+const factorFor=(k,i)=>BigInt(k==='ops'?[3,4,12][i]:k==='shop'?16:k==='food'?10:perks[i][5])
 function cost(k,i,n){
  n=evolution.paid(k,i,n)
  const base=BigInt(groups[k][i][2]),unit=9n*BigInt(100-evolution.discount(k))
  if(k==='g'){const d=pow(50,n);return ((base*pow(59,n)+d-1n)/d)*unit}
- return base*factorFor(k,i)**BigInt(n)*unit
+ // Preserve all original prices, then steepen costs as further levels open.
+ const extra=k==='perks'?Math.max(0,n-10):0
+ return base*factorFor(k,i)**BigInt(n)*unit*pow(10,Math.floor(extra*extra/8))
 }
 // A geometric sum of unrounded equipment prices is a lower bound.
 // Rounding each price up adds less than one unit per level. Use the
@@ -320,7 +341,7 @@ function maxOrder(k,i,count,limit,budget,preview=false){
   }else{
    while(next!==null&&sum+next<=budget){
     sum+=next;qty++
-    next=qty===cap?null:k==='g'?cost(k,i,count+qty):next*factorFor(k,i)
+    next=qty===cap?null:k==='g'||k==='perks'?cost(k,i,count+qty):next*factorFor(k,i)
    }
   }
  }
@@ -346,6 +367,17 @@ function header(list,k,t){
   const active=specials.flatMap(([name],i)=>a.ranks[i]?[name+' R'+a.ranks[i]]:[])
   b.innerHTML='<strong>スペシャルスキル ›</strong><small class="gold">'+(unspent()?'未使用 '+unspent()+'点':a.loop?'習得 '+active.length+'種':'宇宙崩壊で解放')+'</small>'
   b.onclick=()=>specialMenu(false);top.append(b)
+  const nav=document.createElement('div');nav.className='labTabs perkTabs'
+  perkMenus.forEach(([title],j)=>{
+   const button=document.createElement('button')
+   button.textContent=title;button.setAttribute('aria-pressed',perkGroup===j)
+   button.onclick=()=>{
+    scroll['perks'+perkGroup]=list.scrollTop;perkGroup=j
+    render();list.scrollTop=scroll['perks'+j]||0
+   }
+   nav.append(button)
+  })
+  top.append(nav)
  }else{
   const nav=document.createElement('div');nav.className='labTabs'
   const names=tab?['調理','仕込み研究']:['生産設備','店舗改装']
@@ -357,7 +389,7 @@ function header(list,k,t){
   top.append(nav)
   const note=document.createElement('div')
   note.className='menuNote'
-  note.textContent=({g:'節目で生産 ×1.5',shop:'改装は今周のみ',ops:'継承 · 手作業 ×1.1 / 段',food:'継承 · 相性 +'+2*recipePower()+'点 / 組'})[k]
+  note.textContent=({g:'節目で生産 ×1.5',shop:'改装は今周のみ',ops:'継承 · 手作業 ×1.1 / 段',food:'継承 · 相性 +'+pairPoints()+'点 / 組'})[k]
   if(k==='food'||k==='shop'){
    const b=document.createElement('button')
    b.className='tasteSum';b.textContent='美味しさ '+fmt(t)+'点 ⓘ'
@@ -373,18 +405,20 @@ function header(list,k,t){
 function render(){
  const list=$('list'),y=list.scrollTop,k=page(),t=taste()
  // Keep purchase targets mounted between pointerdown and click.
- if(list.dataset.page!==k){list.replaceChildren();list.dataset.page=k}
+ const view=k==='perks'?k+perkGroup:k
+ if(list.dataset.page!==view){list.replaceChildren();list.dataset.page=view}
  refreshAt=null;previewPrice=price()
  let pos=1
  header(list,k,t)
  groups[k].forEach(([name,sprite,base,info],i)=>{
+  if(k==='perks'&&!perkMenus[perkGroup].includes(i))return
   if(k==='food'&&i%2===0){
    const p=list.children[pos++]||document.createElement('div');p.className='pairHeading'
-   p.innerHTML='<span>'+pairNames[i/2]+'</span><span>相性 ＋'+2*recipePower()*Math.min(a.food[i],a.food[i+1])+'点</span>'
+   p.innerHTML='<span>'+pairNames[i/2]+'</span><span>相性 ＋'+pairPoints()*Math.min(a.food[i],a.food[i+1])+'点</span>'
    if(!p.parentNode)list.append(p)
   }
   const locked=k==='shop'?i>=3&&!a.g[i+1]:k==='g'&&(i>=16?a.n<base:i>=3&&!a.g[i-1])
-  const count=a[k][i],limit=k==='ops'?limits()[i]:k==='perks'?perks[i][4]:Infinity
+  const count=a[k][i],limit=k==='ops'?limits()[i]:k==='perks'?perkLimit(i):Infinity
   const rank=milestones.find(m=>m>count)
   const job=a.jobs.find(j=>j.k===k&&j.i===i)
   const full=k!=='perks'&&a.loop&&occupied(lane(k))>=slots(lane(k))
@@ -436,6 +470,10 @@ function render(){
   const split=!locked&&evolution.split(k,i),copies=evolution.copies(k,i)
   const hint=split?'初回 +1台':k==='g'&&rank?'次 '+rank+'台':k==='food'&&qty?desc:''
   const lines=[desc,gainLine,effect,split&&'初購入でもう1台',copies?'うち増殖 ＋'+fmt(copies):''].filter(Boolean)
+  if(k==='perks'){
+   lines.push(perks[i][7],perks[i][6]?'宇宙崩壊ごとに上限 ＋'+perks[i][6]+'段':'')
+   if(!qty)summary=info+' '+perkValue(i,count)
+  }
   details.firstChild.textContent=label
   details.children[1].innerHTML=locked?'解放条件':'<i>'+badge+'</i> '+hint
   details.lastChild.textContent=locked?desc:summary||'上限到達'
@@ -443,7 +481,7 @@ function render(){
   const amount=fmt(c,13) // 極まで和数。以降は購入欄・詳細・読み上げで同じ指数表記。
   const quantity=qty>1||max&&a.yen>=c?'×'+qty:''
   const quote=(quantity?quantity+'　':'')+amount+'円'+(ms?'　'+clockText(ms):'')
-  details.onclick=()=>modal('<h2>'+label+' '+(locked?'':badge)+'</h2>'+lines.map(line=>'<p>'+line+'</p>').join('')+(!locked&&qty?'<small>'+quote+'</small>':''))
+  details.onclick=()=>modal('<h2>'+label+' '+(locked?'':badge)+'</h2>'+lines.filter(Boolean).map(line=>'<p>'+line+'</p>').join('')+(!locked&&qty?'<small>'+quote+'</small>':''))
   icon(canvas,locked?'lock':sprite)
   el.classList.toggle('locked',locked)
   b.disabled=true;b.onclick=null;b.title='';b.classList.remove('compactPrice','stackedPrice')
@@ -476,7 +514,9 @@ function render(){
      toast(name+' '+(isBuild(k)?'建設':'修行')+'開始！ '+clockText(totalDuration(k,i,count,qty)))
     }else{
      const before=k==='perks'&&i<2?speed(i):0
+     const prepBefore=k==='perks'&&i===9?prepSpeed():0
      complete(k,i,qty)
+     if(prepBefore&&a.batch?.until>now)a.batch.until=now+Math.ceil((a.batch.until-now)*prepBefore/prepSpeed())
      if(before)for(const j of a.jobs)if(lane(j.k)===i)rescale(j,now,before/speed(i))
     }
     render();save()
@@ -505,7 +545,7 @@ function choose(i,j=selected[i]){
 }
 tabs.forEach((k,i)=>$(k).onclick=()=>choose(i))
 $('bulk').onclick=()=>{bulk=bulk===1?10:page()==='g'&&bulk===10?-1:bulk===MAX?1:MAX;$('bulk').textContent=bulk===MAX?'MAX':bulk===-1?'節目まで':'購入 ×'+bulk;render()}
-$('serve').onclick=e=>{if(fin)return;beep(300+Math.random()*50);let now=Date.now();settle(last,now);last=now;if(fin)return;const v=tap();evolution.cut(now,evolution.tapCut(),true);invasion.defend(now);gain(v);update();kitchen.feed(v,true);if(!kitchen.moving()||fin)return
+$('serve').onclick=e=>{if(fin)return;beep(300+Math.random()*50);let now=Date.now();settle(last,now);last=now;if(fin)return;const v=tap();evolution.cut(now,tapBuildCut(),true);invasion.defend(now);gain(v);update();kitchen.feed(v,true);if(!kitchen.moving()||fin)return
 let p=document.createElement('span');p.className='pop';p.textContent='+'+fmt(v);p.style.left=38+Math.random()*14+'%';p.style.top='52%';$('serve').append(p);setTimeout(()=>p.remove(),900)}
 function sound(){ $('sound').innerHTML='<svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path d="'+(a.audio?'M16 8q4 4 0 8M19 5q7 7 0 14':'M16 9l6 6m0-6-6 6')+'"/></svg>';$('sound').setAttribute('aria-pressed',a.audio)}
 $('sound').onclick=()=>{a.audio=!a.audio;sound();beep(460);save()}
@@ -556,7 +596,7 @@ function specialMenu(next){
   $('modal').close();render();update();save();toast(specials[choice][0]+' R'+a.ranks[choice]+' 発動！')
  }
 }
-$('config').onclick=()=>{modal('<h2>営業の手引き</h2><p>丼をタップして一杯提供。累計100杯から外宇宙の軍勢が襲来します。丼の下のゲージをタップすると、右に詳細が出ます。星は美味しさ、惑星は次の段階、盾は撃退した勢力です。2周目からはハンマーが建設、平ザルが修行。枠ごとに次の1件の進捗を表示します。今の売上は一杯 '+fmt(price())+'円。まずは10杯分で大寸胴を買おう。</p><p>設備は一つ買うと次が解放。自動提供の毎秒杯数の8％が手作業にも加算される。調理の修行で手作業が1段につき1.1倍。端数は次回に持ち越し。購入数は ×1 → ×10 → 節目まで（生産設備のみ）→ MAX の順に切り替え。MAXは所持金と強化上限の範囲で、選んだ項目を買えるだけ購入。</p><p>同じ設備の保有数を5・10・25・50・100・150・200と買い足すたびに、その設備の生産力が1.5倍。節目を一つ達成するごとに全店の自動提供にも1％ずつ加算。購入前の増加量はこの効果を含む。</p><p>美味しさは40点から上限なし。設備の品質・ロボ・工場は各＋'+craftPoints()+'点。増席と拡張は自動提供が各1.25倍。仕込み研究は各＋'+2*recipePower()+'点、ペアが揃うとさらに＋'+2*recipePower()+'点。</p><p>調理・仕込み研究・永久スキル・宇宙評判は次の宇宙でも有効。設備・店舗改装は建て直し。</p><p>2周目から建設と修行に各1枠。まとめ買いは1枠で順に完成し、同じ項目は完了まで追加不可。速度強化は進行中の作業にも有効。スキルは即時取得。</p><p>1点ごとに基本単価が18円上がる。再来店で自動提供が60点で25％、80点で50％、100点で100％増える。以降は50点ごとに25％ずつ加算。ゲージは次の節目までの達成率。</p><p>累計'+fmt(end)+'杯で宇宙崩壊。現在 '+(a.loop+1)+' 周目、基礎提供倍率 ×'+mult()+'。宇宙崩壊ごとに基礎提供倍率＋0.5、スペシャルスキル＋1点。習得した効果はすべて重なります。崩壊ラインは前の宇宙の1億倍、1兆倍、1京倍と、倍率が毎周1万倍ずつ大きくなります。次の宇宙は累計'+fmt(nextEnd)+'杯で崩壊。設備が2種類増え、調理上限も上がる。</p><small>このブラウザに自動保存。留守中は最大'+hours()+'時間分を加算。口コミはすべて創作です。</small><button class="small" id="motion">厨房の動き</button><button class="small" id="erase">最初から</button>')
+$('config').onclick=()=>{modal('<h2>営業の手引き</h2><p>丼をタップして一杯提供。累計100杯から外宇宙の軍勢が襲来します。丼の下のゲージをタップすると、右に詳細が出ます。星は美味しさ、惑星は次の段階、盾は撃退した勢力です。2周目からはハンマーが建設、平ザルが修行。枠ごとに次の1件の進捗を表示します。今の売上は一杯 '+fmt(price())+'円。まずは10杯分で大寸胴を買おう。</p><p>設備は一つ買うと次が解放。自動提供の毎秒杯数の'+(8+a.perks[6])+'％が手作業にも加算される。調理の修行で手作業が1段につき1.1倍。端数は次回に持ち越し。購入数は ×1 → ×10 → 節目まで（生産設備のみ）→ MAX の順に切り替え。MAXは所持金と強化上限の範囲で、選んだ項目を買えるだけ購入。</p><p>同じ設備の保有数を5・10・25・50・100・150・200と買い足すたびに、その設備の生産力が1.5倍。節目を一つ達成するごとに全店の自動提供にも1％ずつ加算。購入前の増加量はこの効果を含む。</p><p>美味しさは40点から上限なし。設備の品質・ロボ・工場は各＋'+craftPoints()+'点。増席と拡張は自動提供が各1.25倍。仕込み研究は各＋'+2*recipePower()+'点、ペアが揃うとさらに＋'+pairPoints()+'点。</p><p>調理・仕込み研究・永久スキル・宇宙評判は次の宇宙でも有効。設備・店舗改装は建て直し。</p><p>2周目から建設と修行に各1枠。まとめ買いは1枠で順に完成し、同じ項目は完了まで追加不可。速度強化は進行中の作業にも有効。永久スキルは即時取得。建設・修行、職人、営業、迎撃の4系統があり、すべて継承。ⓘで周回ごとの上限上昇を確認できます。</p><p>1点ごとに基本単価が18円上がる。再来店で自動提供が60点で25％、80点で50％、100点で100％増える。以降は50点ごとに25％ずつ加算。ゲージは次の節目までの達成率。</p><p>累計'+fmt(end)+'杯で宇宙崩壊。現在 '+(a.loop+1)+' 周目、基礎提供倍率 ×'+mult()+'。宇宙崩壊ごとに基礎提供倍率＋0.5、スペシャルスキル＋1点。習得した効果はすべて重なります。崩壊ラインは前の宇宙の1億倍、1兆倍、1京倍と、倍率が毎周1万倍ずつ大きくなります。次の宇宙は累計'+fmt(nextEnd)+'杯で崩壊。設備が2種類増え、調理上限も上がる。</p><small>このブラウザに自動保存。留守中は最大'+hours()+'時間分を加算。口コミはすべて創作です。</small><button class="small" id="motion">厨房の動き</button><button class="small" id="erase">最初から</button>')
 const label=()=>{$('motion').textContent='厨房の動き '+(kitchen.moving()?'ON':'OFF');$('motion').setAttribute('aria-pressed',kitchen.moving())}
 label();$('motion').onclick=()=>{a.motion=!kitchen.moving();kitchen.refresh();label();save()}
 $('erase').onclick=()=>{modal('<h2>記録を消しますか？</h2><p>周回を含む全記録が消えます。</p><button id="yes" class="buy">記録を消す</button>');$('yes').onclick=()=>reset(0)}}
@@ -574,9 +614,10 @@ const recipes=[
  ['夜通し炊きの豚骨','8時間',28800,7200],
  ['追い鶏油','5分',300,150],['瞬間燻製','1分',60,30],['時間圧縮','30秒',30,15],['開闢の一滴','15秒',15,8]
 ]
-const prepYield=i=>rate()*BigInt(potFactor(a.ranks[4]))*BigInt(recipes[i][3])*BigInt(100+medals.bonus('pot'))/(scale*100n)
+const prepSeconds=seconds=>Math.ceil(seconds*100/prepSpeed())
+const prepYield=(i,bonus=a.perks[10])=>rate()*BigInt(potFactor(a.ranks[4]))*BigInt(recipes[i][3])*BigInt(100+medals.bonus('pot'))*BigInt(100+5*bonus)/(scale*10000n)
 function batchYield(b){
- const floor=BigInt(b.amount),current=a.ranks[4]?prepYield(b.id):0n
+ const floor=BigInt(b.amount),current=a.ranks[4]?prepYield(b.id,b.bonus??0):0n
  return current>floor?current:floor
 }
 function prepTime(){
@@ -614,10 +655,10 @@ function openPrep(){
   let button=document.createElement('button')
   button.className='recipe'
   button.disabled=!rate()
-  button.innerHTML='<span>'+name+'<small>'+time+'</small></span><strong class="gold">+'+fmt(prepYield(id))+'杯</strong>'
+  button.innerHTML='<span>'+name+'<small>'+(a.perks[9]?clockText(prepSeconds(seconds)*1000):time)+'</small></span><strong class="gold">+'+fmt(prepYield(id))+'杯</strong>'
   button.onclick=()=>{
    if(fin||a.batch||!rate())return
-   a.batch={id,until:Date.now()+seconds*1000,amount:String(prepYield(id))}
+   a.batch={id,bonus:a.perks[10],until:Date.now()+prepSeconds(seconds)*1000,amount:String(prepYield(id))}
    $('modal').close();save();showPrep();toast(name+' 開始！')
   }
   $('recipes').append(button)
@@ -629,15 +670,15 @@ function rescale(j,now,factor){
  j.span=j.span?Math.ceil(j.span*factor):duration(j.k,j.i,a[j.k][j.i])
 }
 // Calculate earnings at the rates actually in force between completions.
-function settle(from,now,offline=false){
+function settle(from,now,offline=false,awayBonus=offline){
  const stop=Math.min(now,from+hours()*3600000)
  let cursor=from,total=0n,changed=false
  function credit(until){
   const to=Math.min(stop,until)
   if(to<=cursor||fin)return
   const cut=a.raid?Math.max(cursor,Math.min(to,a.raid.until)):cursor
-  if(cut>cursor){const v=produce(cut-cursor);total+=v;gain(v,true)}
-  if(to>cut&&!fin){const v=produce(to-cut);total+=v;gain(v,false)}
+  if(cut>cursor){const v=produce(cut-cursor,awayBonus);total+=v;gain(v,true)}
+  if(to>cut&&!fin){const v=produce(to-cut,awayBonus);total+=v;gain(v,false)}
   cursor=to
  }
  let born=0,completed=false
@@ -670,9 +711,10 @@ function settle(from,now,offline=false){
  if(changed&&!offline&&!fin){last=now;if(completed||page()!=='perks')render();save()}
  return total
 }
+let away=document.hidden
 function tick(){
  if(fin)return
- const now=Date.now(),cooked=settle(last,now)
+ const now=Date.now(),cooked=settle(last,now,false,away)
  last=now
  invasion.check(now)
  kitchen.feed(cooked)
@@ -681,4 +723,4 @@ function tick(){
 }
 evolution.init(last);invasion.adjust(last);meters.init();medals.init()
 if(a.log.length)voice();else talk();sound();let bonus=settle(a.t,last,true);if(a.n>=end)finish();else if(bonus>=1)toast('留守中に '+fmt(bonus)+' 杯提供！')
-render();save();setInterval(tick,150);setInterval(save,3000);addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{tick();save()})
+render();save();setInterval(tick,150);setInterval(save,3000);addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{tick();away=document.hidden;save()})

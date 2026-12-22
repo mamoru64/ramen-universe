@@ -413,3 +413,12 @@ body[data-era] aside .tabs button{height:100%;padding-block:0}
 }
 #list article:last-child{border-bottom:1px solid transparent}
 #list article .purchase.stackedPrice small{font-size:11px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#list .perkTabs{grid-template-columns:repeat(4,minmax(0,1fr));margin:5px 0 0}
+#list .perkTabs button{font-size:13px;padding-inline:0}
+@container (max-width:350px){
+ #list .perkTabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #list .perkTabs button{font-size:12px;height:34px;min-height:34px}
+}
+@container (max-width:160px){
+ #list .perkTabs button{font-size:11px;letter-spacing:-.06em}
+}
