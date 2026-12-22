@@ -212,3 +212,36 @@ test('perks: craft, prep, offline and combat effects',`
  invasion.defend(now);assert.equal(a.jobs[0].until,now+2000)
  const sale=price(false);a.perks[15]=2;assert(price(false)>sale)
 `,0)
+test('balance: late normal skills and R1 special multipliers',`
+ a.perks=perks.map((_,i)=>perkLimit(i))
+ a.g[0]=100;a.food.fill(100);a.shop[2]=25;a.rep.fill(1)
+ assert.equal(speed(0),18.6);assert.equal(speed(1),18.6)
+ assert.equal(handTenths(),252);assert.equal(pairPoints(),12.6)
+ assert.equal(famePercent(1),12.8);assert.equal(raidCut(),10200)
+ assert.equal(workCut(),118);assert.equal(prepSpeed(),262)
+ assert.equal(potBonus(102),142);assert.equal(nightBonus(73),93)
+ const metrics=[()=>speed(0),()=>breakdown().harmony,hit,rate,()=>prepYield(0),()=>famePercent(1),taste]
+ const base=metrics.map(f=>f())
+ for(let i=0;i<metrics.length;i++){
+  r[i]=1
+  assert(metrics[i]()>base[i])
+  if(i===0)assert.equal(speed(0),46.5)
+  if(i===1)assert.equal(pairPoints(),25.2)
+  if(i===2)assert.equal(defense(),14)
+  if(i===5){assert.equal(famePercent(1),25.6);assert.equal(invasion.unit(1000n,false),2024n)}
+  if(i===6)assert.equal(taste()-base[i],12*25+Math.floor((breakdown().recipe+breakdown().harmony)/4))
+  r[i]=0
+ }
+`,29)
+test('balance: full training slots still benefit from both special tiers',`
+ a.perks[3]=8
+ for(const [rank,bonus] of [[0,0],[3,20],[10,40]]){
+  r[1]=rank
+  assert.equal(slots(1),9);assert.equal(trainingBonus(),bonus)
+  assert.equal(speed(1),(rank+1)*(100+bonus)/100)
+  assert.equal(perkLimit(3),8)
+ }
+ assert.equal(speed(1,0,3),4.8)
+ a.perks[3]=6;assert.equal(slots(1),9);assert.equal(trainingBonus(),0)
+ assert.equal(speed(1),11)
+`)

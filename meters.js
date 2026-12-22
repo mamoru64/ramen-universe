@@ -59,7 +59,7 @@ const meters=(()=>{
   const t=taste(),goal=nextGoal(t),l=level(),[start,name]=stages[l],next=stages[l+1],target=next?.[0]||end
   fill('taste',[t/goal]);fill('world',[next?Number((a.n-start)*10000n/(target-start))/10000:1])
   fill('factions',a.rep.map(v=>v?1:0))
-  const fame=sum(a.rep)*endorsement()
+  const fame=famePercent(sum(a.rep))
   label(buttons.taste,'美味しさ '+fmt(t)+'点　一杯 '+fmt(price())+'円')
   label(buttons.world,(a.loop+1)+'周目　Lv.'+(l+1)+' '+name+(next?'　次まで '+fmt(target-a.n)+'杯':''))
   label(buttons.factions,'宇宙評判　売上 +'+fame+'%')

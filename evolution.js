@@ -24,12 +24,15 @@ const evolution=(()=>{
  const percent=r=>Math.min(100,r+1)
  const raids=r=>[0,1,2].map(i=>curve(r,[[0,360,600,0],[1,120,180,15],[3,75,120,30],[5,45,75,45],[10,30,45,60],[20,15,30,90],[30,10,20,120]].map(row=>[row[0],row[i+1]])))
  function details(i,r){
+  if(i===1)return '　通常の相性加算にも倍率を適用。修行9枠を超える分は1枠につき修行速度＋20％。'
+  if(i===2)return '　勲章の迎撃力は倍率適用後に加算。'
+  if(i===6)return '　設備・ロボ・工場の品質合計1段ごとに、仕込みと相性の合計の'+r+'％を味に加算（25段まで）。'
   if(i===3)return '　'+period(r)/1000+'秒ごとに各設備＋'+percent(r)+'％（端数は抽選）'
   if(i===5){const [lo,hi,cut]=raids(r);return '　襲来 '+lo+'〜'+hi+'秒・1勢力撃退で全作業 −'+cut+'秒'}
   return ''
  }
  const discount=k=>k==='g'?[0,10,10,25,25][stage(0)]:k==='shop'?[0,0,20,20,50][stage(0)]:k==='food'?[0,0,25,25,50][stage(1)]:0
- const extraSlots=()=>[0,1,1,2,2][stage(1)]
+ const extraSlots=(r=a.ranks[1])=>[0,1,1,2,2][tier(r)]
  const tapCut=()=>[0,100,200,400,800][stage(2)]
  const artisan=()=>1+Math.min([0,5,10,20,40][stage(6)],Math.floor(taste()/100))/10
  const copies=(k,i)=>a.copies?.[k]?.[i]||0
