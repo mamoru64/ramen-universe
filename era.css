@@ -507,24 +507,52 @@ header .tools{flex:none}
 .letterMeta b{background:#ad2019;color:#fff9e6}
 .letter h3{font:900 17px/1.4 var(--sign);color:var(--gold);margin:7px 0 4px}
 .letter p{font:14px/1.7 system-ui;margin:0;color:var(--ink)}
-/* 常連図鑑: grid of regulars, profile page with a taste radar. */
-#bookGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
-.bookCard{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px;background:var(--well);border:1px solid var(--line);border-radius:var(--radius);color:var(--ink);text-align:center}
-button.bookCard:hover{filter:brightness(1.08)}
-.bookCard canvas{width:54px;height:54px;background:var(--panel);border-radius:var(--radius)}
-.bookCard b{font-family:var(--sign);color:var(--gold)}
-.bookCard small{font-size:12px}
-.bookCard.unknown{opacity:.75}
-.bookCard.unknown canvas{filter:brightness(0);opacity:.3}
+/* 常連図鑑: album of polaroid-like cards, profile page, taste radar.
+   Decoration uses era variables only, so every era theme keeps working. */
+#bookIcon{position:relative;display:inline-flex;flex:none;color:var(--soft)}
+#bookIcon svg{width:22px;height:22px}
+#bookBadge{position:absolute;top:-7px;right:-10px;min-width:18px;padding:1px 5px;border-radius:99px;background:#b62618;color:#fff;font:800 11px/1.5 system-ui;text-align:center;box-shadow:0 1px 3px #0008}
+.bookTop{text-align:center;margin-bottom:6px}
+.bookTop h2{margin-bottom:2px}
+.bookBar{height:10px;margin:10px 4px 6px;background:var(--well);border:1px solid var(--line);border-radius:99px;overflow:hidden;box-shadow:inset 0 1px 3px #0003}
+.bookBar div{height:100%;background:linear-gradient(90deg,var(--mint),var(--gold));border-radius:99px;transition:width .4s}
+.bookStats{font-weight:700}
+.bookSection{display:flex;align-items:center;gap:10px;margin:18px 0 10px;font-family:var(--sign);font-size:16px;color:var(--gold)}
+.bookSection:before,.bookSection:after{content:'';flex:1;border-top:2px dashed var(--line)}
+.bookGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 10px}
+.bookCard{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:14px 4px 9px;background:var(--panel);border:1px solid var(--line);border-radius:3px;color:var(--ink);text-align:center;box-shadow:0 3px 6px #0005}
+.bookCard:nth-child(3n+1){transform:rotate(-1.3deg)}
+.bookCard:nth-child(3n){transform:rotate(1.1deg)}
+.bookCard:before{content:'';position:absolute;top:-7px;left:50%;width:44px;height:14px;transform:translateX(-50%) rotate(-3deg);background:color-mix(in srgb,var(--gold) 45%,transparent);border-left:1px dashed #0002;border-right:1px dashed #0002;opacity:.8}
+button.bookCard:hover{filter:brightness(1.07)}
+button.bookCard:active{transform:rotate(0) translateY(1px)}
+.bookPhoto{display:block;padding:5px 5px 12px;background:var(--well);border:1px solid var(--line);box-shadow:inset 0 0 0 2px var(--panel)}
+.bookPhoto canvas{display:block;width:52px;height:52px;background:var(--panel)}
+.bookCard b{font-family:var(--sign);font-size:13.5px;line-height:1.25;color:var(--gold);overflow-wrap:anywhere}
+.bookCard small{font-size:11.5px}
+.bookDots{display:flex;gap:3px;flex-wrap:wrap;justify-content:center;max-width:76px}
+.bookDots i{width:6px;height:6px;border-radius:50%;background:var(--line);opacity:.55}
+.bookDots i.on{background:var(--gold);opacity:1}
+.bookStamp{position:absolute;top:16px;right:3px;width:26px;height:26px;display:grid;place-items:center;border:2px solid var(--gold);border-radius:50%;color:var(--gold);font-size:15px;transform:rotate(14deg);background:color-mix(in srgb,var(--panel) 72%,transparent)}
+.bookCard.unknown{border-style:dashed;box-shadow:none}
+.bookCard.unknown .bookPhoto canvas{filter:brightness(0);opacity:.3}
 .bookCard.unknown b{color:var(--soft)}
+.bookHint{font-size:10.5px;line-height:1.35}
+.bookPage{position:relative;padding:16px 14px 8px;background:color-mix(in srgb,var(--panel) 62%,transparent);border:1px solid var(--line);border-radius:3px;box-shadow:inset 0 0 0 3px var(--panel),inset 0 0 0 4px var(--line)}
+.bookPage h2{margin:0 0 12px;text-align:center}
+.bookStamp.big{top:10px;right:10px;width:64px;height:64px;font-size:26px;flex-direction:column;gap:0}
+.bookStamp.big small{font-size:9px;font-weight:800;line-height:1}
 .bookHead{display:flex;gap:14px;align-items:flex-start}
-.bookHead canvas{width:76px;height:76px;flex:none;background:var(--well);border:2px solid var(--line);border-radius:var(--radius)}
-.bookHead p{margin:6px 0 0;line-height:1.55}
-.radar{display:block;width:min(340px,92%);height:auto;margin:8px auto}
+.bookPhoto.big{flex:none;padding:7px 7px 18px;transform:rotate(-2deg);box-shadow:0 3px 6px #0005}
+.bookPhoto.big canvas{width:78px;height:78px}
+.bookOrder{display:inline-block;padding:3px 10px;background:var(--well);border:1px dashed var(--line);border-radius:99px;font-weight:800;font-size:13.5px;color:var(--gold)}
+.bookHead p{margin:8px 0 0;line-height:1.6;font-size:14.5px}
+.bookRadar{margin:12px auto 2px;max-width:340px;padding:6px 4px 0;background:var(--well);border:1px solid var(--line);border-radius:var(--radius)}
+.radar{display:block;width:min(320px,94%);height:auto;margin:0 auto}
 .radarRing{fill:none;stroke:var(--line);stroke-width:1}
-.radarFill{fill:var(--gold);fill-opacity:.4;stroke:var(--gold);stroke-width:2}
-.radar text{fill:var(--ink);font-size:11px;font-weight:700}
-.bookReward{color:var(--mint);font-weight:700}
-.bookLine{padding:10px 0;border-bottom:1px dashed var(--line);line-height:1.55}
-.bookLine:last-child{border:none}
+.radarFill{fill:var(--gold);fill-opacity:.38;stroke:var(--gold);stroke-width:2;stroke-linejoin:round}
+.radar text{fill:var(--ink);stroke:none;font-size:11.5px;font-weight:700}
+.bookReward{color:var(--mint);font-weight:800;text-align:center;margin:12px 0 4px}
+#bookLines{background:repeating-linear-gradient(transparent 0 27px,color-mix(in srgb,var(--line) 55%,transparent) 27px 28px)}
+.bookLine{padding:7px 4px;line-height:1.5;font-size:14.5px;min-height:28px}
 .bookLine.unseen{color:var(--soft)}
