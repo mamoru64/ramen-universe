@@ -123,3 +123,12 @@ test('migrated medal history uses the actual previous target',`
  assert.equal(a.medals.won['bowls_'+(10n**100n)],undefined)
  assert.equal(end,10n**278n)
 `,10,{curve:2,previousEnd:String(10n**90n)})
+test('compact price for Lv.510 pork broth',`
+ r[1]=20
+ const value=cost('food',0,510)
+ assert.equal(value,15750n*10n**510n)
+ assert.equal(fmt(value,13),'1.575e514')
+ assert.equal(fmt(10n**52n,13),'1.000e52')
+ assert.equal(fmt(10n**52n),'1恒河沙')
+ assert.equal(fmt(31500n,13),'3.15万')
+`)

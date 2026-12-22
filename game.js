@@ -97,10 +97,10 @@ a.g=gear.map((_,i)=>a.g[i]||0)
 let tab=0,ctx,timer,fin=false,last=Date.now(),lastTalk=0,idx=0,seen=-1
 function save(){a.t=fin?Date.now():last;try{localStorage.setItem(key,JSON.stringify(a,(_,v)=>typeof v==='bigint'?String(v):v))}catch{toast('保存できません。ブラウザの設定をご確認ください')}}
 const units=['','万','億','兆','京','垓','秭','穣','溝','澗','正','載','極','恒河沙','阿僧祇','那由他','不可思議','無量大数']
-function fmt(x){
+function fmt(x,unitLimit=units.length){
  let digits=String(x),u=Math.floor((digits.length-1)/4)
  if(!u)return x.toLocaleString('ja-JP')
- if(u>=units.length)return digits[0]+'.'+digits.slice(1,4)+'e'+(digits.length-1)
+ if(u>=unitLimit)return digits[0]+'.'+digits.slice(1,4)+'e'+(digits.length-1)
  let len=digits.length-u*4,dec=digits.slice(len,len+2).replace(/0+$/,'')
  return digits.slice(0,len)+(dec?'.'+dec:'')+units[u]
 }
@@ -359,7 +359,9 @@ function render(){
   details.children[1].innerHTML=locked?'解放条件':'<i>'+badge+'</i> '+hint
   details.lastChild.textContent=locked?desc:summary||'上限到達'
   details.setAttribute('aria-label',label+'の詳細 '+(locked?'':badge)+' '+lines.join(' '))
-  details.onclick=()=>modal('<h2>'+label+' '+(locked?'':badge)+'</h2>'+lines.map(line=>'<p>'+line+'</p>').join('')+(!locked&&qty?'<small>×'+qty+'　'+c.toLocaleString()+'円'+(ms?'　'+clockText(ms):'')+'</small>':''))
+  const amount=fmt(c,13) // 極まで和数。以降は購入欄・詳細・読み上げで同じ指数表記。
+  const quote=(qty>1?'×'+qty+'　':'')+amount+'円'+(ms?'　'+clockText(ms):'')
+  details.onclick=()=>modal('<h2>'+label+' '+(locked?'':badge)+'</h2>'+lines.map(line=>'<p>'+line+'</p>').join('')+(!locked&&qty?'<small>'+quote+'</small>':''))
   icon(canvas,locked?'lock':sprite)
   el.classList.toggle('locked',locked)
   b.disabled=true;b.onclick=null;b.title='';b.classList.remove('compactPrice')
@@ -368,11 +370,9 @@ function render(){
   else if(job)b.innerHTML=(isBuild(k)?'建設中':'修行中')+' <small data-until="'+job.until+'"></small>'
   else if(!qty)b.textContent='極めた'
   else{
-   const digits=String(c)
-   const amount=digits.length>=53?digits[0]+'.'+digits.slice(1,4)+'e'+(digits.length-1):fmt(c)
    b.textContent=(qty>1?'×'+qty+' ':'')+'¥'+amount
    b.classList.toggle('compactPrice',qty>1&&amount.length>=7)
-   b.title=c.toLocaleString()+'円'
+   b.title=amount+'円'
    if(ms)b.insertAdjacentHTML('beforeend','<small>'+(full?'空き待ち':clockText(ms))+'</small>')
    if(!full)b.dataset.cost=c
    b.setAttribute('aria-label',name+'を'+qty+'回購入 '+b.title+(ms?' 所要 '+clockText(ms):''))
