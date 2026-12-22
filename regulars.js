@@ -162,13 +162,14 @@ function bookLines(i){
  if(g.bad)out.push({text:g.bad,cond:'bad'})
  if(g.good)out.push({text:g.good,cond:'good'})
  for(const [cond,text] of g.cond||[])out.push({text,cond})
+ for(const text of g.extra||[])out.push({text,extra:true})
  return out
 }
 const bookSeen=i=>(a.book&&a.book[i])||[]
 const bookSeenAny=i=>bookSeen(i).length>0
 // The original five and greeted cosmic regulars are known faces even before
 // a collectible line is heard; newcomers stay ??? until first met.
-const bookMet=i=>bookSeenAny(i)||i<5||(i<11&&a.greeted>=i-4)
+const bookMet=i=>bookSeenAny(i)||(a.book&&i in a.book)||i<5||(i<11&&a.greeted>=i-4)
 // Invasion factions are appended to regulars without book data; a regular
 // with no lines must never count as complete.
 const bookComplete=i=>bookLines(i).length>0&&bookSeen(i).length>=bookLines(i).length
@@ -202,7 +203,10 @@ function condOK(cond){
 function bookRegister(msg,n){
  if(!regulars[n])return
  a.book??={}
+ // Any line spoken by a book regular marks them as met, even when that
+ // particular line is not itself collectible (era chatter, praise, etc.).
  const seen=a.book[n]??=[],j=bookLines(n).findIndex(l=>l.text===msg)
+ a.book[n]=seen
  if(j<0||seen.includes(j))return
  const was=bookComplete(n)
  seen.push(j);a.book[n]=seen
@@ -215,6 +219,7 @@ function bookSpeak(i,onlyCond=false){
  const pool=[]
  bookLines(i).forEach((l,j)=>{
   if(recent.includes(l.text))return
+  if(l.extra)return
   if(l.cond&&!condOK(l.cond))return
   if(onlyCond&&!l.cond)return
   const unseen=!seen.includes(j)
@@ -240,6 +245,7 @@ function bookTalk(){
   // contribute their conditional lines.
   const cosmic=i>=5&&i<11,seen=bookSeen(i)
   bookLines(i).forEach((l,j)=>{
+   if(l.extra)return
    if(cosmic&&!l.cond)return
    if(l.cond&&!condOK(l.cond))return
    if(l.intro&&seen.includes(j))return

@@ -69,6 +69,9 @@ const chatter=[
 ['店の裏にガラの箱積んであったぞ。ちゃんと炊いてるなら一回行くか。','海苔に鶏油吸わせて豆板醤ちょい乗せ。ライス小にした俺がバカだった。','やわめ頼んだら店主が嬉しそうにした。分かってんじゃん。','油多め売り切れかよ。開店からまだ３０分だぞ。','昼と夜で別物。閉店間際の骨のざらつきがたまんねえ。'],
 ['工場の中にカウンター置いて店炊きって、屁理屈こねんな。','無人でも飯のおかわりは目を合わせずに済む。正直助かる。','機械のくせにロットの最後だけ柔らかいの何なんだよ。','自動で完飲判定して拍手すんのやめてくれ。','昔はブレが楽しみだったのに。今日も悔しいくらい旨い。'],
 ['宇宙全部が店内だから店炊き？ ふざけんな。','米おかわりしたら惑星ごと来た。加減を覚えろ。','光速で運んでも伸びてる。茹で時間に相対性理論入れたか？','星が見えない。全部鶏油の粒だこれ。','宇宙の果てまで来て外待ち４０人。先に食券買うの？']]
+// Era chatter belongs to the first five regulars; make it collectible in
+// the book without duplicating the texts in regulars.js.
+regulars.forEach((g,i)=>{if(i<5)g.extra=chatter.map(era=>era[i])})
 const key='iekei-universe-v1'
 function fresh(loop=0){return {curve:2,n:0n,yen:0n,rem:0,g:gear.map(()=>0),log:[],loop,t:Date.now(),audio:false}}
 let a=fresh();try{a=JSON.parse(localStorage.getItem(key))||a}catch{}
