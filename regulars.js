@@ -165,13 +165,18 @@ function bookLines(i){
  return out
 }
 const bookSeen=i=>(a.book&&a.book[i])||[]
-const bookMet=i=>bookSeen(i).length>0
-const bookComplete=i=>bookSeen(i).length>=bookLines(i).length
+const bookSeenAny=i=>bookSeen(i).length>0
+// The original five and greeted cosmic regulars are known faces even before
+// a collectible line is heard; newcomers stay ??? until first met.
+const bookMet=i=>bookSeenAny(i)||i<5||(i<11&&a.greeted>=i-4)
+// Invasion factions are appended to regulars without book data; a regular
+// with no lines must never count as complete.
+const bookComplete=i=>bookLines(i).length>0&&bookSeen(i).length>=bookLines(i).length
 const bookBonus=()=>regulars.filter((_,i)=>bookComplete(i)).length*2
 function bookUnlocked(i){
  if(i<5)return true
  if(i<11)return a.greeted>=i-4||bookMet(i)
- if(bookMet(i))return true
+ if(bookSeenAny(i))return true
  switch(i){
   case 11:return a.g[5]>0
   case 12:case 13:return a.n>=100n
@@ -226,11 +231,11 @@ function bookSpeak(i,onlyCond=false){
 function bookTalk(){
  if(document.hidden||!a.n)return false
  if(bookUnlocked(18)&&Math.random()<.015&&bookSpeak(18))return true
- for(const i of [12,13])if(bookUnlocked(i)&&!bookMet(i)&&Math.random()<.04&&bookSpeak(i))return true
+ for(const i of [12,13])if(bookUnlocked(i)&&!bookSeenAny(i)&&Math.random()<.04&&bookSpeak(i))return true
  if(Math.random()>.35)return false
  const pool=[]
  regulars.forEach((g,i)=>{
-  if(!bookUnlocked(i)||i===18)return
+  if(!bookLines(i).length||!bookUnlocked(i)||i===18)return
   // Cosmic regulars already visit through visitorTalk(); here they only
   // contribute their conditional lines.
   const cosmic=i>=5&&i<11,seen=bookSeen(i)
@@ -263,12 +268,13 @@ function radarSVG(g){
  return s+'</svg>'
 }
 function regularBook(){
- const done=regulars.filter((_,i)=>bookComplete(i)).length
+ const done=regulars.filter((g,i)=>bookLines(i).length&&bookComplete(i)).length
  const total=regulars.reduce((s,_,i)=>s+bookLines(i).length,0)
  const got=regulars.reduce((s,_,i)=>s+bookSeen(i).length,0)
  modal('<h2>常連図鑑</h2><small>画面を開いている時に聞いたセリフだけが記録されます ・ '+got+' / '+total+' ・ コンプリート '+done+'人（自動提供 +'+done*2+'%）</small><div id="bookGrid"></div><button class="small" id="toReviews">口コミ履歴</button>')
  $('toReviews').onclick=()=>reviewHistory(true)
  regulars.forEach((g,i)=>{
+  if(!bookLines(i).length)return
   const met=bookMet(i),card=document.createElement(met?'button':'div')
   card.className='bookCard'+(met?'':' unknown')
   const face=document.createElement('canvas');portrait(face,i)

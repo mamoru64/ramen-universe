@@ -520,7 +520,7 @@ button.bookCard:hover{filter:brightness(1.08)}
 .bookHead{display:flex;gap:14px;align-items:flex-start}
 .bookHead canvas{width:76px;height:76px;flex:none;background:var(--well);border:2px solid var(--line);border-radius:var(--radius)}
 .bookHead p{margin:6px 0 0;line-height:1.55}
-.radar{display:block;width:min(280px,80%);margin:8px auto}
+.radar{display:block;width:min(340px,92%);height:auto;margin:8px auto}
 .radarRing{fill:none;stroke:var(--line);stroke-width:1}
 .radarFill{fill:var(--gold);fill-opacity:.4;stroke:var(--gold);stroke-width:2}
 .radar text{fill:var(--ink);font-size:11px;font-weight:700}
