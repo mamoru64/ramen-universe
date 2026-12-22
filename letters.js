@@ -1,0 +1,37 @@
+// Newest first. Increment the ID even for releases on the same day,
+// and bump the script query in index.html when adding a letter.
+;(()=>{
+ const letters=[
+  [7,'2026-12-22','お知らせ','店主宛てに手紙が届きます','新しい情報が届くと、封筒に赤い印がつきます。ここで過去の更新も読み返せます。'],
+  [6,'2026-12-22','勲章','称号ランクと獲得ボーナス','全100称号を銅・銀・金・プラチナに分類。通常のボーナスは順に＋2％、＋4％、＋6％、＋10％。迎撃力と減収軽減には専用の効果量を設定しました。獲得済みの称号にも反映されます。'],
+  [5,'2026-12-22','侵略','ボス撃退で大繁盛フィーバー！','フィーバー中を除き、侵略の15％でボスが登場。60秒以内に通常の10倍タップで撃退すると、100秒間は提供数と売上が10倍に。音声をオンにすると専用曲が流れます。'],
+  [4,'2026-12-22','調整','上位の建設・修行時間を変更','2周目から、上位の設備や高段位の修行ほど完了までの時間が延びます。自己増殖で増えた設備は工期に影響しません。'],
+  [3,'2026-12-22','スキル','永久スキルが4系統16種類に','建設・修行、職人、営業、迎撃の4系統に拡張。高レベルでの伸びを調整し、スペシャルスキルとの組み合わせを強化しました。修行枠が9枠を超えると、余った1枠ごとに修行速度が20％上がります。'],
+  [2,'2026-12-22','操作','MAX購入と連続タップに対応','購入数をMAXにすると、所持金と上限の範囲でまとめて購入できます。強化ボタンの位置を固定し、長い説明や価格の詳細は項目名のⓘにまとめました。'],
+  [1,'2026-12-22','周回','宇宙崩壊までの目標を調整','周回を重ねるほど次の宇宙を満たすのに必要な杯数が大きく伸びます。惑星のゲージをタップして次の目標を確認できます。']
+ ]
+ const button=$('letters'),key='iekei-universe-letters-read',latest=letters[0][0]
+ let seen=0
+ function sync(){
+  try{seen=Math.max(seen,Number(localStorage.getItem(key))||0)}catch{}
+  const unread=seen<latest
+  button.classList.toggle('unread',unread)
+  button.setAttribute('aria-label','アップデート情報'+(unread?'　新着あり':''))
+ }
+ button.onclick=()=>{
+  sync()
+  const items=letters.map(([id,date,tag,title,body],index)=>
+   '<div class="letter"><div class="letterMeta"><time datetime="'+date+'">'+date.replaceAll('-','.')+'</time><span>'+tag+'</span>'+
+   (id>seen&&(seen||!index)?'<b>新着</b>':'')+'</div><h3>'+title+'</h3><p>'+body+'</p></div>'
+  ).join('')
+  modal('<div id="mailHead"><h2>アップデート情報</h2><button id="mailClose" aria-label="アップデート情報を閉じる">×</button></div><div id="mailList">'+items+'</div>')
+  $('mailClose').onclick=()=>$('modal').close()
+  if(seen<latest){
+   seen=latest
+   try{localStorage.setItem(key,String(latest))}catch{}
+   sync()
+  }
+ }
+ addEventListener('storage',e=>{if(e.key===key)sync()})
+ sync()
+})()
