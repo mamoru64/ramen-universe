@@ -507,3 +507,24 @@ header .tools{flex:none}
 .letterMeta b{background:#ad2019;color:#fff9e6}
 .letter h3{font:900 17px/1.4 var(--sign);color:var(--gold);margin:7px 0 4px}
 .letter p{font:14px/1.7 system-ui;margin:0;color:var(--ink)}
+/* 常連図鑑: grid of regulars, profile page with a taste radar. */
+#bookGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+.bookCard{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px;background:var(--well);border:1px solid var(--line);border-radius:var(--radius);color:var(--ink);text-align:center}
+button.bookCard:hover{filter:brightness(1.08)}
+.bookCard canvas{width:54px;height:54px;background:var(--panel);border-radius:var(--radius)}
+.bookCard b{font-family:var(--sign);color:var(--gold)}
+.bookCard small{font-size:12px}
+.bookCard.unknown{opacity:.75}
+.bookCard.unknown canvas{filter:brightness(0);opacity:.3}
+.bookCard.unknown b{color:var(--soft)}
+.bookHead{display:flex;gap:14px;align-items:flex-start}
+.bookHead canvas{width:76px;height:76px;flex:none;background:var(--well);border:2px solid var(--line);border-radius:var(--radius)}
+.bookHead p{margin:6px 0 0;line-height:1.55}
+.radar{display:block;width:min(280px,80%);margin:8px auto}
+.radarRing{fill:none;stroke:var(--line);stroke-width:1}
+.radarFill{fill:var(--gold);fill-opacity:.4;stroke:var(--gold);stroke-width:2}
+.radar text{fill:var(--ink);font-size:11px;font-weight:700}
+.bookReward{color:var(--mint);font-weight:700}
+.bookLine{padding:10px 0;border-bottom:1px dashed var(--line);line-height:1.55}
+.bookLine:last-child{border:none}
+.bookLine.unseen{color:var(--soft)}
