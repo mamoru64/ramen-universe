@@ -412,3 +412,4 @@ body[data-era] aside .tabs button{height:100%;padding-block:0}
  body[data-era] aside .cash{height:72px;padding-block:5px}
 }
 #list article:last-child{border-bottom:1px solid transparent}
+#list article .purchase.stackedPrice small{font-size:11px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}

@@ -38,8 +38,7 @@ const meters=(()=>{
   const id=l?'practice':'build'
   const details=open===id&&list.map(j=>{
    const qty=a[j.k][j.i],left=Math.max(0,j.until-now)
-   let total=left
-   for(let r=1;r<j.left;r++)total+=duration(j.k,j.i,qty+r)
+   const total=left+totalDuration(j.k,j.i,qty+1,j.left-1)
    return '<div class="task"><b>'+groups[j.k][j.i][0]+'</b><small>あと '+clockText(left)+(j.left>1?' ／ 残り'+j.left+'件<br>すべて完了まで '+clockText(total):'')+'</small></div>'
   })
   const values=list.map(j=>1-(j.until-now)/(j.span||duration(j.k,j.i,a[j.k][j.i])))

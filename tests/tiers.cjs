@@ -132,3 +132,47 @@ test('compact price for Lv.510 pork broth',`
  assert.equal(fmt(10n**52n),'1恒河沙')
  assert.equal(fmt(31500n,13),'3.15万')
 `)
+test('MAX exact budgets, cache, limits and rounded equipment',`
+ for(const k of ['g','food','shop','ops','perks']){
+  const limit=k==='ops'?limits()[0]:k==='perks'?perks[0][4]:Infinity
+  for(const count of [0,3,8]){
+   let sum=0n
+   for(let n=1;n<=Math.min(limit-count,120);n++){
+    sum+=cost(k,0,count+n-1)
+    if(![1,2,60,120,limit-count].includes(n))continue
+    const less=maxOrder(k,0,count,limit,sum-1n)
+    assert.equal(less.qty,n-1)
+    assert.equal(less.sum+less.next,sum)
+    const exact=maxOrder(k,0,count,limit,sum)
+    assert.equal(exact.qty,n);assert.equal(exact.sum,sum)
+    if(n===limit-count)assert.equal(maxOrder(k,0,count,limit,sum*100n).qty,n)
+    assert.equal(totalDuration(k,0,count,n),Array.from({length:n},(_,j)=>duration(k,0,count+j)).reduce((x,y)=>x+y))
+   }
+  }
+ }
+ r[0]=20;evolution.grant('g',0,500)
+ const budget=10n**515n,q=maxOrder('g',0,500,Infinity,budget)
+ assert(q.sum<=budget&&q.sum+q.next>budget)
+ let expected=0n
+ for(let i=0;i<q.qty;i++)expected+=cost('g',0,500+i)
+ assert.equal(q.sum,expected)
+ assert.equal(q.next,cost('g',0,500+q.qty))
+`)
+test('MAX large previews match exact charges and update at the next yen',`
+ for(const i of [0,5,16,20]){
+  for(const count of [0,80]){
+   const balance=10n**160n
+   quotes.clear()
+   const preview=maxOrder('g',i,count,Infinity,balance,true)
+   const exact=maxOrder('g',i,count,Infinity,balance)
+   assert.equal(preview.qty,exact.qty)
+   assert.equal(fmt(preview.sum,13),fmt(exact.sum,13))
+   assert(preview.sum+preview.next<=exact.sum+exact.next)
+   quotes.clear()
+   const threshold=exact.sum+exact.next
+   assert.equal(maxOrder('g',i,count,Infinity,threshold-1n,true).qty,exact.qty)
+   assert.equal(maxOrder('g',i,count,Infinity,threshold,true).qty,exact.qty+1)
+   assert.equal(maxOrder('g',i,count,Infinity,threshold).sum,threshold)
+  }
+ }
+`)

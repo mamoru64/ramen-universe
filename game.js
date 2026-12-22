@@ -165,6 +165,19 @@ function duration(k,i,n){
  const seconds=k==='g'?3+2*i:k==='shop'?10+5*i:k==='ops'?5+4*i:8+3*i
  return Math.ceil(1000*(seconds+Math.min(120,2*n))/speed(lane(k))/(isBuild(k)?evolution.artisan():1))
 }
+function totalDuration(k,i,count,qty){
+ // Duration stops increasing after 60 paid levels.
+ const ramp=Math.min(qty,Math.max(0,60-evolution.paid(k,i,count)))
+ let ms=0
+ for(let j=0;j<ramp;j++)ms+=duration(k,i,count+j)
+ return ms+(qty-ramp)*duration(k,i,count+ramp)
+}
+function shortTime(ms){
+ const minutes=Math.ceil(ms/60000)
+ if(minutes<60)return clockText(ms)
+ const hours=Math.floor(minutes/60)
+ return hours>=24?Math.floor(hours/24)+'日'+hours%24+'h':hours+'h'+minutes%60+'m'
+}
 function clockText(ms){
  const s=Math.ceil(Math.max(0,ms)/1000)
  return s>=60?Math.floor(s/60)+'分'+(s%60?s%60+'秒':''):s+'秒'
@@ -238,6 +251,7 @@ function gain(v,under=invasion.active()){
 function update(){invasion.show();showPrep();let l=level(),name=stages[l][1]
 $('total').textContent=fmt(a.n);$('money').textContent=fmt(a.yen);$('rate').textContent=showRate(rate());if($('power'))$('power').textContent='+'+showRate(hit())+' 杯'
 meters.update()
+if(bulk===MAX&&refreshAt!==null&&a.yen>=refreshAt)return render()
 if((page()==='food'||page()==='shop')&&previewPrice!==price())return render()
 updateTimers()
 if(l!==seen){if(seen>=0)toast(name+'！');seen=l}
@@ -249,12 +263,70 @@ const pages=[['g','shop'],['ops','food'],['perks']]
 const selected=[0,0,0],scroll={}
 const page=()=>pages[tab][selected[tab]]
 let bulk=1,previewPrice=null
+const MAX='MAX',quotes=new Map()
+let refreshAt=null
+const factorFor=(k,i)=>BigInt(k==='ops'?[3,4,12][i]:k==='shop'?16:k==='food'?10:[30,30,100,100,80,50][i])
 function cost(k,i,n){
  n=evolution.paid(k,i,n)
  const base=BigInt(groups[k][i][2]),unit=9n*BigInt(100-evolution.discount(k))
  if(k==='g'){const d=pow(50,n);return ((base*pow(59,n)+d-1n)/d)*unit}
- const factor=k==='ops'?[3,4,12][i]:k==='shop'?16:k==='food'?10:[30,30,100,100,80,50][i]
- return base*pow(factor,n)*unit
+ return base*factorFor(k,i)**BigInt(n)*unit
+}
+// A geometric sum of unrounded equipment prices is a lower bound.
+// Rounding each price up adds less than one unit per level. Use the
+// bounds only for previews when both quantity and displayed price agree.
+function equipmentBatch(i,count,budget,unit,preview){
+ const base=BigInt(gear[i][2]),start=evolution.paid('g',i,count)
+ const scale=1n<<48n
+ const fixed=n=>base*scale*pow(59,n)/pow(50,n)
+ const first=fixed(start)
+ const target=first+budget*scale*9n/(50n*unit)
+ const digits=String(target/(base*scale)).length
+ // Estimate the exponent, then bracket the budget using integer arithmetic.
+ const top=Math.max(start+1,Math.ceil(digits*Math.LN10/Math.log(1.18))+1)
+ let x=fixed(top),n=top
+ while(x>target&&n>start){x=x*50n/59n;n--}
+ // Backward rounding loses < 1/(1-50/59) = 6.56 fixed-point units.
+ const qty=n-start
+ const lower=y=>((y-first-1n)*50n/(scale*9n))*unit
+ const sum=lower(x),upper=sum+BigInt(qty+2)*unit
+ const threshold=lower(x*59n/50n)
+ if(preview&&qty>0&&upper<=budget&&threshold>budget&&fmt(sum,13)===fmt(upper,13)){
+  return {qty,sum,next:threshold-sum,estimate:true}
+ }
+ // Charge the exact sum of the individually rounded prices. The first
+ // omitted price is kept so a growing balance can reuse the quote.
+ let total=0n,next=cost('g',i,count+qty)
+ for(let j=qty-1;j>=0;j--){
+  x=x*50n/59n
+  const rounded=(x+scale-1n)>>48n
+  total+=rounded*scale-x<7n?cost('g',i,count+j):rounded*unit
+ }
+ let bought=qty
+ while(total>budget){bought--;next=cost('g',i,count+bought);total-=next}
+ while(total+next<=budget){total+=next;bought++;next=cost('g',i,count+bought)}
+ return {qty:bought,sum:total,next}
+}
+function maxOrder(k,i,count,limit,budget,preview=false){
+ const unit=9n*BigInt(100-evolution.discount(k)),paid=evolution.paid(k,i,count)
+ const key=k+i,cap=limit-count,old=quotes.get(key)
+ const reuse=old&&old.paid===paid&&old.unit===unit&&old.cap===cap&&old.sum<=budget&&(!old.estimate||preview&&budget>=old.budget&&budget<old.sum+old.next)
+ if(reuse&&(old.next===null||budget<old.sum+old.next))return old
+ let {qty,sum,next}=reuse?old:{qty:0,sum:0n,next:cap?cost(k,i,count):null}
+ let estimate=false
+ if(next!==null&&sum+next<=budget){
+  if(k==='g'&&budget-sum>next*10000n){
+   ({qty,sum,next,estimate}=equipmentBatch(i,count,budget,unit,preview))
+  }else{
+   while(next!==null&&sum+next<=budget){
+    sum+=next;qty++
+    next=qty===cap?null:k==='g'?cost(k,i,count+qty):next*factorFor(k,i)
+   }
+  }
+ }
+ const quote={qty,sum,next,paid,unit,cap,estimate,budget}
+ quotes.set(key,quote)
+ return quote
 }
 function updateTimers(){
  const now=Date.now()
@@ -302,7 +374,7 @@ function render(){
  const list=$('list'),y=list.scrollTop,k=page(),t=taste()
  // Keep purchase targets mounted between pointerdown and click.
  if(list.dataset.page!==k){list.replaceChildren();list.dataset.page=k}
- previewPrice=price()
+ refreshAt=null;previewPrice=price()
  let pos=1
  header(list,k,t)
  groups[k].forEach(([name,sprite,base,info],i)=>{
@@ -314,11 +386,20 @@ function render(){
   const locked=k==='shop'?i>=3&&!a.g[i+1]:k==='g'&&(i>=16?a.n<base:i>=3&&!a.g[i-1])
   const count=a[k][i],limit=k==='ops'?limits()[i]:k==='perks'?perks[i][4]:Infinity
   const rank=milestones.find(m=>m>count)
-  const qty=Math.max(0,Math.min(bulk===-1?(rank&&k==='g'?rank-count:1):bulk,limit-count))
   const job=a.jobs.find(j=>j.k===k&&j.i===i)
   const full=k!=='perks'&&a.loop&&occupied(lane(k))>=slots(lane(k))
-  let c=0n,ms=0
-  for(let j=0;j<qty;j++){c+=cost(k,i,count+j);ms+=duration(k,i,count+j)}
+  const max=bulk===MAX&&!locked&&!job&&count<limit
+  let qty=Math.min(limit-count,bulk===MAX?1:bulk===-1?(rank&&k==='g'?rank-count:1):bulk)
+  let c=0n
+  if(max){
+   const q=maxOrder(k,i,count,limit,a.yen,true)
+   // Keep the next single price visible when nothing is affordable.
+   qty=q.qty||1;c=q.qty?q.sum:q.next
+   if(q.next!==null&&(refreshAt===null||q.sum+q.next<refreshAt))refreshAt=q.sum+q.next
+  }else if(!locked){
+   for(let j=0;j<qty;j++)c+=cost(k,i,count+j)
+  }
+  const ms=locked?0:totalDuration(k,i,count,qty)
   let desc='',gainLine='',effect='',summary=''
   const next=a[k].slice();next[i]+=qty+Number(qty>0&&evolution.split(k,i))
   if(locked)desc=k==='shop'?gear[i+1][0]+'で解放':i>=16?fmt(base)+'杯で解放':a.g[i-2]||i===3?gear[i-1][0]+'で解放':'前の設備で解放'
@@ -360,31 +441,39 @@ function render(){
   details.lastChild.textContent=locked?desc:summary||'上限到達'
   details.setAttribute('aria-label',label+'の詳細 '+(locked?'':badge)+' '+lines.join(' '))
   const amount=fmt(c,13) // 極まで和数。以降は購入欄・詳細・読み上げで同じ指数表記。
-  const quote=(qty>1?'×'+qty+'　':'')+amount+'円'+(ms?'　'+clockText(ms):'')
+  const quantity=qty>1||max&&a.yen>=c?'×'+qty:''
+  const quote=(quantity?quantity+'　':'')+amount+'円'+(ms?'　'+clockText(ms):'')
   details.onclick=()=>modal('<h2>'+label+' '+(locked?'':badge)+'</h2>'+lines.map(line=>'<p>'+line+'</p>').join('')+(!locked&&qty?'<small>'+quote+'</small>':''))
   icon(canvas,locked?'lock':sprite)
   el.classList.toggle('locked',locked)
-  b.disabled=true;b.onclick=null;b.title='';b.classList.remove('compactPrice')
+  b.disabled=true;b.onclick=null;b.title='';b.classList.remove('compactPrice','stackedPrice')
   delete b.dataset.cost;b.removeAttribute('aria-label')
   if(locked)b.textContent='未解放'
-  else if(job)b.innerHTML=(isBuild(k)?'建設中':'修行中')+' <small data-until="'+job.until+'"></small>'
+  else if(job)b.innerHTML=(isBuild(k)?'建設中':'修行中')+(job.left>1?' ×'+job.left:'')+' <small data-until="'+job.until+'"></small>'
   else if(!qty)b.textContent='極めた'
   else{
-   b.textContent=(qty>1?'×'+qty+' ':'')+'¥'+amount
-   b.classList.toggle('compactPrice',qty>1&&amount.length>=7)
+   const stacked=quantity.length+amount.length>11
+   b.textContent=(quantity&&!stacked?quantity+' ':'')+'¥'+amount
+   b.classList.toggle('compactPrice',quantity.length+amount.length>=10)
+   b.classList.toggle('stackedPrice',stacked)
    b.title=amount+'円'
-   if(ms)b.insertAdjacentHTML('beforeend','<small>'+(full?'空き待ち':clockText(ms))+'</small>')
+   if(ms||stacked)b.insertAdjacentHTML('beforeend','<small>'+(stacked?quantity+' ':'')+(ms?full?'空き待ち':shortTime(ms):'')+'</small>')
    if(!full)b.dataset.cost=c
    b.setAttribute('aria-label',name+'を'+qty+'回購入 '+b.title+(ms?' 所要 '+clockText(ms):''))
    b.onclick=()=>{
     if(fin||a.yen<c||full||!b.isConnected)return
     const now=Date.now()
     settle(last,now);last=now
-    if(fin||!b.isConnected||b.disabled||b.dataset.cost!==String(c)||a[k][i]!==count)return
+    if(fin||!b.isConnected||b.disabled||a[k][i]!==count||a.jobs.some(j=>j.k===k&&j.i===i))return
+    if(max){
+     const q=maxOrder(k,i,count,limit,a.yen)
+     if(!q.qty)return
+     qty=q.qty;c=q.sum
+    }else if(b.dataset.cost!==String(c))return
     a.yen-=c;beep(660)
     if(ms){
      const span=duration(k,i,count);a.jobs.push({k,i,left:qty,span,until:now+span})
-     toast(name+' '+(isBuild(k)?'建設':'修行')+'開始！ '+clockText(ms))
+     toast(name+' '+(isBuild(k)?'建設':'修行')+'開始！ '+clockText(totalDuration(k,i,count,qty)))
     }else{
      const before=k==='perks'&&i<2?speed(i):0
      complete(k,i,qty)
@@ -415,7 +504,7 @@ function choose(i,j=selected[i]){
  render();$('list').scrollTop=scroll[page()]||0
 }
 tabs.forEach((k,i)=>$(k).onclick=()=>choose(i))
-$('bulk').onclick=()=>{bulk=bulk===1?10:page()==='g'&&bulk===10?-1:1;$('bulk').textContent=bulk===-1?'節目まで':'購入 ×'+bulk;render()}
+$('bulk').onclick=()=>{bulk=bulk===1?10:page()==='g'&&bulk===10?-1:bulk===MAX?1:MAX;$('bulk').textContent=bulk===MAX?'MAX':bulk===-1?'節目まで':'購入 ×'+bulk;render()}
 $('serve').onclick=e=>{if(fin)return;beep(300+Math.random()*50);let now=Date.now();settle(last,now);last=now;if(fin)return;const v=tap();evolution.cut(now,evolution.tapCut(),true);invasion.defend(now);gain(v);update();kitchen.feed(v,true);if(!kitchen.moving()||fin)return
 let p=document.createElement('span');p.className='pop';p.textContent='+'+fmt(v);p.style.left=38+Math.random()*14+'%';p.style.top='52%';$('serve').append(p);setTimeout(()=>p.remove(),900)}
 function sound(){ $('sound').innerHTML='<svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path d="'+(a.audio?'M16 8q4 4 0 8M19 5q7 7 0 14':'M16 9l6 6m0-6-6 6')+'"/></svg>';$('sound').setAttribute('aria-pressed',a.audio)}
@@ -467,7 +556,7 @@ function specialMenu(next){
   $('modal').close();render();update();save();toast(specials[choice][0]+' R'+a.ranks[choice]+' 発動！')
  }
 }
-$('config').onclick=()=>{modal('<h2>営業の手引き</h2><p>丼をタップして一杯提供。累計100杯から外宇宙の軍勢が襲来します。丼の下のゲージをタップすると、右に詳細が出ます。星は美味しさ、惑星は次の段階、盾は撃退した勢力です。2周目からはハンマーが建設、平ザルが修行。枠ごとに次の1件の進捗を表示します。今の売上は一杯 '+fmt(price())+'円。まずは10杯分で大寸胴を買おう。</p><p>設備は一つ買うと次が解放。自動提供の毎秒杯数の8％が手作業にも加算される。調理の修行で手作業が1段につき1.1倍。端数は次回に持ち越し。購入 ×1 で10回分、設備ではもう一度押すと次の節目までまとめて買える。</p><p>同じ設備の保有数を5・10・25・50・100・150・200と買い足すたびに、その設備の生産力が1.5倍。節目を一つ達成するごとに全店の自動提供にも1％ずつ加算。購入前の増加量はこの効果を含む。</p><p>美味しさは40点から上限なし。設備の品質・ロボ・工場は各＋'+craftPoints()+'点。増席と拡張は自動提供が各1.25倍。仕込み研究は各＋'+2*recipePower()+'点、ペアが揃うとさらに＋'+2*recipePower()+'点。</p><p>調理・仕込み研究・永久スキル・宇宙評判は次の宇宙でも有効。設備・店舗改装は建て直し。</p><p>2周目から建設と修行に各1枠。まとめ買いは1枠で順に完成し、同じ項目は完了まで追加不可。速度強化は進行中の作業にも有効。スキルは即時取得。</p><p>1点ごとに基本単価が18円上がる。再来店で自動提供が60点で25％、80点で50％、100点で100％増える。以降は50点ごとに25％ずつ加算。ゲージは次の節目までの達成率。</p><p>累計'+fmt(end)+'杯で宇宙崩壊。現在 '+(a.loop+1)+' 周目、基礎提供倍率 ×'+mult()+'。宇宙崩壊ごとに基礎提供倍率＋0.5、スペシャルスキル＋1点。習得した効果はすべて重なります。崩壊ラインは前の宇宙の1億倍、1兆倍、1京倍と、倍率が毎周1万倍ずつ大きくなります。次の宇宙は累計'+fmt(nextEnd)+'杯で崩壊。設備が2種類増え、調理上限も上がる。</p><small>このブラウザに自動保存。留守中は最大'+hours()+'時間分を加算。口コミはすべて創作です。</small><button class="small" id="motion">厨房の動き</button><button class="small" id="erase">最初から</button>')
+$('config').onclick=()=>{modal('<h2>営業の手引き</h2><p>丼をタップして一杯提供。累計100杯から外宇宙の軍勢が襲来します。丼の下のゲージをタップすると、右に詳細が出ます。星は美味しさ、惑星は次の段階、盾は撃退した勢力です。2周目からはハンマーが建設、平ザルが修行。枠ごとに次の1件の進捗を表示します。今の売上は一杯 '+fmt(price())+'円。まずは10杯分で大寸胴を買おう。</p><p>設備は一つ買うと次が解放。自動提供の毎秒杯数の8％が手作業にも加算される。調理の修行で手作業が1段につき1.1倍。端数は次回に持ち越し。購入数は ×1 → ×10 → 節目まで（生産設備のみ）→ MAX の順に切り替え。MAXは所持金と強化上限の範囲で、選んだ項目を買えるだけ購入。</p><p>同じ設備の保有数を5・10・25・50・100・150・200と買い足すたびに、その設備の生産力が1.5倍。節目を一つ達成するごとに全店の自動提供にも1％ずつ加算。購入前の増加量はこの効果を含む。</p><p>美味しさは40点から上限なし。設備の品質・ロボ・工場は各＋'+craftPoints()+'点。増席と拡張は自動提供が各1.25倍。仕込み研究は各＋'+2*recipePower()+'点、ペアが揃うとさらに＋'+2*recipePower()+'点。</p><p>調理・仕込み研究・永久スキル・宇宙評判は次の宇宙でも有効。設備・店舗改装は建て直し。</p><p>2周目から建設と修行に各1枠。まとめ買いは1枠で順に完成し、同じ項目は完了まで追加不可。速度強化は進行中の作業にも有効。スキルは即時取得。</p><p>1点ごとに基本単価が18円上がる。再来店で自動提供が60点で25％、80点で50％、100点で100％増える。以降は50点ごとに25％ずつ加算。ゲージは次の節目までの達成率。</p><p>累計'+fmt(end)+'杯で宇宙崩壊。現在 '+(a.loop+1)+' 周目、基礎提供倍率 ×'+mult()+'。宇宙崩壊ごとに基礎提供倍率＋0.5、スペシャルスキル＋1点。習得した効果はすべて重なります。崩壊ラインは前の宇宙の1億倍、1兆倍、1京倍と、倍率が毎周1万倍ずつ大きくなります。次の宇宙は累計'+fmt(nextEnd)+'杯で崩壊。設備が2種類増え、調理上限も上がる。</p><small>このブラウザに自動保存。留守中は最大'+hours()+'時間分を加算。口コミはすべて創作です。</small><button class="small" id="motion">厨房の動き</button><button class="small" id="erase">最初から</button>')
 const label=()=>{$('motion').textContent='厨房の動き '+(kitchen.moving()?'ON':'OFF');$('motion').setAttribute('aria-pressed',kitchen.moving())}
 label();$('motion').onclick=()=>{a.motion=!kitchen.moving();kitchen.refresh();label();save()}
 $('erase').onclick=()=>{modal('<h2>記録を消しますか？</h2><p>周回を含む全記録が消えます。</p><button id="yes" class="buy">記録を消す</button>');$('yes').onclick=()=>reset(0)}}
