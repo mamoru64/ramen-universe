@@ -276,8 +276,8 @@ function baseRate(g=a.g,t=taste(),store=a.shop){
   base+=(unit===0.5?scale/2n:BigInt(unit)*scale)*BigInt(n)*pow(3,r)/(pow(2,r)*divisor)
  }
  const n=store[0]+store[1]
- const bonuses=BigInt(100+medals.bonus("auto"))*BigInt(100+lotBonus(a.ranks[3]))*BigInt(100+branchTotal())*BigInt(100+repeat(t))*BigInt(100+stamps(g))
- return (a.supportUntil?2n:1n)*base*halfUnits()*bonuses*pow(5,n)/(2n*100n**5n*pow(4,n))
+ const bonuses=BigInt(100+medals.bonus("auto"))*BigInt(100+lotBonus(a.ranks[3]))*BigInt(100+branchTotal())*BigInt(100+repeat(t))*BigInt(100+stamps(g))*BigInt(100+bookBonus())
+ return (a.supportUntil?2n:1n)*base*halfUnits()*bonuses*pow(5,n)/(2n*100n**6n*pow(4,n))
 }
 function showRate(v){
  let b=v/scale,dec=String(v%scale).padStart(6,'0').slice(0,3).replace(/0+$/,'')
@@ -290,9 +290,9 @@ function produce(ms,offline=false){let z=rate()*BigInt(offline?100+nightBonus(a.
 function tap(){medals.add("taps");let z=hit()+BigInt(a.manual);a.manual=Number(z%scale);return z/scale}
 function toast(msg){$('toast').textContent=msg;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,2500)}
 function beep(f){if(!a.audio)return;try{ctx??=new AudioContext();ctx.resume();let o=ctx.createOscillator(),v=ctx.createGain();o.type='square';o.frequency.value=f;o.frequency.setValueAtTime(f*1.5,ctx.currentTime+.05);v.gain.value=.035;v.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.17);o.connect(v).connect(ctx.destination);o.start();o.stop(ctx.currentTime+.18)}catch{}}
-function voice(msg,n){if(msg){a.log.unshift([msg,n,fmt(a.n)]);a.log.length=Math.min(60,a.log.length)}
+function voice(msg,n){if(msg){a.log.unshift([msg,n,fmt(a.n)]);a.log.length=Math.min(60,a.log.length);if(!document.hidden)bookRegister(msg,n)}
 let [q,i]=a.log[0];$('quote').textContent=q;$('author').textContent=regulars[i].name;portrait($('face'),i);lastTalk=Date.now()}
-function talk(){if(invasion.guest()||visitorTalk())return;let n=idx++%5
+function talk(){if(bookTalk()||invasion.guest()||visitorTalk())return;let n=idx++%5
 if(idx%3===0){
  const uneven=research.findIndex((_,j)=>a.food[j]-a.food[j^1]>=3)
  if(uneven>=0)return voice(research[uneven][5],uneven%5)
@@ -600,13 +600,13 @@ let p=document.createElement('span');p.className='pop';p.textContent='+'+fmt(v);
 function sound(){ $('sound').innerHTML='<svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path d="'+(a.audio?'M16 8q4 4 0 8M19 5q7 7 0 14':'M16 9l6 6m0-6-6 6')+'"/></svg>';$('sound').setAttribute('aria-pressed',a.audio)}
 $('sound').onclick=()=>{a.audio=!a.audio;sound();beep(460);fever.sync();save()}
 function modal(html){meters.close();$('modal').innerHTML=html+'<button class="small" id="close">閉じる</button>';$('close').onclick=()=>$('modal').close();$('modal').showModal();$('modal').scrollTop=0}
-$('voice').onclick=reviewHistory
+$('voice').onclick=regularBook
 function reset(n,choice){
  fin=true
  const old=a
  a=fresh(n)
  if(n)Object.assign(a,{previousEnd:String(end),motion:old.motion,audio:old.audio,album:old.album,rep:old.rep,medals:old.medals,
-  ops:old.ops,food:old.food,perks:old.perks,shop:shop.map(()=>0),ranks:old.ranks.map((r,i)=>r+Number(i===choice)),jobs:[]})
+  ops:old.ops,food:old.food,perks:old.perks,book:old.book,awayLong:old.awayLong,shop:shop.map(()=>0),ranks:old.ranks.map((r,i)=>r+Number(i===choice)),jobs:[]})
  save();location.reload()
 }
 function rankImpact(i,r){
@@ -784,5 +784,6 @@ function tick(){
  update()
 }
 evolution.init(last);invasion.adjust(last);meters.init();medals.init()
+if(Date.now()-a.t>=6*3600000)a.awayLong=true
 if(a.log.length)voice();else talk();sound();let bonus=settle(a.t,last,true);if(a.n>=end)finish();else if(bonus>=1)toast('留守中に '+fmt(bonus)+' 杯提供！')
 render();save();setInterval(tick,150);setInterval(save,3000);addEventListener('pagehide',()=>{fever.stop();save()});document.addEventListener('visibilitychange',()=>{tick();away=document.hidden;save()})
