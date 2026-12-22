@@ -1,7 +1,7 @@
 const fs=require('fs'),assert=require('node:assert/strict')
 const src=['evolution.js','invasion.js','medals.js','game.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n').split('evolution.init(last);')[0]
-function test(name,body,loop=30){
- const data={n:'0',yen:'0',loop,g:[],log:[],t:1000000}
+function test(name,body,loop=30,overrides={}){
+ const data={n:'0',yen:'0',loop,g:[],log:[],t:1000000,...overrides}
  new Function('data','assert',`
  const Math=Object.create(globalThis.Math),elements={},$=id=>elements[id]??={dataset:{},style:{},classList:{toggle(){}},append(){},querySelectorAll(){return[]},showModal(){},close(){}},document={createElement:()=>({setAttribute(){},prepend(){}})},sprites={},regulars=[],reviewHistory=()=>{},localStorage={getItem:()=>JSON.stringify(data),setItem(){}},meters={close(){}},kitchen={moving:()=>false},icon=()=>{}
  `+src+`
@@ -36,7 +36,7 @@ test('medals: two simultaneous awards, stable after repeat checks',`
 test('medals: migrate, exact high scores and earned record after collapse',`
  document.hidden=true;medals.check(true)
  assert.equal(a.medals.queue.length,1);assert(a.medals.won.end)
- assert.equal(a.medals.best.bowls,String(first*step**28n))
+ assert.equal(a.medals.best.bowls,String(10n**242n))
  a.n=end;medals.check()
  assert(a.medals.won.thirty)
  const location={reload(){}}
@@ -90,3 +90,36 @@ test('medals: all 100 unlock and affect actual calculations',`
  after.forEach((x,i)=>assert(x>initial[i]))
  assert(medals.bonus('guard')<35)
 `,100)
+test('accelerated collapse targets and intermediate equipment thresholds',`
+ assert.equal(end,10n**1874n)
+ assert.equal(nextEnd,10n**1998n)
+ assert.equal(nextGrowth,10n**124n)
+ assert.equal(gear.length,74)
+ for(let i=0;i<100;i++){
+  const start=tierGoal(i*2),mid=tierGoal(i*2+1),goal=tierGoal(i*2+2)
+  assert(start<mid&&mid<goal)
+  assert.equal(goal/start,10n**BigInt(8+i*4))
+  assert.equal(mid/start,goal/mid)
+  if(i<a.loop){
+   assert.equal(gear[16+i*2][2],start)
+   assert.equal(gear[17+i*2][2],mid)
+  }
+ }
+ a.n=end-1n;assert.equal(level(),stages.length-2)
+ gain(1n);assert(fin);assert.equal(a.n,end)
+`,29,{curve:2})
+test('old completed universe keeps its finish and switches at reset',`
+ assert.equal(end,10n**90n)
+ assert.equal(a.n,end)
+ assert.equal(gear.at(-1)[2],10n**86n)
+ assert.equal(nextEnd,10n**278n)
+ const location={reload(){}}
+ reset(10,1);assert.equal(a.curve,2);assert.equal(a.previousEnd,String(end))
+`,9,{n:String(10n**90n)})
+test('migrated medal history uses the actual previous target',`
+ document.hidden=true
+ medals.check()
+ assert.equal(a.medals.best.bowls,String(10n**90n))
+ assert.equal(a.medals.won['bowls_'+(10n**100n)],undefined)
+ assert.equal(end,10n**278n)
+`,10,{curve:2,previousEnd:String(10n**90n)})

@@ -131,7 +131,7 @@ const medals=(()=>{
  function check(legacy=false){
   const b=book()
   const stats={
-   bowls:a.loop?end/step:a.n,auto:rate()/scale,
+   bowls:previousEnd,auto:rate()/scale,
    pots:a.g[0],robot:a.g[4],factory:a.g[5],taste:taste(),food:sum(a.food),ops:sum(a.ops),
    rep:sum(a.rep),factions:a.rep.filter(Boolean).length,album:(a.album||0)+1,
    loops:a.loop+Number(a.n>=end),rank:Math.max(...a.ranks),types:a.ranks.filter(Boolean).length,

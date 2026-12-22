@@ -57,7 +57,7 @@ const chatter=[
 ['工場の中にカウンター置いて店炊きって、屁理屈こねんな。','無人でも飯のおかわりは目を合わせずに済む。正直助かる。','機械のくせにロットの最後だけ柔らかいの何なんだよ。','自動で完飲判定して拍手すんのやめてくれ。','昔はブレが楽しみだったのに。今日も悔しいくらい旨い。'],
 ['宇宙全部が店内だから店炊き？ ふざけんな。','米おかわりしたら惑星ごと来た。加減を覚えろ。','光速で運んでも伸びてる。茹で時間に相対性理論入れたか？','星が見えない。全部鶏油の粒だこれ。','宇宙の果てまで来て外待ち４０人。先に食券買うの？']]
 const key='iekei-universe-v1'
-function fresh(loop=0){return {n:0n,yen:0n,rem:0,g:gear.map(()=>0),log:[],loop,t:Date.now(),audio:false}}
+function fresh(loop=0){return {curve:2,n:0n,yen:0n,rem:0,g:gear.map(()=>0),log:[],loop,t:Date.now(),audio:false}}
 let a=fresh();try{a=JSON.parse(localStorage.getItem(key))||a}catch{}
 // Legacy saves stored fractional bowls. Keep the remainder in 1/2000 bowls.
 const whole=x=>typeof x!=='number'?BigInt(x):BigInt(Math.floor(x))
@@ -72,10 +72,22 @@ const extras=[
  ['概念侵食','概念海苔巻き機','rice','ライスという概念を海苔で巻いたら、もう白飯だけじゃ食えなくなった。'],
  ['虚無出店','虚無の直系店','shop','何もないはずの場所に先客いた。しかも俺より古参。'],
  ['無限増設','無限分割炉','star','無限に分裂するならチャーシューも増やせや。なんで一枚なんだよ。']]
-const first=10n**18n,step=100000000n,end=first*step**BigInt(a.loop)
+// Even tiers are collapse thresholds. Place the other unlock halfway in log space.
+// A save already in progress keeps its original thresholds through the next reset.
+function tierGoal(tier,curve=2){
+ const laps=BigInt(Math.floor(tier/2))
+ // Successive pairs add 8, 12, 16, ... decimal orders.
+ const extra=curve===2?2n*laps*(laps-1n+BigInt(tier%2)):0n
+ return 10n**(18n+4n*BigInt(tier)+extra)
+}
+const currentCurve=a.curve??1
+const first=tierGoal(0),end=tierGoal(2*a.loop,currentCurve),nextEnd=tierGoal(2*a.loop+2)
+const previousEnd=a.loop?BigInt(a.previousEnd??tierGoal(2*a.loop-2,currentCurve)):0n
+const nextGrowth=nextEnd/end
 stages.pop()
 for(let stage of stages)stage[0]=BigInt(stage[0])
-for(let i=0,base=first;i<a.loop*2;i++,base*=10000n){
+for(let i=0;i<a.loop*2;i++){
+ const base=tierGoal(i,currentCurve)
  let [title,name,k,msg]=extras[i%extras.length],suffix=i<extras.length?'':'・第'+(1+Math.floor(i/extras.length))+'層'
  stages.push([base,title+suffix])
  gear.push([name+suffix,k,base,base/4n,msg])
@@ -391,7 +403,7 @@ function reset(n,choice){
  fin=true
  const old=a
  a=fresh(n)
- if(n)Object.assign(a,{motion:old.motion,audio:old.audio,album:old.album,rep:old.rep,medals:old.medals,
+ if(n)Object.assign(a,{previousEnd:String(end),motion:old.motion,audio:old.audio,album:old.album,rep:old.rep,medals:old.medals,
   ops:old.ops,food:old.food,perks:old.perks,shop:shop.map(()=>0),ranks:old.ranks.map((r,i)=>r+Number(i===choice)),jobs:[]})
  save();location.reload()
 }
@@ -432,7 +444,7 @@ function specialMenu(next){
   $('modal').close();render();update();save();toast(specials[choice][0]+' R'+a.ranks[choice]+' 発動！')
  }
 }
-$('config').onclick=()=>{modal('<h2>営業の手引き</h2><p>丼をタップして一杯提供。累計100杯から外宇宙の軍勢が襲来します。丼の下のゲージをタップすると、右に詳細が出ます。星は美味しさ、惑星は次の段階、盾は撃退した勢力です。2周目からはハンマーが建設、平ザルが修行。枠ごとに次の1件の進捗を表示します。今の売上は一杯 '+fmt(price())+'円。まずは10杯分で大寸胴を買おう。</p><p>設備は一つ買うと次が解放。自動提供の毎秒杯数の8％が手作業にも加算される。調理の修行で手作業が1段につき1.1倍。端数は次回に持ち越し。購入 ×1 で10回分、設備ではもう一度押すと次の節目までまとめて買える。</p><p>同じ設備の保有数を5・10・25・50・100・150・200と買い足すたびに、その設備の生産力が1.5倍。節目を一つ達成するごとに全店の自動提供にも1％ずつ加算。購入前の増加量はこの効果を含む。</p><p>美味しさは40点から上限なし。設備の品質・ロボ・工場は各＋'+craftPoints()+'点。増席と拡張は自動提供が各1.25倍。仕込み研究は各＋'+2*recipePower()+'点、ペアが揃うとさらに＋'+2*recipePower()+'点。</p><p>調理・仕込み研究・永久スキル・宇宙評判は次の宇宙でも有効。設備・店舗改装は建て直し。</p><p>2周目から建設と修行に各1枠。まとめ買いは1枠で順に完成し、同じ項目は完了まで追加不可。速度強化は進行中の作業にも有効。スキルは即時取得。</p><p>1点ごとに基本単価が18円上がる。再来店で自動提供が60点で25％、80点で50％、100点で100％増える。以降は50点ごとに25％ずつ加算。ゲージは次の節目までの達成率。</p><p>累計'+fmt(end)+'杯で宇宙崩壊。現在 '+(a.loop+1)+' 周目、基礎提供倍率 ×'+mult()+'。宇宙崩壊ごとに基礎提供倍率＋0.5、スペシャルスキル＋1点。習得した効果はすべて重なります。周回ごとに崩壊ラインは1億倍になり、設備が2種類増え、調理上限も上がる。</p><small>このブラウザに自動保存。留守中は最大'+hours()+'時間分を加算。口コミはすべて創作です。</small><button class="small" id="motion">厨房の動き</button><button class="small" id="erase">最初から</button>')
+$('config').onclick=()=>{modal('<h2>営業の手引き</h2><p>丼をタップして一杯提供。累計100杯から外宇宙の軍勢が襲来します。丼の下のゲージをタップすると、右に詳細が出ます。星は美味しさ、惑星は次の段階、盾は撃退した勢力です。2周目からはハンマーが建設、平ザルが修行。枠ごとに次の1件の進捗を表示します。今の売上は一杯 '+fmt(price())+'円。まずは10杯分で大寸胴を買おう。</p><p>設備は一つ買うと次が解放。自動提供の毎秒杯数の8％が手作業にも加算される。調理の修行で手作業が1段につき1.1倍。端数は次回に持ち越し。購入 ×1 で10回分、設備ではもう一度押すと次の節目までまとめて買える。</p><p>同じ設備の保有数を5・10・25・50・100・150・200と買い足すたびに、その設備の生産力が1.5倍。節目を一つ達成するごとに全店の自動提供にも1％ずつ加算。購入前の増加量はこの効果を含む。</p><p>美味しさは40点から上限なし。設備の品質・ロボ・工場は各＋'+craftPoints()+'点。増席と拡張は自動提供が各1.25倍。仕込み研究は各＋'+2*recipePower()+'点、ペアが揃うとさらに＋'+2*recipePower()+'点。</p><p>調理・仕込み研究・永久スキル・宇宙評判は次の宇宙でも有効。設備・店舗改装は建て直し。</p><p>2周目から建設と修行に各1枠。まとめ買いは1枠で順に完成し、同じ項目は完了まで追加不可。速度強化は進行中の作業にも有効。スキルは即時取得。</p><p>1点ごとに基本単価が18円上がる。再来店で自動提供が60点で25％、80点で50％、100点で100％増える。以降は50点ごとに25％ずつ加算。ゲージは次の節目までの達成率。</p><p>累計'+fmt(end)+'杯で宇宙崩壊。現在 '+(a.loop+1)+' 周目、基礎提供倍率 ×'+mult()+'。宇宙崩壊ごとに基礎提供倍率＋0.5、スペシャルスキル＋1点。習得した効果はすべて重なります。崩壊ラインは前の宇宙の1億倍、1兆倍、1京倍と、倍率が毎周1万倍ずつ大きくなります。次の宇宙は累計'+fmt(nextEnd)+'杯で崩壊。設備が2種類増え、調理上限も上がる。</p><small>このブラウザに自動保存。留守中は最大'+hours()+'時間分を加算。口コミはすべて創作です。</small><button class="small" id="motion">厨房の動き</button><button class="small" id="erase">最初から</button>')
 const label=()=>{$('motion').textContent='厨房の動き '+(kitchen.moving()?'ON':'OFF');$('motion').setAttribute('aria-pressed',kitchen.moving())}
 label();$('motion').onclick=()=>{a.motion=!kitchen.moving();kitchen.refresh();label();save()}
 $('erase').onclick=()=>{modal('<h2>記録を消しますか？</h2><p>周回を含む全記録が消えます。</p><button id="yes" class="buy">記録を消す</button>');$('yes').onclick=()=>reset(0)}}
@@ -440,7 +452,7 @@ function finish(){if(fin)return;fin=true;showKitchen();medals.check();save();$('
 let j=0,id=setInterval(()=>{let c=document.createElement('canvas');icon(c,'bowl');c.style='width:100%;height:auto';sky.append(c);if(++j===96){clearInterval(id);sky.animate([{transform:'scale(1)'},{transform:'rotate(400deg) scale(0)'}],{duration:1600,fill:'forwards'});beep(90)}},12)
 setTimeout(()=>{el.innerHTML='<strong style="font-size:28px">宇宙崩壊</strong><br>営業記録を見る';el.onclick=ending;ending()},3100)}
 function ending(){
- modal('<h2 class="gold">宇宙崩壊　完売御礼</h2><p>累計'+fmt(end)+'杯。最後の空間を海苔が塞ぎ、全宇宙は一つの丼に潰れた。</p><p>「……で、ここってどこ出身？」</p><p class="mint">次は基礎提供力 ×'+mult(a.loop+1)+'。崩壊は '+fmt(end*step)+'杯。設備2種追加・調理上限突破！</p><p>修得した調理・仕込み研究、永久スキルと評判を継承。設備・改装・未完了の作業は消滅します。</p><button class="buy" id="again">次の宇宙のスキルを選ぶ</button>')
+ modal('<h2 class="gold">宇宙崩壊　完売御礼</h2><p>累計'+fmt(end)+'杯。最後の空間を海苔が塞ぎ、全宇宙は一つの丼に潰れた。</p><p>「……で、ここってどこ出身？」</p><p class="mint">次は基礎提供力 ×'+mult(a.loop+1)+'。崩壊は '+fmt(nextEnd)+'杯（今回の'+fmt(nextGrowth)+'倍）。設備2種追加・調理上限突破！</p><p>修得した調理・仕込み研究、永久スキルと評判を継承。設備・改装・未完了の作業は消滅します。</p><button class="buy" id="again">次の宇宙のスキルを選ぶ</button>')
  $('again').onclick=()=>specialMenu(true)
 }
 // The starting yield is guaranteed. The time pot also credits upgrades through collection.

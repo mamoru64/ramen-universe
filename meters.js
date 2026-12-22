@@ -69,7 +69,7 @@ const meters=(()=>{
    const {craft,recipe,harmony}=breakdown()
    note('美味しさ　'+fmt(t)+'点','<p>一杯 '+fmt(price())+'円<br>再来店 ＋'+repeat(t)+'%</p><small>基本40 ＋ 設備'+craft+'<br>仕込み'+recipe+' ＋ 相性'+harmony+'</small><p>あと'+(goal-t)+'点で再来店 ＋'+repeat(goal)+'%</p>')
   }
-  if(open==='world')note('Lv.'+(l+1)+'　'+name,'<p>'+(a.loop+1)+'周目 · 基礎提供力 ×'+mult()+'</p>'+(next?'<small>次は「'+next[1]+'」<br>あと '+fmt(target-a.n)+'杯</small>':'')+'<p>宇宙崩壊　'+fmt(end)+'杯</p>')
+  if(open==='world')note('Lv.'+(l+1)+'　'+name,'<p>'+(a.loop+1)+'周目 · 基礎提供力 ×'+mult()+'</p>'+(next?'<small>次は「'+next[1]+'」<br>あと '+fmt(target-a.n)+'杯</small>':'')+'<p>宇宙崩壊　'+fmt(end)+'杯</p><small>次周の崩壊　'+fmt(nextEnd)+'杯</small>')
   if(open==='factions'){
    const key=a.rep.join('/')+'/'+a.ranks.join('/')+'/'+defense()+'/'+medals.bonus('guard')
    if(key!==lastInfo){lastInfo=key;invasion.summary(body);place()}
