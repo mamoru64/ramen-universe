@@ -602,7 +602,7 @@ function choose(i,j=selected[i]){
 }
 tabs.forEach((k,i)=>$(k).onclick=()=>choose(i))
 $('bulk').onclick=()=>{bulk=farmMode?(bulk===1?10:bulk===MAX?1:MAX):bulk===1?10:page()==='g'&&bulk===10?-1:bulk===MAX?1:MAX;$('bulk').textContent=bulk===MAX?'MAX':bulk===-1?'節目まで':'購入 ×'+bulk;render()}
-$('serve').onclick=e=>{if(fin)return;if(farmMode)return farmHarvest();beep(300+Math.random()*50);let now=Date.now();settle(last,now);last=now;if(fin)return;const v=tap();evolution.cut(now,tapBuildCut(),true);invasion.defend(now);gain(v);update();kitchen.feed(v,true);if(!kitchen.moving()||fin)return
+$('serve').onclick=e=>{if(fin)return;if(farmMode)return farmHarvest(e);beep(300+Math.random()*50);let now=Date.now();settle(last,now);last=now;if(fin)return;const v=tap();evolution.cut(now,tapBuildCut(),true);invasion.defend(now);gain(v);update();kitchen.feed(v,true);if(!kitchen.moving()||fin)return
 let p=document.createElement('span');p.className='pop';p.textContent='+'+fmt(v);p.style.left=38+Math.random()*14+'%';p.style.top='52%';$('serve').append(p);setTimeout(()=>p.remove(),900)}
 function sound(){ $('sound').innerHTML='<svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path d="'+(a.audio?'M16 8q4 4 0 8M19 5q7 7 0 14':'M16 9l6 6m0-6-6 6')+'"/></svg>';$('sound').setAttribute('aria-pressed',a.audio)}
 $('sound').onclick=()=>{a.audio=!a.audio;sound();beep(460);fever.sync();save()}

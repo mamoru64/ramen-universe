@@ -148,11 +148,12 @@ function farmButton(){
   $('trainingLabel').textContent='研究'
   document.querySelector('.normalServe').textContent='収穫する'
  }else{
+  farmAnim.stop()
   farmExitLabels()
   render()
  }
  farmSyncButton();update()
- if(farmMode)farmRender()
+ if(farmMode){farmRender();farmAnim.start()}
 }
 function farmExitLabels(){
   $('totalLabel').textContent='累計提供数'
@@ -165,6 +166,7 @@ function farmExitLabels(){
 }
 function farmForceExit(){
  if(!farmMode)return
+ farmAnim.stop()
  farmMode=false
  document.body.classList.remove('farmMode')
  farmExitLabels()
@@ -294,14 +296,19 @@ function farmRestoreUnits(){
  $('rate').nextElementSibling.textContent='杯/秒'
  $('money').nextElementSibling.textContent='円'
 }
-function farmHarvest(){
+function farmHarvest(e){
  beep(520+Math.random()*60)
  farmCollect(Date.now())
  const gain=farmGrant(farmTapMilli())
+ const serve=$('serve'),r=serve.getBoundingClientRect()
+ const px=e&&e.clientX?(e.clientX-r.left)/r.width:.45
+ const py=e&&e.clientY?(e.clientY-r.top)/r.height:.5
+ farmAnim.tap(px)
  const p=document.createElement('span')
  p.className='pop';p.textContent='+'+fmt(gain)+' 本'
- p.style.left=38+Math.random()*14+'%';p.style.top='52%'
- $('serve').append(p);setTimeout(()=>p.remove(),900)
+ p.style.left=Math.max(4,Math.min(82,px*100-6))+'%'
+ p.style.top=Math.max(8,Math.min(76,py*100-6))+'%'
+ serve.append(p);setTimeout(()=>p.remove(),900)
  update();save()
 }
 function farmGoldenClick(){
@@ -344,3 +351,142 @@ function farmTick(now){
  if(farmGoldenUntil&&now>farmGoldenUntil){farmGoldenUntil=0;$('goldenNegi').hidden=true}
  if(farmMode)farmUpdate()
 }
+
+// ---- ネギ収穫アニメーション ----
+// 本店の厨房 (kitchen.js) と同じ低解像度ピクセル描画。農園モード中だけ
+// #serve 下部の帯に、畝の間を歩いてネギを抜きカゴに入れる農家を描く。
+const farmAnim=(()=>{
+ let cv,ctx,W=0,H=44,raf=0,prev=0,clock=0
+ const parts=[]
+ const shirts=['#3a6ea5','#c4553b','#4a8f5d']
+ const farmers=[0,1,2].map(i=>({x:20+i*34,dir:i%2?-1:1,state:'walk',t:Math.random(),target:30+i*30,shirt:shirts[i]}))
+ const ink='#24172a',skin='#ffb47b',straw='#f2d06b',soil='#5d3a1e',soil2='#7a4c26',leaf='#3fae4a',leaf2='#63db4a',stalk='#f4f7e8'
+ function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
+ function rod(x,y,X,Y,d,c){
+  const steps=Math.max(1,Math.ceil(Math.max(Math.abs(X-x),Math.abs(Y-y))))
+  for(let j=0;j<=steps;j++)rect(x+(X-x)*j/steps-d/2,y+(Y-y)*j/steps-d/2,d,d,c)
+ }
+ const speed=()=>{
+  const r=farmRateMilli()
+  const digits=r>0n?r.toString().length:0
+  return .7+Math.min(1.8,digits*.18)+(farmBuff()>1?.6:0)
+ }
+ const count=()=>1+(a.farm.gear[1]>0?1:0)+(a.farm.gear[5]>0?1:0)
+ function tuft(x,y,s=1){
+  for(let i=-1;i<=1;i++){
+   rect(x+i*2,y-6*s,1,6*s,leaf)
+   rect(x+i*2+(i>0?1:i<0?-1:0),y-8*s,1,3*s,leaf2)
+  }
+  rect(x-1,y-2,3,2,stalk)
+ }
+ function basket(x,y,fill){
+  rect(x-7,y-6,15,2,ink);rect(x-6,y-5,13,5,'#b07a3f');rect(x-5,y,11,2,'#8a5a2b')
+  for(let i=0;i<fill;i++)tuft(x-4+i*3,y-6,.7)
+ }
+ function farmer(f){
+  const ground=H-6,bend=f.state==='bend'||f.state==='pull'
+  const bob=f.state==='walk'?Math.abs(Math.sin(clock*9+f.x))*-1:0
+  const x=f.x,y=ground+bob,lean=bend?f.dir*3:0
+  // 脚と長靴
+  const step=f.state==='walk'?Math.sin(clock*9+f.x)*3:1
+  rod(x,y-8,x-2+step,ground,3,'#33415e');rod(x,y-8,x+2-step,ground,3,'#33415e')
+  rect(x-4+step,ground-1,4,2,ink);rect(x+step,ground-1,4,2,ink)
+  // 胴（作業着）と腕
+  rod(x,y-8,x+lean,y-16,6,f.shirt)
+  if(bend){
+   rod(x+lean,y-15,x+f.dir*7,ground-3,3,f.shirt)
+   rect(x+f.dir*7-1,ground-4,3,3,skin)
+   if(f.state==='pull')tuft(x+f.dir*8,ground-4-Math.sin(Math.min(1,f.t*3)*Math.PI)*4,1)
+  }else{
+   rod(x,y-15,x-f.dir*4,y-9+step*.4,3,f.shirt)
+   rod(x,y-15,x+f.dir*4,y-9-step*.4,3,f.shirt)
+   if(f.state==='carry')tuft(x+f.dir*5,y-10,1)
+  }
+  // 頭と麦わら帽子
+  rect(x+lean-3,y-22,7,6,skin)
+  rect(x+lean+(f.dir>0?2:-3),y-19,2,2,ink)
+  rect(x+lean-6,y-23,13,2,straw);rect(x+lean-3,y-26,7,3,straw);rect(x+lean-3,y-24,7,1,'#c4553b')
+ }
+ function drone(){
+  const x=W*.3+Math.sin(clock*.7)*W*.18,y=8+Math.sin(clock*2.4)*2
+  rect(x-5,y-2,11,4,'#56627a');rect(x-2,y-4,5,2,'#adbec9');rect(x-1,y+2,3,2,'#6dfaec')
+  for(const d of[-1,1]){rod(x+d*4,y-2,x+d*9,y-4,2,ink);rect(x+d*9-3,y-5,7,1,'#d9e6ee')}
+  for(let i=0;i<4;i++)rect(x-6+i*4,y+5+(clock*22+i*3)%9,1,2,'#7cc7e8')
+ }
+ function draw(){
+  if(!ctx||!W)return
+  ctx.clearRect(0,0,W,H)
+  // 畝と土
+  rect(0,H-12,W,12,soil)
+  for(let x=0;x<W;x+=16){rect(x,H-12,10,3,soil2);rect(x+3,H-6,8,2,soil2)}
+  for(let x=8;x<W-14;x+=13)tuft(x,H-9,1)
+  basket(W-13,H-4,Math.min(4,1+Math.floor(clock/6)%4))
+  if(a.farm.gear[3]>0)drone()
+  if(a.farm.gear[7]>0)for(let i=0;i<6;i++)rect((i*37+clock*9)%W,4+(i*13)%16,2,2,'#fff3b0')
+  for(let i=0;i<count();i++)farmer(farmers[i])
+  for(const p of parts){
+   if(p.kind==='negi')tuft(p.x,p.y,1)
+   else rect(p.x,p.y,2,2,p.c)
+  }
+ }
+ function step(f,dt){
+  f.t+=dt*speed()
+  if(f.state==='walk'){
+   const d=f.target-f.x
+   f.dir=d>=0?1:-1
+   f.x+=f.dir*dt*16*speed()
+   if(Math.abs(d)<2){f.state='bend';f.t=0}
+  }else if(f.state==='bend'&&f.t>.55){f.state='pull';f.t=0}
+  else if(f.state==='pull'&&f.t>.45){
+   f.state='carry';f.t=0;f.target=W-22
+   for(let i=0;i<5;i++)parts.push({kind:'dirt',x:f.x+f.dir*8,y:H-8,vx:(Math.random()-.5)*22,vy:-14-Math.random()*16,c:i%2?soil2:'#a9743f',life:.6})
+  }else if(f.state==='carry'){
+   const d=f.target-f.x
+   f.dir=d>=0?1:-1
+   f.x+=f.dir*dt*20*speed()
+   if(Math.abs(d)<2){
+    parts.push({kind:'negi',x:W-13,y:H-14,vx:0,vy:-16,life:.55})
+    f.state='walk';f.t=0;f.target=12+Math.random()*(W-44)
+   }
+  }
+  f.x=Math.max(8,Math.min(W-10,f.x))
+ }
+ function run(now){
+  if(!farmMode){raf=0;return}
+  raf=requestAnimationFrame(run)
+  if(document.hidden||now-prev<40)return
+  const dt=Math.min(.1,(now-prev)/1000);prev=now
+  if(kitchen.moving()){
+   clock+=dt
+   for(let i=0;i<count();i++)step(farmers[i],dt)
+   for(let i=parts.length-1;i>=0;i--){
+    const p=parts[i];p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=70*dt
+    if(p.life<=0||p.y>H)parts.splice(i,1)
+   }
+  }
+  draw()
+ }
+ function resize(){
+  if(!cv||!cv.clientWidth||!cv.clientHeight)return
+  H=44;W=Math.max(88,Math.round(H*cv.clientWidth/cv.clientHeight))
+  cv.width=W;cv.height=H
+  draw()
+ }
+ return {
+  start(){
+   cv=$('farmAnim');if(!cv)return
+   ctx=cv.getContext('2d')
+   if(!cv.dataset.observed){cv.dataset.observed=1;new ResizeObserver(resize).observe(cv)}
+   resize()
+   if(!raf){prev=performance.now();raf=requestAnimationFrame(run)}
+  },
+  stop(){if(raf)cancelAnimationFrame(raf);raf=0;parts.length=0},
+  tap(px){
+   if(!W)return
+   const x=Math.max(8,Math.min(W-8,px*W))
+   for(let i=0;i<3;i++)parts.push({kind:'negi',x:x+(i-1)*5,y:H-12,vx:(i-1)*10,vy:-34-Math.random()*14,life:.8})
+   for(let i=0;i<6;i++)parts.push({kind:'dirt',x,y:H-8,vx:(Math.random()-.5)*30,vy:-12-Math.random()*18,c:i%2?soil2:'#a9743f',life:.6})
+   if(!kitchen.moving())draw()
+  }
+ }
+})()

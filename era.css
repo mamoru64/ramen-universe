@@ -575,3 +575,7 @@ body.farmMode #serve:after{background:linear-gradient(transparent 55%,#17300f99)
 body.farmMode :is(#batch,#quality){display:none}
 .farmHead small{display:block}
 @media(max-width:740px){#sceneChip{top:64px;left:8px;font-size:13px}.sceneNav{width:34px;height:56px}#goldenNegi{width:50px;height:50px;font-size:25px}}
+
+/* ネギ収穫アニメーション（農園モードのみ） */
+#farmAnim{position:absolute;left:0;bottom:0;width:100%;height:var(--counter,72px);z-index:1;pointer-events:none;image-rendering:pixelated;display:none}
+body.farmMode #farmAnim{display:block}
