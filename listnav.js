@@ -24,7 +24,9 @@
  top.onclick=()=>{list.scrollTop=0;sync()}
  bottom.onclick=()=>{list.scrollTop=bottomTarget();sync()}
  function moveMenu(step){
-  if(tab<2){
+  if(farmMode){
+   farmTab^=1;farmRender()
+  }else if(tab<2){
    choose(tab,selected[tab]^1)
   }else{
    scroll['perks'+perkGroup]=list.scrollTop
