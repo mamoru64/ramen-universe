@@ -110,7 +110,8 @@ for(let i=0;i<a.loop*2;i++){
 }
 stages.push([end,'宇宙崩壊'])
 a.g=gear.map((_,i)=>a.g[i]||0)
-let tab=0,ctx,timer,fin=false,last=Date.now(),lastTalk=0,idx=0,seen=-1
+let tab=0,ctx,timer,fin=false,shopping=false,last=Date.now(),lastTalk=0,idx=0,seen=-1
+const persistent=k=>k==='ops'||k==='food'||k==='perks'
 function save(){a.t=fin?Date.now():last;try{localStorage.setItem(key,JSON.stringify(a,(_,v)=>typeof v==='bigint'?String(v):v))}catch{toast('保存できません。ブラウザの設定をご確認ください')}}
 const units=['','万','億','兆','京','垓','秭','穣','溝','澗','正','載','極','恒河沙','阿僧祇','那由他','不可思議','無量大数']
 function fmt(x,unitLimit=units.length){
@@ -327,7 +328,7 @@ updateTimers()
 if(l!==seen){if(seen>=0)toast(name+'！');seen=l}
 showKitchen()
 if(medals.check())return render()
-for(let b of $('list').querySelectorAll('button[data-cost]'))b.disabled=a.yen<BigInt(b.dataset.cost)||fin}
+for(let b of $('list').querySelectorAll('button[data-cost]'))b.disabled=a.yen<BigInt(b.dataset.cost)||fin&&!(shopping&&persistent(b.dataset.k))}
 const tabs=['equipment','training','quality']
 const pages=[['g','shop'],['ops','food'],['perks']]
 const selected=[0,0,0],scroll={}
@@ -472,8 +473,8 @@ function render(){
   const locked=k==='shop'?i>=3&&!a.g[i+1]:k==='g'&&(i>=16?a.n<base:i>=3&&!a.g[i-1])
   const count=a[k][i],limit=k==='ops'?limits()[i]:k==='perks'?perkLimit(i):Infinity
   const rank=milestones.find(m=>m>count)
-  const job=a.jobs.find(j=>j.k===k&&j.i===i)
-  const full=k!=='perks'&&a.loop&&occupied(lane(k))>=slots(lane(k))
+  const job=shopping?null:a.jobs.find(j=>j.k===k&&j.i===i)
+  const full=!shopping&&k!=='perks'&&a.loop&&occupied(lane(k))>=slots(lane(k))
   const max=bulk===MAX&&!locked&&!job&&count<limit
   let qty=Math.min(limit-count,bulk===MAX?1:bulk===-1?(rank&&k==='g'?rank-count:1):bulk)
   let c=0n
@@ -485,7 +486,7 @@ function render(){
   }else if(!locked){
    for(let j=0;j<qty;j++)c+=cost(k,i,count+j)
   }
-  const ms=locked||job?0:totalDuration(k,i,count,qty)
+  const ms=locked||job||shopping?0:totalDuration(k,i,count,qty)
   let desc='',gainLine='',effect='',summary=''
   const next=a[k].slice();next[i]+=qty+Number(qty>0&&evolution.split(k,i))
   if(locked)desc=k==='shop'?gear[i+1][0]+'で解放':i>=16?fmt(base)+'杯で解放':a.g[i-2]||i===3?gear[i-1][0]+'で解放':'前の設備で解放'
@@ -548,13 +549,13 @@ function render(){
    b.classList.toggle('stackedPrice',stacked)
    b.title=amount+'円'
    if(ms||stacked)b.insertAdjacentHTML('beforeend','<small>'+(stacked?quantity+' ':'')+(ms?full?'空き待ち':shortTime(ms):'')+'</small>')
-   if(!full)b.dataset.cost=c
+   if(!full){b.dataset.cost=c;b.dataset.k=k}
    b.setAttribute('aria-label',name+'を'+qty+'回購入 '+b.title+(ms?' 所要 '+clockText(ms):''))
    b.onclick=()=>{
-    if(fin||a.yen<c||full||!b.isConnected)return
+    if(fin&&!(shopping&&persistent(k))||a.yen<c||full||!b.isConnected)return
     const now=Date.now()
     settle(last,now);last=now
-    if(fin||!b.isConnected||b.disabled||a[k][i]!==count||a.jobs.some(j=>j.k===k&&j.i===i))return
+    if(fin&&!(shopping&&persistent(k))||!b.isConnected||b.disabled||a[k][i]!==count||!shopping&&a.jobs.some(j=>j.k===k&&j.i===i))return
     if(max){
      const q=maxOrder(k,i,count,limit,a.yen)
      if(!q.qty)return
@@ -665,8 +666,9 @@ function finish(){if(fin)return;fin=true;fever.sync();showKitchen();medals.check
 let j=0,id=setInterval(()=>{let c=document.createElement('canvas');icon(c,'bowl');c.style='width:100%;height:auto';sky.append(c);if(++j===96){clearInterval(id);sky.animate([{transform:'scale(1)'},{transform:'rotate(400deg) scale(0)'}],{duration:1600,fill:'forwards'});beep(90)}},12)
 setTimeout(()=>{el.innerHTML='<strong style="font-size:28px">宇宙崩壊</strong><br>営業記録を見る';el.onclick=ending;ending()},3100)}
 function ending(){
- modal('<h2 class="gold">宇宙崩壊　完売御礼</h2><p>累計'+fmt(end)+'杯。最後の空間を海苔が塞ぎ、全宇宙は一つの丼に潰れた。</p><p>「……で、ここってどこ出身？」</p><p class="mint">次は基礎提供力 ×'+mult(a.loop+1)+'。崩壊は '+fmt(nextEnd)+'杯（今回の'+fmt(nextGrowth)+'倍）。設備2種追加・調理上限突破！</p><p>修得した調理・仕込み研究、永久スキルと評判を継承。設備・改装・未完了の作業は消滅します。</p><button class="buy" id="again">次の宇宙のスキルを選ぶ</button>')
+ modal('<h2 class="gold">宇宙崩壊　完売御礼</h2><p>累計'+fmt(end)+'杯。最後の空間を海苔が塞ぎ、全宇宙は一つの丼に潰れた。</p><p>「……で、ここってどこ出身？」</p><p class="mint">次は基礎提供力 ×'+mult(a.loop+1)+'。崩壊は '+fmt(nextEnd)+'杯（今回の'+fmt(nextGrowth)+'倍）。設備2種追加・調理上限突破！</p><p>修得した調理・仕込み研究、永久スキルと評判を継承。設備・改装・未完了の作業は消滅します。</p><p>残った所持金 <b class="gold">¥'+fmt(a.yen)+'</b> は次の宇宙に持ち越せません。崩壊の前に、継承される調理・仕込み研究・永久スキルを即時で買い足せます。</p><button class="buy" id="lastShop">残ったお金で買い物する</button> <button class="buy" id="again">次の宇宙のスキルを選ぶ</button>')
  $('again').onclick=()=>specialMenu(true)
+ $('lastShop').onclick=()=>{shopping=true;$('modal').close();choose(1);toast('最後の買い物：調理・仕込み研究・永久スキルは即時習得。丼をタップで次の宇宙へ')}
 }
 // The starting yield is guaranteed. The time pot also credits upgrades through collection.
 const recipes=[
