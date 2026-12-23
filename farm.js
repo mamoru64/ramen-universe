@@ -351,7 +351,8 @@ function farmTick(now){
 // #serve 下部の帯に、畝の間を歩いてネギを抜きカゴに入れる農家を描く。
 const farmAnim=(()=>{
  let cv,ctx,W=0,H=44,raf=0,prev=0,clock=0
- const parts=[]
+ let fcv,fctx,FW=0,FH=0,spawnAt=0
+ const parts=[],floaters=[]
  const shirts=['#3a6ea5','#c4553b','#4a8f5d']
  const farmers=[0,1,2].map(i=>({x:20+i*34,dir:i%2?-1:1,state:'walk',t:Math.random(),target:30+i*30,shirt:shirts[i]}))
  const ink='#24172a',skin='#ffb47b',straw='#f2d06b',soil='#5d3a1e',soil2='#7a4c26',leaf='#3fae4a',leaf2='#63db4a',stalk='#f4f7e8'
@@ -445,6 +446,35 @@ const farmAnim=(()=>{
   }
   f.x=Math.max(8,Math.min(W-10,f.x))
  }
+ function floatNegi(x,y,s,tilt){
+  const c=fctx
+  c.save();c.translate(x,y);c.rotate(tilt)
+  c.fillStyle='#f4f7e8';c.fillRect(-1,0,3,9*s)
+  c.fillStyle='#3fae4a'
+  c.fillRect(-3,-9*s,2,10*s);c.fillRect(0,-12*s,2,13*s);c.fillRect(3,-8*s,2,9*s)
+  c.fillStyle='#63db4a';c.fillRect(0,-12*s,1,6*s);c.fillRect(-3,-9*s,1,5*s)
+  c.restore()
+ }
+ function drawFloat(dt){
+  if(!fctx||!FW)return
+  fctx.clearRect(0,0,FW,FH)
+  if(kitchen.moving()){
+   spawnAt-=dt
+   if(spawnAt<=0&&floaters.length<26){
+    floaters.push({x:8+Math.random()*(FW-16),y:FH+14,vy:9+Math.random()*10,s:.7+Math.random()*.9,phase:Math.random()*6.28})
+    spawnAt=Math.max(.12,.9-speed()*.22)
+   }
+   for(let i=floaters.length-1;i>=0;i--){
+    const f=floaters[i];f.y-=f.vy*speed()*dt
+    if(f.y<-18)floaters.splice(i,1)
+   }
+  }
+  for(const f of floaters){
+   fctx.globalAlpha=Math.max(0,Math.min(.92,f.y/26))
+   floatNegi(f.x+Math.sin(clock*1.6+f.phase)*4,f.y,f.s,Math.sin(clock*1.3+f.phase)*.16)
+  }
+  fctx.globalAlpha=1
+ }
  function run(now){
   if(!farmMode){raf=0;return}
   raf=requestAnimationFrame(run)
@@ -458,23 +488,28 @@ const farmAnim=(()=>{
     if(p.life<=0||p.y>H)parts.splice(i,1)
    }
   }
-  draw()
+  draw();drawFloat(dt)
  }
  function resize(){
   if(!cv||!cv.clientWidth||!cv.clientHeight)return
   H=44;W=Math.max(88,Math.round(H*cv.clientWidth/cv.clientHeight))
   cv.width=W;cv.height=H
-  draw()
+  if(fcv&&fcv.clientWidth&&fcv.clientHeight){
+   FH=150;FW=Math.max(88,Math.round(FH*fcv.clientWidth/fcv.clientHeight))
+   fcv.width=FW;fcv.height=FH
+  }
+  draw();drawFloat(0)
  }
  return {
   start(){
    cv=$('farmAnim');if(!cv)return
    ctx=cv.getContext('2d')
+   fcv=$('farmFloat');fctx=fcv?fcv.getContext('2d'):null
    if(!cv.dataset.observed){cv.dataset.observed=1;new ResizeObserver(resize).observe(cv)}
    resize()
    if(!raf){prev=performance.now();raf=requestAnimationFrame(run)}
   },
-  stop(){if(raf)cancelAnimationFrame(raf);raf=0;parts.length=0},
+  stop(){if(raf)cancelAnimationFrame(raf);raf=0;parts.length=0;floaters.length=0},
   tap(px){
    if(!W)return
    const x=Math.max(8,Math.min(W-8,px*W))

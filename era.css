@@ -579,3 +579,5 @@ body.farmMode :is(#batch,#quality,#navPrev,#navNext){display:none}
 /* ネギ収穫アニメーション（農園モードのみ） */
 #farmAnim{position:absolute;left:0;bottom:0;width:100%;height:var(--counter,72px);z-index:1;pointer-events:none;image-rendering:pixelated;display:none}
 body.farmMode #farmAnim{display:block}
+#farmFloat{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;image-rendering:pixelated;display:none}
+body.farmMode #farmFloat{display:block}
