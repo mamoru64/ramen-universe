@@ -569,7 +569,8 @@ section>.panel{position:relative}
 #goldenNegi{position:absolute;z-index:7;font-size:30px;background:radial-gradient(circle,#fff3b0,#ffce52 70%);border:2px solid #b46e20;border-radius:50%;width:58px;height:58px;box-shadow:0 0 18px #ffce52;animation:goldenPulse .7s ease-in-out infinite alternate}
 @keyframes goldenPulse{from{transform:scale(1)}to{transform:scale(1.14) rotate(4deg)}}
 body.farmMode :is(#scene,#aroma,#rain,#line,#events){display:none}
-body.farmMode #serve{background:url(negi.webp) center/cover no-repeat}
+body.farmMode #serve{background:#69a84f}
+body.farmMode #serve:not(.doom):before{background:url(negi.webp) center/cover no-repeat;filter:none;inset:0;image-rendering:pixelated}
 body.farmMode #serve:after{background:linear-gradient(transparent 55%,#17300f99)}
 body.farmMode :is(#batch,#quality){display:none}
 .farmHead small{display:block}
