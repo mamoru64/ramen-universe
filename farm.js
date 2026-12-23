@@ -114,8 +114,7 @@ function farmMaxQty(i){
 }
 function farmInit(){
  farmNormalize()
- const btn=$('farmBtn')
- if(btn)btn.onclick=farmButton
+ for(const id of['scenePrev','sceneNext']){const b=$(id);if(b)b.onclick=farmButton}
  const golden=$('goldenNegi')
  if(golden)golden.onclick=farmGoldenClick
  if(farmOpen()){
@@ -125,15 +124,15 @@ function farmInit(){
  farmSyncButton()
 }
 function farmSyncButton(){
- const btn=$('farmBtn');if(!btn)return
- const show=farmOpen()||farmEligible()
- btn.hidden=!show||fin
+ const show=(farmOpen()||farmEligible())&&!fin
+ for(const id of['scenePrev','sceneNext']){const b=$(id);if(b){b.hidden=!show;b.setAttribute('aria-label',farmMode?'ラーメン店へ移動':'ネギ農園へ移動')}}
+ const chip=$('sceneChip');if(!chip)return
+ chip.hidden=!show
  if(!show)return
- const label=farmMode?'🍜 店に戻る':farmOpen()
-  ?'🌱 ネギ農園 Lv.'+farmLevel()+'<small>味 +'+farmTastePoints()+' · 提供 +'+farmAutoBonus()+'%</small>'
-  :'🌱 ネギ農園<small>開放できます</small>'
- if(btn.innerHTML!==label)btn.innerHTML=label
- btn.setAttribute('aria-label',farmMode?'ラーメン店に戻る':'ネギ農園へ移動')
+ const label=farmMode?'🌱 ネギ農園 Lv.'+farmLevel()+'<small>味 +'+farmTastePoints()+' · 提供 +'+farmAutoBonus()+'%</small>'
+  :farmOpen()?'🍜 ラーメン店<small>› でネギ農園 Lv.'+farmLevel()+'</small>'
+  :'🍜 ラーメン店<small>› でネギ農園を開放</small>'
+ if(chip.innerHTML!==label)chip.innerHTML=label
 }
 function farmButton(){
  if(fin)return
