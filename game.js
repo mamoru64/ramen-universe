@@ -594,7 +594,7 @@ function complete(k,i,qty,silent=false){
  toast(row[0]+(delta?'　美味しさ +'+delta+'点':k==='g'&&ranks(count)<ranks(count+qty)?' 増強！ 全店 +'+stamps()+'%':'　'+(k==='g'?'×':'Lv.')+a[k][i]))
 }
 function choose(i,j=selected[i]){
- if(farmMode){if(i<2){farmTab=i;farmRender()}return}
+ if(farmMode){if(i<2){farmTab=i;tabs.forEach((k,x)=>$(k).classList.toggle('on',x===i));farmRender()}return}
  scroll[page()]=$('list').scrollTop
  if((i||j)&&bulk===-1){bulk=1;$('bulk').textContent='購入 ×1'}
  tab=i;selected[i]=j;tabs.forEach((k,x)=>$(k).classList.toggle('on',x===i))
