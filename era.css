@@ -572,7 +572,7 @@ body.farmMode :is(#scene,#aroma,#rain,#line,#events){display:none}
 body.farmMode #serve{background:#69a84f}
 body.farmMode #serve:not(.doom):before{background:url(negi.webp) center/cover no-repeat;filter:none;inset:0;image-rendering:pixelated}
 body.farmMode #serve:after{background:linear-gradient(transparent 55%,#17300f99)}
-body.farmMode :is(#batch,#quality){display:none}
+body.farmMode :is(#batch,#quality,#navPrev,#navNext){display:none}
 .farmHead small{display:block}
 @media(max-width:740px){#sceneChip{top:64px;left:8px;font-size:13px}.sceneNav{width:34px;height:56px}#goldenNegi{width:50px;height:50px;font-size:25px}}
 
