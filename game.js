@@ -549,7 +549,7 @@ function render(){
    b.classList.toggle('stackedPrice',stacked)
    b.title=amount+'円'
    if(ms||stacked)b.insertAdjacentHTML('beforeend','<small>'+(stacked?quantity+' ':'')+(ms?full?'空き待ち':shortTime(ms):'')+'</small>')
-   if(!full){b.dataset.cost=c;b.dataset.k=k}
+   if(!full){b.dataset.cost=c;b.dataset.k=k;if(shopping&&persistent(k))b.disabled=a.yen<c}
    b.setAttribute('aria-label',name+'を'+qty+'回購入 '+b.title+(ms?' 所要 '+clockText(ms):''))
    b.onclick=()=>{
     if(fin&&!(shopping&&persistent(k))||a.yen<c||full||!b.isConnected)return
@@ -668,7 +668,7 @@ setTimeout(()=>{el.innerHTML='<strong style="font-size:28px">宇宙崩壊</stron
 function ending(){
  modal('<h2 class="gold">宇宙崩壊　完売御礼</h2><p>累計'+fmt(end)+'杯。最後の空間を海苔が塞ぎ、全宇宙は一つの丼に潰れた。</p><p>「……で、ここってどこ出身？」</p><p class="mint">次は基礎提供力 ×'+mult(a.loop+1)+'。崩壊は '+fmt(nextEnd)+'杯（今回の'+fmt(nextGrowth)+'倍）。設備2種追加・調理上限突破！</p><p>修得した調理・仕込み研究、永久スキルと評判を継承。設備・改装・未完了の作業は消滅します。</p><p>残った所持金 <b class="gold">¥'+fmt(a.yen)+'</b> は次の宇宙に持ち越せません。崩壊の前に、継承される調理・仕込み研究・永久スキルを即時で買い足せます。</p><button class="buy" id="lastShop">残ったお金で買い物する</button> <button class="buy" id="again">次の宇宙のスキルを選ぶ</button>')
  $('again').onclick=()=>specialMenu(true)
- $('lastShop').onclick=()=>{shopping=true;$('modal').close();choose(1);toast('最後の買い物：調理・仕込み研究・永久スキルは即時習得。丼をタップで次の宇宙へ')}
+ $('lastShop').onclick=()=>{shopping=true;$('modal').close();choose(1);update();toast('最後の買い物：調理・仕込み研究・永久スキルは即時習得。丼をタップで次の宇宙へ')}
 }
 // The starting yield is guaranteed. The time pot also credits upgrades through collection.
 const recipes=[
