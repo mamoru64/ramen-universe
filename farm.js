@@ -189,14 +189,6 @@ function farmHeader(list){
  top.innerHTML='<strong>🌱 ネギ農園 Lv.'+farmLevel()+'</strong>　'+season[0]+'（生産 ×'+(farmSeasonMult()/100)+'）'+(farmBuff()>1?'　<b class="gold">黄金の恵み ×3</b>':'')
   +'<small>累計収穫 '+fmt(a.farm.total)+' 本 · 節目 '+farmMilestones()+'（全生産 +'+farmMilestones()+'%）</small>'
   +'<small class="mint">本編への還元：美味しさ +'+farmTastePoints()+'点 · 自動提供 +'+farmAutoBonus()+'%</small>'
- const nav=document.createElement('div');nav.className='labTabs'
- ;['設備','研究'].forEach((n,j)=>{
-  const b=document.createElement('button')
-  b.textContent=n;b.setAttribute('aria-pressed',farmTab===j)
-  b.onclick=()=>{farmTab=j;farmRender()}
-  nav.append(b)
- })
- top.append(nav)
  if(list.firstChild)list.firstChild.replaceWith(top);else list.append(top)
 }
 function farmRender(){
