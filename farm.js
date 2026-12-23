@@ -141,6 +141,7 @@ function farmButton(){
  document.body.classList.toggle('farmMode',farmMode)
  if(farmMode){
   farmTab=0
+  tabs.forEach((k,x)=>$(k).classList.toggle('on',x===0))
   $('totalLabel').textContent='ネギ在庫'
   $('rateLabel').textContent='自動収穫'
   $('cashLabel').lastChild.textContent='ネギ'
@@ -150,6 +151,7 @@ function farmButton(){
  }else{
   farmAnim.stop()
   farmExitLabels()
+  tabs.forEach((k,x)=>$(k).classList.toggle('on',x===tab))
   render()
  }
  farmSyncButton();update()
