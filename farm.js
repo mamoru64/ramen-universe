@@ -6,16 +6,19 @@
 // オフライン生産は開放済みの全農園分を処理する。
 // 本編 (game.js) へのフックは breakdown / baseRate / tick / render /
 // update / choose / serve / reset / 起動時の farmInit() のみ。
-let farmMode=false,farmKey='negi',farmTab=0,farmGoldenUntil=0,farmRefreshAt=null,farmSeasonSeen=-1,farmVarAt=0
+let farmMode=false,farmKey='negi',farmTab=0,farmGoldenUntil=0,farmRefreshAt=null,farmSeasonSeen=-1,farmVarAt=0,farmWeatherSeen=''
+const farmRainbowSeen={}
 const farmKeys=['negi','spinach','wheat','ranch']
 const farmField={negi:'farm',spinach:'farm2',wheat:'farm3',ranch:'farm4'}
 const farmBuffUntil={negi:0,spinach:0,wheat:0,ranch:0},farmGoldenAt={negi:0,spinach:0,wheat:0,ranch:0}
 // taste/auto は還元係数 (10分率): 味 +Lv×(taste[0]+taste[1]×研究3)/10％、
 // 提供 +Lv×(auto[0]+auto[1]×研究4)/10％。season は春夏秋冬の生産倍率％。
+// weather は天候相性 (生産倍率％)。並びは farmWeatherDefs と同じ
+// [晴れ, 雨, 日照り, 強風, 雪, 虹] で、表示と計算で同じ表を使う。
 const farmDefs={
  negi:{
   name:'ネギ農園',crop:'ネギ',unit:'本',stock:'negi',emoji:'🌱',unlockYen:10n**14n,
-  season:[125,150,125,75],taste:[10,2],auto:[10,2],
+  season:[125,150,125,75],weather:[100,125,75,90,80,130],taste:[10,2],auto:[10,2],
   goldenName:'黄金ネギ',goldenEmoji:'✨🌱',
   goldenVoices:[['黄金のネギだと……。刻むな、まず拝め。',3],['畑が光ってる。ネギが本気出してきたな。',1]],
   // 出荷セリフ [高値, 通常, 安値]。非収集セリフ。
@@ -63,7 +66,7 @@ const farmDefs={
  // 冬が旬で季節はネギと逆位相。価格・生産カーブはネギと同一。
  spinach:{
   name:'ほうれん草農園',crop:'ほうれん草',unit:'束',stock:'stock',emoji:'🥬',unlockYen:10n**16n,unlockFrom:'negi',
-  season:[125,75,125,150],taste:[15,3],auto:[5,1],
+  season:[125,75,125,150],weather:[100,125,75,90,95,130],taste:[15,3],auto:[5,1],
   goldenName:'黄金ほうれん草',goldenEmoji:'✨🥬',
   goldenVoices:[['黄金のほうれん草だと……。茹でるな、まず拝め。',3],['畑が光ってる。青菜が本気出してきたな。',1]],
   shipVoices:[['青菜が高値だ。茹でる前に売れ。鮮度がそのまま値段になる。',2],['出荷か。摘みたてが回るなら、茹で加減も決まる。',0],['安値か。ほうれん草は待てば甘くなる。……売るなら止めねえが。',3]],
@@ -108,7 +111,7 @@ const farmDefs={
  // 初夏収穫で夏がピーク。価格・生産カーブはネギと同一。
  wheat:{
   name:'小麦農園',crop:'小麦',unit:'俵',stock:'stock',emoji:'🌾',unlockYen:10n**18n,unlockFrom:'spinach',
-  season:[110,160,80,90],taste:[8,1.5],auto:[15,3],
+  season:[110,160,80,90],weather:[110,85,100,85,90,130],taste:[8,1.5],auto:[15,3],
   goldenName:'黄金小麦',goldenEmoji:'✨🌾',
   goldenVoices:[['黄金の小麦だと……。挽くな、まず拝め。',3],['畑が光ってる。麦が本気出してきたな。',1]],
   shipVoices:[['麦相場が跳ねてる。今売れ。麺の原料は、値が付くときに売るもんだ。',2],['出荷か。挽きたてが店に回るなら、麺の香りも決まる。',0],['安値で売るのか。……麦は貯蔵が効く。次の相場を狙え。',4]],
@@ -153,7 +156,7 @@ const farmDefs={
  // 冬に脂が乗って生産が跳ねる。価格・生産カーブはネギと同一。
  ranch:{
   name:'牧場',crop:'豚骨',unit:'頭',stock:'stock',emoji:'🐷',unlockYen:10n**20n,unlockFrom:'wheat',
-  season:[100,85,110,140],taste:[12,2.5],auto:[12,2.5],
+  season:[100,85,110,140],weather:[105,100,90,95,70,130],taste:[12,2.5],auto:[12,2.5],
   goldenName:'黄金豚',goldenEmoji:'✨🐷',
   goldenVoices:[['黄金の豚だと……。寸胴に入れるな、まず拝め。',3],['牧場が光ってる。豚が本気出してきたな。',1]],
   shipVoices:[['豚骨相場が跳ねてる。今売れ。呼び戻しスープの原料は、値が付くときに売るもんだ。',1],['出荷か。自前の豚骨が店に回るなら、寸胴の火も決まる。',0],['安値で売るのか。……冬まで待てば脂が乗る。次の相場を狙え。',4]],
@@ -352,6 +355,45 @@ function farmSeasonMult(key=farmKey){
  const base=farmDefs[key].season[farmSeason()],lv=farmState(key)?.research?.[7]||0
  return base>100?100+(base-100)*(100+10*lv)/100:base
 }
+// 天候。季節（2分周期）に加えて10分ごとに変わる受動変動で、
+// 惑星が違うので農園ごとに独立。セーブには持たず、時刻を10分
+// バケットにして農園keyと合わせた決定的な疑似乱数（ハッシュ）で
+// 選ぶ。同じバケット内では常に同じ天候になる。
+// [名前, アイコン, 基本倍率％, 出現重み]。重み合計は100。
+// 実際の倍率は農園ごとの相性 farmDefs[key].weather で上書きされ、
+// 表示も計算も farmWeatherMult を使うので食い違わない。
+// 最も悪い相性でも×0.7（牧場の雪）で、進行が止まるほどにはしない。
+const farmWeatherDefs=[
+ ['晴れ','☀️',100,40],
+ ['雨','🌧️',115,25],
+ ['日照り','🔥',80,15],
+ ['強風','💨',90,10],
+ ['雪','❄️',85,7],
+ ['虹','🌈',130,3]
+]
+function farmWeatherIndex(key=farmKey,at=Date.now()){
+ const bucket=Math.floor(at/600000)
+ let h=(bucket+Math.imul(farmKeys.indexOf(key)+1,0x9e3779b9))>>>0
+ h=Math.imul(h^(h>>>16),0x45d9f3b)
+ h=Math.imul(h^(h>>>16),0x45d9f3b)
+ h=(h^(h>>>16))>>>0
+ let roll=h/4294967296*100
+ for(let i=0;i<farmWeatherDefs.length;i++){
+  roll-=farmWeatherDefs[i][3]
+  if(roll<0)return i
+ }
+ return 0
+}
+const farmWeather=(key=farmKey,at=Date.now())=>farmWeatherDefs[farmWeatherIndex(key,at)]
+function farmWeatherMult(key=farmKey,at=Date.now()){
+ const i=farmWeatherIndex(key,at)
+ return farmDefs[key].weather?.[i]??farmWeatherDefs[i][2]
+}
+const farmMultText=pct=>'×'+(pct/100).toFixed(2).replace(/0$/,'')
+const farmWeatherText=(key=farmKey,at=Date.now())=>{
+ const w=farmWeather(key,at)
+ return w[1]+w[0]+' '+farmMultText(farmWeatherMult(key,at))
+}
 const farmBuff=(key=farmKey)=>Date.now()<farmBuffUntil[key]?3:1
 const farmMilestones=(key=farmKey)=>farmState(key)?.gear?.reduce((r,n)=>r+ranks(n),0)||0
 function farmLevel(key=farmKey){
@@ -409,6 +451,7 @@ const farmAutoBonus=()=>farmKeys.reduce((s,key)=>s+farmAutoOf(key),0)+farmLinkLe
 // 品種分はその農園分 (100+全生産％)/100、コンプリートでさらに ×1.5。
 // 未発見なら 100×100 となり分母は従来通り揃う。
 // 連携分は全農園共通で ×(100+2×連携Lv)/100（分母も100倍）。
+// 天候分も ×(相性倍率)/100 で並べる（分母も100倍）。
 const farmVarMult=key=>BigInt(100+farmVarProd(key))*BigInt(farmVarComplete(key)?150:100)
 function farmRateMilli(key=farmKey,at=Date.now()){
  const f=farmState(key);if(!f?.open)return 0n
@@ -417,12 +460,12 @@ function farmRateMilli(key=farmKey,at=Date.now()){
   const n=f.gear[i];if(!n)return
   base+=BigInt(g[3])*BigInt(n)*pow(3,ranks(n))/pow(2,ranks(n))
  })
- const mult=BigInt(100+25*f.research[1])*BigInt(100+20*f.research[2])*BigInt(100+farmMilestones(key))*BigInt(Math.round(farmSeasonMult(key)))*BigInt(farmBuff(key))*BigInt(farmContestMult(key,at))*farmVarMult(key)*BigInt(100+allyFarmPct())*BigInt(100+2*farmLinkLevel())
- return base*mult/10000000000000000n
+ const mult=BigInt(100+25*f.research[1])*BigInt(100+20*f.research[2])*BigInt(100+farmMilestones(key))*BigInt(Math.round(farmSeasonMult(key)))*BigInt(farmWeatherMult(key))*BigInt(farmBuff(key))*BigInt(farmContestMult(key,at))*farmVarMult(key)*BigInt(100+allyFarmPct())*BigInt(100+2*farmLinkLevel())
+ return base*mult/1000000000000000000n
 }
 function farmTapMilli(key=farmKey){
  const f=farmState(key)
- const base=1000n*BigInt(100+50*f.research[0])*BigInt(100+20*f.research[2])*BigInt(Math.round(farmSeasonMult(key)))*BigInt(farmBuff(key))*BigInt(farmContestMult(key))*farmVarMult(key)*BigInt(100+allyFarmPct())*BigInt(100+2*farmLinkLevel())/100000000000000n
+ const base=1000n*BigInt(100+50*f.research[0])*BigInt(100+20*f.research[2])*BigInt(Math.round(farmSeasonMult(key)))*BigInt(farmWeatherMult(key))*BigInt(farmBuff(key))*BigInt(farmContestMult(key))*farmVarMult(key)*BigInt(100+allyFarmPct())*BigInt(100+2*farmLinkLevel())/10000000000000000n
  return base+farmRateMilli(key)*2n/100n
 }
 const farmFmtRate=v=>{
@@ -446,7 +489,7 @@ function farmCollect(key,now,offline=false){
  const eff=offline?50+5*f.research[5]:100
  const start=now-capped,until=f.contestBuffUntil||0
  // 品評会バフは期限で切れるので、留守中でも期限の前後で分けて計算する
- // （季節など他の倍率は従来通り現在値で一括。黄金の恵みは保存されない）。
+ // （季節・天候など他の倍率は従来通り清算時点の値で一括。黄金の恵みは保存されない）。
  if(until>start&&until<now)
   return farmGrant(key,(farmRateMilli(key,start)*BigInt(until-start)+farmRateMilli(key,now)*BigInt(now-until))*BigInt(eff)/100000n)
  return farmGrant(key,farmRateMilli(key,now)*BigInt(capped)*BigInt(eff)/100000n)
@@ -486,7 +529,7 @@ function farmShipQuote(key=farmKey){
  const def=farmDefs[key],f=farmState(key)
  const zero={qty:0n,yen:0n,cap:0n,stock:0n,market:f?.market||100}
  if(!f?.open)return zero
- // 黄金の恵み（生産×3）と品評会バフは一時倍率なので上限量から外す。季節・品種は含む。
+ // 黄金の恵み（生産×3）と品評会バフは一時倍率なので上限量から外す。季節・天候・品種は含む。
  const cap=farmRateMilli(key)/BigInt(farmBuff(key)*farmContestMult(key))*3600n/1000n
  const stock=f[def.stock]
  const qty=stock<cap?stock:cap
@@ -571,7 +614,7 @@ function farmShip(key){
 // ---- 品評会 ----
 // 常連3人が審査員になる任意の定期コンテスト。農園ごとに30分クールダウン。
 // 出品には在庫から自動生産30分分（上限）を納品する。一時倍率（黄金の恵み・
-// 品評会バフ）は納品上限と参加賞の在庫ボーナスから外す（季節・品種は含む）。
+// 品評会バフ）は納品上限と参加賞の在庫ボーナスから外す（季節・天候・品種は含む）。
 // 点数（審査員ごと）= 基礎50 + レベル寄与 min(25, √Lv×5)
 //   + 品種/研究寄与（全農園共通: その農園の品種発見 最大10 +
 //     品種改良Lv×0.25、上限15）
@@ -818,7 +861,8 @@ function farmHeader(list){
  const def=farmDefs[farmKey],f=farmState(farmKey),link=farmLinkLevel()
  const top=document.createElement('div')
  top.className='tip tasting farmHead'
- top.innerHTML='<strong>'+def.emoji+' '+def.name+' Lv.'+farmLevel()+'</strong>　'+seasonNames[farmSeason()]+'（生産 ×'+(farmSeasonMult()/100)+'）'+(farmBuff()>1?'　<b class="gold">黄金の恵み ×3</b>':'')+'<span class="farmContestBuff"></span>'
+ farmWeatherSeen=farmKey+':'+Math.floor(Date.now()/600000)
+ top.innerHTML='<strong>'+def.emoji+' '+def.name+' Lv.'+farmLevel()+'</strong>　'+seasonNames[farmSeason()]+' ×'+(farmSeasonMult()/100)+' · '+farmWeatherText()+(farmBuff()>1?'　<b class="gold">黄金の恵み ×3</b>':'')+'<span class="farmContestBuff"></span>'
   +'<small>累計収穫 '+fmt(f.total)+' '+def.unit+' · 節目 '+farmMilestones()+'（全生産 +'+farmMilestones()+'%）</small>'
   +'<small class="mint">本編への還元：この農園 味 +'+farmTasteOf(farmKey)+'% · 提供 +'+farmAutoOf(farmKey)+'%'
   +(farmKeys.filter(k=>farmOpen(k)).length>1?'（農場合計 味 +'+farmTastePercent()+'% · 提供 +'+farmAutoBonus()+'%'+(link>0?'／連携Lv.'+link+' 生産 +'+(2*link)+'%・味/提供 +'+link+'%込み':'')+'）':'')
@@ -998,6 +1042,19 @@ function farmTick(now){
   const first=farmSeasonSeen<0
   farmSeasonSeen=season
   if(!first&&farmMode){toast(seasonNames[season]+'になりました（生産 ×'+(farmSeasonMult()/100)+'）');farmRender()}
+ }
+ // 天候の切り替わりは告知しない（10分ごとで煩いため）。農園画面を
+ // 開いている間だけヘッダーの表示を追従させ、虹（レア）のときだけ
+ // バケットごとに1回、toastと常連の一言を出す。重複防止はメモリ内
+ // 変数のみで、セーブには持たない。
+ if(farmMode&&farmOpen(farmKey)&&!document.hidden){
+  const bucket=Math.floor(now/600000)
+  if(farmKey+':'+bucket!==farmWeatherSeen){farmWeatherSeen=farmKey+':'+bucket;farmRender()}
+  if(farmWeatherIndex(farmKey,now)===5&&farmRainbowSeen[farmKey]!==bucket){
+   farmRainbowSeen[farmKey]=bucket
+   toast('🌈 虹が出ています！ '+farmDefs[farmKey].name+'の生産 '+farmMultText(farmWeatherMult(farmKey,now)))
+   voice('虹だ。空が味方してる。……今日の丼は、格が違うぞ。',4)
+  }
  }
  // 黄金は画面を開いている間だけ、今いる農園（本店では最後にいた農園）
  // に対して現れる。出現タイマーと恵みバフは農園ごとに独立。
