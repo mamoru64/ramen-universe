@@ -104,7 +104,19 @@ const regulars=[
  profile:'すするくん。毎日ラーメン健康生活を掲げる伝説の撮影者で、目元は常に黒線で隠れている。銀河を越えて撮影に来るが、出現は極めて稀。',
  intro:'どうも、SUSUR◯です。今日は家系ラーメン宇宙一に来ています。',
  lines:['すすります！　ずるずる……最高！　鶏油が麺に絡んで、すすり音が銀河に響いてます。','毎日ラーメン健康生活！　今日も健康です。血圧は、見てません。','海苔巻きライス、いきます。……これは完成度が高い。もう一口、すすります。','行列の先にこの味があるなら、並ぶ理由になりますね。視聴者の皆さんも、ぜひ。','カメラの向こうの別宇宙の皆さん、聞こえますか。このすすり音が、今日の主役です。','完まく、いきます！　丼の底が見えるまで、すすり切ります！'],
- cond:[['fever','熱気がすごい！　すすり音もいつもより大きい。最高の撮影日和です！'],['midnight','深夜の家系、すすります。……この時間のラーメンが、一番健康に効く気がします。']]}
+ cond:[['fever','熱気がすごい！　すすり音もいつもより大きい。最高の撮影日和です！'],['midnight','深夜の家系、すすります。……この時間のラーメンが、一番健康に効く気がします。']]},
+ {name:'寸胴の精霊',order:'並・油少なめ・味薄め',sprite:'soupSpirit',prefs:[3,2,1,2,3,6],axis:'熟成への理解',hint:'寸胴が育つと現れる…',
+ profile:'呼び戻しスープに宿る精霊。寸胴が育つほど輪郭が濃くなる。昨日の味と今日の味の違いを誰より知っているが、自分自身が濃厚なため、注文は油少なめ・味薄め。',
+ lines:['昨日の味と今日の味は違う。それでいい。毎日同じ味の店は、寸胴が死んでいる','継ぎ足すたびに、私は少し若返って、少し老ける。呼び戻しとはそういう生き物だ','スープ調整の貼り紙？　あれは私の寝言だ。起こすな、育てろ','鶏油は少なめで。……意外か？　私は自分が濃いんだ。膜は薄くていい'],
+ cond:[['good','今日の寸胴はよく育っている。私の輪郭、濃く見えるだろう'],['loop','宇宙が崩壊しても種は残る。私はずっと、継ぎ足されてきた']]},
+ {name:'農園の案山子',order:'並・大ライス・海苔増し',sprite:'scarecrow',prefs:[2,3,2,6,5,6],axis:'鳥よけの腕前',hint:'四つの農場が揃うと…',
+ profile:'四つの農場が揃った夜、ネギ畑から歩いて来た案山子。鳥よけの仕事に誇りを持ち、収穫と出荷相場の話が長い。食べられないはずなのに、ライス愛が異常に高い。',
+ lines:['鳥は追い払った。……カラスと和解した、とも言う。相場の話を聞くか？','ネギは刻みたてが命だ。畑から丼まで、俺が歩いて運ぶ距離が一番短い','出荷相場が跳ねたら教えてくれ。案山子は動けないから情報が命なんだ。……今は歩いているけど','海苔巻きライスは畑の夢だ。米も海苔も俺の管轄じゃないのに、夢に出る'],
+ cond:[['fever','この熱気で畑の作物が一斉に伸びる。……俺も少し伸びた気がする'],['away','留守の間、畑は俺が見ていた。鳥も、相場も、全部見ていた']]},
+ {name:'極太麺次元の留学生',order:'麺やわめ・味薄め・野菜は普通',sprite:'exchangeStudent',prefs:[1,2,2,4,5,6],axis:'異文化理解',hint:'同盟を結び、評判が集まると…',
+ profile:'極太麺次元（二郎系）から家系を学びに来た留学生。野菜マシの概念を持ち込もうとして、海苔三枚の完成度に衝撃を受けた。実は麺やわめ・味薄めが好きで、母次元では言えない。',
+ lines:['野菜、マシマシで……あ、ここは家系でした。ほうれん草、普通で。すみません、癖で','麺が短い！　すすり切れる！　母次元では麺と格闘していたのに、ここでは会話ができる','海苔が三枚立っている。飾りじゃないんですね。ライスを巻くための設計なんですね','実は……やわめ・薄めが好きなんです。母次元には内緒にしてください。破門されます'],
+ cond:[['good','この完成度、母次元にレポートします。「全部普通」が一番難しい、と'],['fever','この熱気、コールみたいです。……ニンニク入れますか？　あ、卓上でした']]}
 ]
 // Pixel sprites in the same string-grid style as art.js (palette letters
 // w/y/o/k/g/r/b/m/s/t/p; r shifts colour with the regular's ID).
@@ -127,7 +139,10 @@ Object.assign(sprites,{
  diplomat:'.....y...../....yyy..../...ppppp.../..ppppppp../.pkpppppkp./.ppppppppp./..ppkkkpp../...ppppp.../.kkkwwwkkk./kkkkwbwkkkk/kkkkwwwkkkk/.kkk...kkk.',
  chief:'..bbbbbbb../.bbbbbbbbb./.bbbbybbbb./bbbbbbbbbbb/.ppppppppp./.kkpppppkk./.ppppppppp./..ppppppp../...pkkkp.../.bbbbbbbbb./bbbyyyybbbb/bbbbbbbbbbb',
  lastGuest:'...ttttt.../..ttttttt../.ttppppptt./.tpppppppt./.tpkpppkpt./.tpppppppt./..tppkppt../...ppppp.../..ttttttt../.ttttttttt./ttttttttttt/.tt.....tt.',
- susuru:'..kkkkkkk../.kkkkkkkkk./.ppppppppp./kkkkkkkkkkk/kkkkkkkkkkk/.ppppppppp./..ppwwwpp../...ppppp.../.rrrrrrrrr./rrwwwwwwwrr/rrwkkkkkwrr/.rrrrrrrrr.'
+ susuru:'..kkkkkkk../.kkkkkkkkk./.ppppppppp./kkkkkkkkkkk/kkkkkkkkkkk/.ppppppppp./..ppwwwpp../...ppppp.../.rrrrrrrrr./rrwwwwwwwrr/rrwkkkkkwrr/.rrrrrrrrr.',
+ soupSpirit:'...m...m.../..m.m.m.m../...mmmmm.../..mmmmmmm../.mmkmmmkmm./.mmmmmmmmm./..mmwwwmm../...mmmmm.../.sssssssss./ssywywywyss/.sttttttts./..ttttttt..',
+ scarecrow:'...yyyyy.../..yyyyyyy../.yyyyyyyyy./...ppppp.../...pkpkp.../...ppppp.../y.ttttttt.y/yytttgtttyy/..ttttttt../...ttttt.../....ttt..../....ttt....',
+ exchangeStudent:'..ooooooo../.oyoyoyoyo./.oyoyoyoyo./..ppppppp../..pkpppkp../..ppppppp../...pwwwp.../.bbbbbbbbb./bbwwbwbwwbb/.bbbbbbbbb./..bb...bb..'
 })
 function portrait(c,i){icon(c,regulars[i].sprite||'face',i)}
 function greetRegular(stage){
@@ -186,6 +201,10 @@ function bookUnlocked(i){
   case 16:return [0,1,2,3,4].every(bookComplete)
   case 17:return currentKitchen>=6
   case 18:return a.n>=1000n
+  case 19:return a.soup?.age>=600
+  // farm.js loads after this file, so farmKeys/farmOpen are runtime-only refs.
+  case 20:return typeof farmKeys!=='undefined'&&farmKeys.every(k=>farmOpen(k))
+  case 21:return a.ally>=0&&(a.rep||[]).reduce((s,v)=>s+(v||0),0)>=50
  }
  return false
 }
@@ -281,7 +300,7 @@ function radarSVG(g){
  })
  return s+'</svg>'
 }
-const bookSections=[['最初の常連',0,5],['宇宙の常連',5,11],['条件付き常連',11,19]]
+const bookSections=[['最初の常連',0,5],['宇宙の常連',5,11],['条件付き常連',11,22]]
 function bookCard(g,i){
  const met=bookMet(i),seen=bookSeen(i).length,total=bookLines(i).length
  const card=document.createElement(met?'button':'div')
