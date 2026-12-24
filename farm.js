@@ -1,16 +1,15 @@
 // 自社農場シリーズ。第一弾「ネギ農園」(a.farm)、第二弾
-// 「ほうれん草農園」(a.farm2)、第三弾「小麦農園」(a.farm3)。
-// 将来牧場などを足すときは farmDefs と farmKeys / farmField に
-// 定義を追加し、状態フィールドを増やす想定。
+// 「ほうれん草農園」(a.farm2)、第三弾「小麦農園」(a.farm3)、
+// 第四弾「牧場」(a.farm4、シリーズ最終弾)。
 // farmKey は「今いる農園」(本店にいる間は最後にいた農園)。
 // 表示・購入・収穫・黄金イベントは現在の農園向け、還元・tick・
 // オフライン生産は開放済みの全農園分を処理する。
 // 本編 (game.js) へのフックは breakdown / baseRate / tick / render /
 // update / choose / serve / reset / 起動時の farmInit() のみ。
 let farmMode=false,farmKey='negi',farmTab=0,farmGoldenUntil=0,farmRefreshAt=null,farmSeasonSeen=-1,farmVarAt=0
-const farmKeys=['negi','spinach','wheat']
-const farmField={negi:'farm',spinach:'farm2',wheat:'farm3'}
-const farmBuffUntil={negi:0,spinach:0,wheat:0},farmGoldenAt={negi:0,spinach:0,wheat:0}
+const farmKeys=['negi','spinach','wheat','ranch']
+const farmField={negi:'farm',spinach:'farm2',wheat:'farm3',ranch:'farm4'}
+const farmBuffUntil={negi:0,spinach:0,wheat:0,ranch:0},farmGoldenAt={negi:0,spinach:0,wheat:0,ranch:0}
 // taste/auto は還元係数 (10分率): 味 +Lv×(taste[0]+taste[1]×研究3)/10％、
 // 提供 +Lv×(auto[0]+auto[1]×研究4)/10％。season は春夏秋冬の生産倍率％。
 const farmDefs={
@@ -149,6 +148,51 @@ const farmDefs={
    ['黄金の種','coin',50000,6,10,'黄金小麦の出現間隔が短くなる','たまに黄金に輝く小麦が実る。'],
    ['季節の読み','bowl',30000,6,10,'季節倍率の上振れが大きくなる','初夏の収穫期を逃さない読みが生産を押し上げる。']
   ]
+ },
+ // 牧場は味・提供どちらも強い万能型 (味・提供とも Lv×(1.2+研究×0.25)％)、
+ // 冬に脂が乗って生産が跳ねる。価格・生産カーブはネギと同一。
+ ranch:{
+  name:'牧場',crop:'豚骨',unit:'頭',stock:'stock',emoji:'🐷',unlockYen:10n**20n,unlockFrom:'wheat',
+  season:[100,85,110,140],taste:[12,2.5],auto:[12,2.5],
+  goldenName:'黄金豚',goldenEmoji:'✨🐷',
+  goldenVoices:[['黄金の豚だと……。寸胴に入れるな、まず拝め。',3],['牧場が光ってる。豚が本気出してきたな。',1]],
+  shipVoices:[['豚骨相場が跳ねてる。今売れ。呼び戻しスープの原料は、値が付くときに売るもんだ。',1],['出荷か。自前の豚骨が店に回るなら、寸胴の火も決まる。',0],['安値で売るのか。……冬まで待てば脂が乗る。次の相場を狙え。',4]],
+  unlockVoice:['牧場か。豚骨を自前で持つ店は、呼び戻しの格が違う。……いい判断だ。',0],
+  contestJudges:[0,3,1],
+  contestRanks:['参加賞','佳作','優秀賞','最優秀賞','伝説の黄金豚'],
+  contestLines:{
+   0:[['脂の乗りが基準に届いてない。この豚骨で呼び戻しを名乗る資格を、まず牧場で取り直してこい。','寸胴に入れる前から分かる。今日の豚は、まだ系譜の入口にも立ってない。'],
+      ['脂は基準内。炊けば乳化もする。……悪くない。だが公認は、もう一段上だ。','全部普通のスープを邪魔しない豚骨だ。それは立派な仕事だ。次は主役を狙え。'],
+      ['脂、骨の太さ、炊いた時の香り。すべて基準内どころか、基準の方がこの豚に寄せてきた。','公認だ。店炊き信仰の寸胴に入れても格が落ちない。……むしろ寸胴が緊張してる。']],
+   3:[['鶏油の黄金の膜と喧嘩する脂だ。香りで勝負できる豚骨を持ってきて。','油多めを名乗るには、まず豚の脂が薄い。異論は認める。'],
+      ['豚の脂と鶏油が、丼の上でちゃんと共存してる。唇に残る香りが二重に来るね。','乳化したスープに鶏の香りが立つ。これなら油多めは正義だ。異論は認めない。'],
+      ['黄金の膜の下で、豚骨の旨みが光ってる。鶏油と豚、今日は両方が主役だ。','一口目から完まくまで、豚と鶏の香りが交互に来る。……深呼吸が止まらない。']],
+   1:[['チャーシューを海苔で巻いて飯に乗せる前に、脂が負けてる。米は正直だぞ。','大ライスを受け止めるには、豚の旨みが足りない。まず普通の量で勝負しろ。'],
+      ['チャーシュー飯にしたら、脂が米に染みてちゃんと旨い。飯がもう一口進むやつだ。','海苔巻きライスに豚の脂が回ると悪くない。豆板醤は少しだけ。主役は豚と米だ。'],
+      ['海苔で巻いて、飯に乗せて、完まくまで脂の旨みが残る。これはライスのおかずとして完成してる。','大ライスが足りない。豚のせいだ。責任取って、もう一杯炊いてくれ。']]
+  },
+  contestVoices:[['参加賞か。牧場は逃げねえ。脂を乗せて、また出品しろ。',0],['佳作。鶏油の膜の下で、豚骨がちゃんと光ってたよ。',3],['優秀賞だ。全部普通のスープの格が、今日は一段上がった。',0],['最優秀賞か。チャーシュー飯で祝おう。大ライス、追加で。',1],['伝説の黄金豚だ。寸胴に入れるな、まず拝め。……拝んだら炊け。全部普通に呼び戻せ。',3]],
+  unlockText:'<p>自社農場シリーズ第四弾（最終弾）。小麦畑の先に、豚骨のための牧場を拓きます。</p><p>牧柵から惑星牧場まで育てると、自前の豚骨で<b class="gold">美味しさ</b>も<b class="gold">自動提供</b>も大きく上がる万能型です。冬に脂が乗って生産が跳ねます。牧場は宇宙崩壊を越えて継承されます。</p>',
+  gear:[
+   ['牧柵','rice',15,200,'草原を囲った牧柵。まずはここから、豚骨の自給が始まる。','牧柵がまっすぐだ。家系警察が測量に来たぞ。'],
+   ['見習い牧夫','face',100,1000,'豚の顔と脂の乗りを覚えた若い衆。賄いはもちろん全部普通。','賄いのラーメン目当てで来てるだろ。……俺もだ。'],
+   ['軽トラ','shop',1100,8000,'豚骨を店まで一気に運ぶ。荷台からは、もう寸胴の匂いがする。','軽トラの荷台から豚骨の匂い。店の前で腹が鳴った。'],
+   ['給餌ドローン','robot',12000,47000,'牧場を巡回して均一に餌を撒く。湯切りロボの親戚、畜産部門。','ドローンが餌撒いてる。あれ、湯切りの動きじゃねえか。'],
+   ['畜舎','shop',130000,260000,'冬の寒さで脂が乗る。呼び戻しスープの原料庫。','真冬の豚は脂が違う。炊いたらスープが白く乳化した。'],
+   ['惑星牧場','star',1400000,1400000,'惑星ひとつを丸ごと牧場にした。自社農場の本気、最終形態。','地平線まで豚だ。もう寸胴の数が足りねえよ。'],
+   ['軌道牧場','clock',20000000,7800000,'軌道上で育てて大気圏から出荷。再突入で軽く炙れる。','落ちてきた豚骨が香ばしい。炙りチャーシューとして出してくれ。'],
+   ['豚骨概念牧場','star',330000000,44000000,'「呼び戻し」という概念そのものを飼育している。収穫は哲学。','概念の豚骨で炊いたのか。濃い。とにかく、概念として濃い。']
+  ],
+  research:[
+   ['豚笛の稽古','noodle',50,3,20,'収穫タップ +50％／段','豚笛ひと吹きで豚が集まる。手収穫が速くなる。'],
+   ['飼料づくり','pot',120,3,20,'自動生産 +25％／段','飼料は麺の切れ端と出汁ガラ。循環している。'],
+   ['品種改良','star',800,4,20,'全生産 +20％／段','脂の乗る、呼び戻しに合う品種を選抜する。'],
+   ['寸胴直送体制','rice',5000,5,15,'味への還元率が上がる（農園レベルごと）','自前の豚骨を店へ直送。店炊きの格が味に直結する。'],
+   ['配送網','shop',5000,5,15,'提供への還元率が上がる（農園レベルごと）','支店への配送が速くなり、寸胴が止まらない。'],
+   ['夜間放牧','clock',20000,6,10,'留守中の生産効率 +5％／段','閉店後も牧場は働く。初期効率は50％。'],
+   ['黄金の血統','coin',50000,6,10,'黄金豚の出現間隔が短くなる','たまに黄金に輝く豚が現れる。'],
+   ['季節の読み','bowl',30000,6,10,'季節倍率の上振れが大きくなる','冬の脂乗りを逃さない読みが生産を押し上げる。']
+  ]
  }
 }
 const seasonNames=['春','夏','秋','冬']
@@ -185,7 +229,7 @@ const farmVarArt=[
  ['last','#7ac74f','#c6ff8a','#ffffff','#ffce52']
 ]
 // 状態はネギが a.farm (在庫フィールド negi)、ほうれん草が a.farm2、
-// 小麦が a.farm3 (どちらも在庫フィールド stock)。
+// 小麦が a.farm3、牧場が a.farm4 (いずれも在庫フィールド stock)。
 // 品種図鑑 (vars) はネギ専用なので a.farm にだけ持つ。
 const farmFresh=(key='negi')=>{
  const def=farmDefs[key]
@@ -249,7 +293,8 @@ const farmVarComplete=()=>farmVarFound()>=farmVars.length
 // (味 最大+12％・提供 最大+11％) はネギ分に含める。
 // ネギは味・提供とも Lv×(1+研究×0.2)％、ほうれん草は味寄りで
 // 味 Lv×(1.5+研究×0.3)％・提供 Lv×(0.5+研究×0.1)％、小麦は提供寄りで
-// 味 Lv×(0.8+研究×0.15)％・提供 Lv×(1.5+研究×0.3)％。
+// 味 Lv×(0.8+研究×0.15)％・提供 Lv×(1.5+研究×0.3)％、牧場は万能型で
+// 味・提供とも Lv×(1.2+研究×0.25)％。
 // 起動直後 (farmNormalize 前) に呼ばれても落ちないよう ?. で守る。
 // 品評会バフ（黄金の恵みとは別枠）。期限内だけ生産倍率・味・提供に効く。
 // 起動直後（farmNormalize 前）に呼ばれても落ちないよう ?. で守る。
@@ -269,9 +314,9 @@ const farmAutoOf=key=>{
 const farmTastePercent=()=>farmKeys.reduce((s,key)=>s+farmTasteOf(key),0)
 const farmTastePoints=base=>Math.floor(base*farmTastePercent()/100)
 const farmAutoBonus=()=>farmKeys.reduce((s,key)=>s+farmAutoOf(key),0)
-// 生産量は 1/1000 単位 (本/束) の BigInt で扱う。
+// 生産量は 1/1000 単位 (本/束/俵/頭) の BigInt で扱う。
 // 品種分はネギのみ (100+全生産％)/100、コンプリートでさらに ×1.5。
-// ほうれん草・小麦は vars=100×100 として分母を揃える。
+// ほうれん草・小麦・牧場は vars=100×100 として分母を揃える。
 const farmVarMult=key=>key==='negi'?BigInt(100+farmVarProd())*BigInt(farmVarComplete()?150:100):10000n
 function farmRateMilli(key=farmKey,at=Date.now()){
  const f=farmState(key);if(!f?.open)return 0n
@@ -322,7 +367,7 @@ function farmCollect(key,now,offline=false){
 // 出荷は在庫のうち自動生産1時間分までを所持金に換える任意操作で、
 // 全量出荷時の金額が「自動提供の売上60分分 × 相場指数」になる割合制。
 // 後半でも誤差にならず、進行の門にはならない。
-const farmMarketVoiceAt={negi:Date.now(),spinach:Date.now(),wheat:Date.now()}
+const farmMarketVoiceAt={negi:Date.now(),spinach:Date.now(),wheat:Date.now(),ranch:Date.now()}
 // 相場を進め、高値（200％）を新たに跨いだら true を返す。
 function farmMarketTick(key,now){
  const f=farmState(key)
@@ -437,7 +482,7 @@ function farmShip(key){
 // 品評会バフ）は納品上限と参加賞の在庫ボーナスから外す（季節・品種は含む）。
 // 点数（審査員ごと）= 基礎50 + レベル寄与 min(25, √Lv×5)
 //   + 品種/研究寄与（ネギ: 品種発見 最大10 + 品種改良Lv×0.25、
-//     ほうれん草・小麦: 品種改良Lv×0.75、いずれも上限15）
+//     ほうれん草・小麦・牧場: 品種改良Lv×0.75、いずれも上限15）
 //   + 季節寄与 clamp((季節倍率-100)/25, -2, +2) + ランダム±15 を 0-100 に丸める。
 // 合計点のランク境界は 185 / 225 / 260 / 285。
 // 報酬バフは黄金の恵みとは別枠で状態に保存し、リロード・周回を越えて
@@ -566,9 +611,9 @@ function farmInit(){
  if(gains.length)setTimeout(()=>toast('留守中に'+gains.join('、')+'収穫！'),600)
  farmSyncButton()
 }
-// シーン巡回: 本店 → ネギ農園 → ほうれん草農園 → 小麦農園 → 本店…
+// シーン巡回: 本店 → ネギ農園 → ほうれん草農園 → 小麦農園 → 牧場 → 本店…
 // (› は次、‹ は前)。ネギ農園が未開放の間は現行通り本店⇄ネギ開放モーダル。
-// ほうれん草・小麦は未開放でも巡回に含め、到達したら開放モーダルを出す。
+// ほうれん草・小麦・牧場は未開放でも巡回に含め、到達したら開放モーダルを出す。
 const farmScenes=()=>farmOpen('negi')?['shop',...farmKeys]:['shop','negi']
 function farmNextScene(dir){
  const scenes=farmScenes(),cur=farmMode?farmKey:'shop'
@@ -616,6 +661,7 @@ function farmEnter(key){
  document.body.classList.add('farmMode')
  document.body.classList.toggle('spinach',key==='spinach')
  document.body.classList.toggle('wheat',key==='wheat')
+ document.body.classList.toggle('ranch',key==='ranch')
  farmTab=0
  tabs.forEach((k,x)=>$(k).classList.toggle('on',x===0))
  const def=farmDefs[key]
@@ -630,7 +676,7 @@ function farmEnter(key){
 function farmExit(){
  farmAnim.stop()
  farmMode=false
- document.body.classList.remove('farmMode','spinach','wheat')
+ document.body.classList.remove('farmMode','spinach','wheat','ranch')
  farmExitLabels()
  tabs.forEach((k,x)=>$(k).classList.toggle('on',x===tab))
  render()
@@ -650,7 +696,7 @@ function farmForceExit(){
  if(!farmMode)return
  farmAnim.stop()
  farmMode=false
- document.body.classList.remove('farmMode','spinach','wheat')
+ document.body.classList.remove('farmMode','spinach','wheat','ranch')
  farmExitLabels()
 }
 function farmUnlockModal(key='negi'){
@@ -692,7 +738,7 @@ function farmHeader(list){
  ship.type='button';ship.className='farmShipBtn'
  ship.onclick=farmShipModal
  top.prepend(ship)
- // 品種図鑑はネギ専用。ほうれん草・小麦モードではボタンを出さない。
+ // 品種図鑑はネギ専用。ほうれん草・小麦・牧場モードではボタンを出さない。
  if(farmKey==='negi'){
   const book=document.createElement('button')
   book.type='button';book.className='farmVarBtn'
@@ -1025,6 +1071,7 @@ const farmAnim=(()=>{
  const ink='#24172a',skin='#ffb47b',straw='#f2d06b',soil='#5d3a1e',soil2='#7a4c26',leaf='#3fae4a',leaf2='#63db4a',stalk='#f4f7e8'
  const sLeaf='#1e7a34',sLeaf2='#3fae4a',sStalk='#cfe8a8'
  const wStalk='#d9a441',wEar='#f2c14e',wEar2='#ffe08a'
+ const pig='#f2a7bb',pig2='#e87f9c',pigSnout='#f7c3d0',pigHi='#f9c9d6'
  function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
  function rod(x,y,X,Y,d,c){
   const steps=Math.max(1,Math.ceil(Math.max(Math.abs(X-x),Math.abs(Y-y))))
@@ -1040,6 +1087,7 @@ const farmAnim=(()=>{
  function tuft(x,y,s=1){
   if(farmKey==='spinach')return spinachTuft(x,y,s)
   if(farmKey==='wheat')return wheatTuft(x,y,s)
+  if(farmKey==='ranch')return pigTuft(x,y,s)
   for(let i=-1;i<=1;i++){
    rect(x+i*2,y-6*s,1,6*s,leaf)
    rect(x+i*2+(i>0?1:i<0?-1:0),y-8*s,1,3*s,leaf2)
@@ -1064,6 +1112,19 @@ const farmAnim=(()=>{
    rect(x+d*2,y-12*s,1,2*s,wEar2)
    rect(x+d*2-1,y-10*s,1,1,wEar2);rect(x+d*2+1,y-8*s,1,1,wEar2)
   }
+ }
+ // 牧場はピンクの丸い体・耳・鼻の豚。カゴ・タップ・持ち運びも
+ // tuft 経由で自動的に豚になる。
+ function pigTuft(x,y,s=1){
+  rect(x-7*s,y-9*s,1,2*s,pig2);rect(x-7*s,y-8*s,2*s,1,pig2) // 巻き尻尾
+  rect(x-5*s,y-7*s,9*s,5*s,pig) // 体
+  rect(x-4*s,y-7*s,6*s,1,pigHi)
+  rect(x+2*s,y-8*s,5*s,5*s,pig) // 頭
+  rect(x+2*s,y-10*s,2*s,2*s,pig2) // 耳
+  rect(x+6*s,y-6*s,2*s,3*s,pigSnout) // 鼻
+  rect(x+7*s,y-5*s,1,1,pig2)
+  rect(x+4*s,y-7*s,1,1,ink) // 目
+  rect(x-4*s,y-2*s,2*s,2*s,pig2);rect(x+2*s,y-2*s,2*s,2*s,pig2) // 脚
  }
  function basket(x,y,fill){
   rect(x-7,y-6,15,2,ink);rect(x-6,y-5,13,5,'#b07a3f');rect(x-5,y,11,2,'#8a5a2b')
@@ -1102,9 +1163,10 @@ const farmAnim=(()=>{
  function draw(){
   if(!ctx||!W)return
   ctx.clearRect(0,0,W,H)
-  // 畝と土
-  rect(0,H-12,W,12,soil)
-  for(let x=0;x<W;x+=16){rect(x,H-12,10,3,soil2);rect(x+3,H-6,8,2,soil2)}
+  // 畝と土（牧場は草原）
+  const ground=farmKey==='ranch'?'#3f8f3a':soil,ground2=farmKey==='ranch'?'#57a047':soil2
+  rect(0,H-12,W,12,ground)
+  for(let x=0;x<W;x+=16){rect(x,H-12,10,3,ground2);rect(x+3,H-6,8,2,ground2)}
   for(let x=8;x<W-14;x+=13)tuft(x,H-9,1)
   basket(W-13,H-4,Math.min(4,1+Math.floor(clock/6)%4))
   if(gear()[3]>0)drone()
@@ -1140,6 +1202,7 @@ const farmAnim=(()=>{
  function floatCrop(x,y,s,tilt){
   if(farmKey==='spinach')return floatSpinach(x,y,s,tilt)
   if(farmKey==='wheat')return floatWheat(x,y,s,tilt)
+  if(farmKey==='ranch')return floatPig(x,y,s,tilt)
   const c=fctx
   c.save();c.translate(x,y);c.rotate(tilt)
   c.fillStyle='#f4f7e8';c.fillRect(-1,0,3,9*s)
@@ -1172,6 +1235,26 @@ const farmAnim=(()=>{
   c.fillStyle=wEar2
   c.fillRect(-3,-13*s,1,3*s);c.fillRect(0,-17*s,1,3*s);c.fillRect(3,-14*s,1,3*s)
   c.fillRect(-2,-7*s,1,2*s);c.fillRect(3,-10*s,1,2*s)
+  c.restore()
+ }
+ // 豚の顔型: 耳・丸い顔・鼻（鼻孔つき）・頬。
+ function floatPig(x,y,s,tilt){
+  const c=fctx
+  c.save();c.translate(x,y);c.rotate(tilt)
+  c.fillStyle=pig2
+  c.fillRect(-8*s,-10*s,4*s,4*s);c.fillRect(4*s,-10*s,4*s,4*s)
+  c.fillStyle=pigSnout
+  c.fillRect(-7*s,-9*s,2*s,2*s);c.fillRect(5*s,-9*s,2*s,2*s)
+  c.fillStyle=pig
+  c.fillRect(-7*s,-8*s,14*s,12*s);c.fillRect(-9*s,-5*s,18*s,7*s)
+  c.fillStyle=pigHi;c.fillRect(-5*s,-8*s,6*s,2*s)
+  c.fillStyle=ink
+  c.fillRect(-5*s,-5*s,2*s,2*s);c.fillRect(3*s,-5*s,2*s,2*s)
+  c.fillStyle=pig2
+  c.fillRect(-8*s,-1*s,3*s,2*s);c.fillRect(5*s,-1*s,3*s,2*s)
+  c.fillStyle=pigSnout;c.fillRect(-3*s,-1*s,6*s,4*s)
+  c.fillStyle=pig2
+  c.fillRect(-2*s,0,1.5*s,2*s);c.fillRect(1*s,0,1.5*s,2*s)
   c.restore()
  }
  function drawFloat(dt){
