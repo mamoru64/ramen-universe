@@ -187,12 +187,13 @@ function breakdown(food=a.food,store=a.shop){
  let audit=Math.floor(base*auditTastePct()/100)
  let soup=Math.floor(base*soupTastePct()/100)
  let ally=Math.floor(base*allyTastePct()/100)
+ let event=Math.floor(base*eventTastePct()/100)
  let recipePts=recipe,harmonyPts=harmony
  if(auditHalfTaste()){
   craft=Math.floor(craft/2);recipePts=Math.floor(recipe/2);harmonyPts=Math.floor(harmony/2)
-  farm=Math.floor(farm/2);audit=Math.floor(audit/2);soup=Math.floor(soup/2);ally=Math.floor(ally/2)
+  farm=Math.floor(farm/2);audit=Math.floor(audit/2);soup=Math.floor(soup/2);ally=Math.floor(ally/2);event=Math.floor(event/2)
  }
- return {craft,recipe:recipePts,harmony:harmonyPts,farm,audit,soup,ally,total:40+craft+recipePts+harmonyPts+farm+audit+soup+ally}
+ return {craft,recipe:recipePts,harmony:harmonyPts,farm,audit,soup,ally,event,total:40+craft+recipePts+harmonyPts+farm+audit+soup+ally+event}
 }
 const taste=()=>breakdown().total
 const repeat=t=>t>=100?100+25*Math.floor((t-100)/50):t>=80?50:t>=60?25:0
@@ -290,15 +291,15 @@ function baseRate(g=a.g,t=taste(),store=a.shop){
   base+=(unit===0.5?scale/2n:BigInt(unit)*scale)*BigInt(n)*pow(3,r)/(pow(2,r)*divisor)
  }
  const n=store[0]+store[1]
- const bonuses=BigInt(100+medals.bonus("auto"))*BigInt(100+lotBonus(a.ranks[3]))*BigInt(100+branchTotal())*BigInt(100+(auditNoRepeat()?0:repeat(t)))*BigInt(100+stamps(g))*BigInt(100+bookBonus())*BigInt(100+(auditFarmOff()?0:farmAutoBonus()))*BigInt(100+auditAuto())*BigInt(100+allyAutoPct())
- return (a.supportUntil?2n:1n)*base*halfUnits()*bonuses*pow(5,n)/(2n*100n**9n*pow(4,n))
+ const bonuses=BigInt(100+medals.bonus("auto"))*BigInt(100+lotBonus(a.ranks[3]))*BigInt(100+branchTotal())*BigInt(100+(auditNoRepeat()?0:repeat(t)))*BigInt(100+stamps(g))*BigInt(100+bookBonus())*BigInt(100+(auditFarmOff()?0:farmAutoBonus()))*BigInt(100+auditAuto())*BigInt(100+allyAutoPct())*BigInt(100+eventAutoPct())
+ return (a.supportUntil?2n:1n)*base*halfUnits()*bonuses*pow(5,n)/(2n*100n**10n*pow(4,n))
 }
 function showRate(v){
  let b=v/scale,dec=String(v%scale).padStart(6,'0').slice(0,3).replace(/0+$/,'')
  return fmt(b)+(b<10000n&&dec?'.'+dec:'')
 }
 const hit=(ops=a.ops)=>boost(halfUnits()*scale/2n+baseRate()*BigInt(handTenths())/1000n,sum(ops))*BigInt(1+2*a.ranks[2])*BigInt(100+medals.bonus('hand'))/100n*rush()
-const price=(under=invasion.active(),t=taste())=>invasion.unit(900n+18n*BigInt(t-40),under)*BigInt(100+allySalePct())/100n
+const price=(under=invasion.active(),t=taste())=>invasion.unit(900n+18n*BigInt(t-40),under)*BigInt(100+allySalePct())/100n*BigInt(100+eventSalePct())/100n
 const level=()=>stages.findLastIndex(s=>s[0]<=a.n)
 function produce(ms,offline=false){let z=rate()*BigInt(offline?100+nightBonus(a.perks[11]):100)/100n*BigInt(Math.max(0,Math.min(hours()*3600000,ms)))+BigInt(a.rem||0);a.rem=Number(z%(1000n*scale));return z/(1000n*scale)}
 function tap(){medals.add("taps");if(auditNoTap())return 0n;let z=hit()+BigInt(a.manual);a.manual=Number(z%scale);return z/scale}
@@ -424,8 +425,8 @@ function updateTimers(){
 function header(list,k,t){
  const top=document.createElement('div')
  top.className='tip tasting'
- const {craft,recipe,harmony,farm,audit,soup,ally}=breakdown()
- const stats='<strong>美味しさ '+fmt(t)+'点</strong>　次は'+nextGoal(t)+'点で再来店 +'+repeat(nextGoal(t))+'%<small>基本40 ＋ 設備'+craft+' ＋ 仕込み'+recipe+' ＋ 相性'+harmony+(farm?' ＋ 自社農場'+farm:'')+(audit?' ＋ 査察'+audit:'')+(soup?' ＋ 熟成'+soup:'')+(ally?' ＋ 同盟'+ally:'')+'</small>'
+ const {craft,recipe,harmony,farm,audit,soup,ally,event}=breakdown()
+ const stats='<strong>美味しさ '+fmt(t)+'点</strong>　次は'+nextGoal(t)+'点で再来店 +'+repeat(nextGoal(t))+'%<small>基本40 ＋ 設備'+craft+' ＋ 仕込み'+recipe+' ＋ 相性'+harmony+(farm?' ＋ 自社農場'+farm:'')+(audit?' ＋ 査察'+audit:'')+(soup?' ＋ 熟成'+soup:'')+(ally?' ＋ 同盟'+ally:'')+(event?' ＋ イベント'+event:'')+'</small>'
  if(tab===2){
   const b=document.createElement('button');b.className='gift'
   const active=specials.flatMap(([name],i)=>a.ranks[i]?[name+' R'+a.ranks[i]]:[])
@@ -628,7 +629,7 @@ function reset(n,choice){
  const old=a
  a=fresh(n)
  if(n)Object.assign(a,{previousEnd:String(end),motion:old.motion,audio:old.audio,album:old.album,rep:old.rep,medals:old.medals,
-  ops:old.ops,food:old.food,perks:old.perks,audit:old.audit,soup:old.soup,manager:old.manager,ally:old.ally,farm:old.farm,farm2:old.farm2,farm3:old.farm3,farm4:old.farm4,book:old.book,bookUnread:old.bookUnread,awayLong:old.awayLong,shop:shop.map(()=>0),ranks:old.ranks.map((r,i)=>r+Number(i===choice)),jobs:[]})
+  ops:old.ops,food:old.food,perks:old.perks,audit:old.audit,soup:old.soup,manager:old.manager,ally:old.ally,eventSeen:old.eventSeen,farm:old.farm,farm2:old.farm2,farm3:old.farm3,farm4:old.farm4,book:old.book,bookUnread:old.bookUnread,awayLong:old.awayLong,shop:shop.map(()=>0),ranks:old.ranks.map((r,i)=>r+Number(i===choice)),jobs:[]})
  save();location.reload()
 }
 function rankImpact(i,r){
@@ -809,9 +810,10 @@ function tick(){
  farmTick(now)
  soupTick(now)
  managerTick(now)
+ eventTick(now)
  update()
 }
 evolution.init(last);invasion.adjust(last);meters.init();medals.init()
 if(Date.now()-a.t>=6*3600000)a.awayLong=true
 if(a.log.length)voice();else talk();sound();let bonus=settle(a.t,last,true);if(a.n>=end)finish();else if(bonus>=1)toast('留守中に '+fmt(bonus)+' 杯提供！')
-farmInit();auditInit();soupInit();managerInit();allyInit();bookBadge();render();save();setInterval(tick,150);setInterval(save,3000);addEventListener('pagehide',()=>{fever.stop();save()});document.addEventListener('visibilitychange',()=>{tick();away=document.hidden;save()})
+farmInit();auditInit();soupInit();managerInit();allyInit();eventInit();bookBadge();render();save();setInterval(tick,150);setInterval(save,3000);addEventListener('pagehide',()=>{fever.stop();save()});document.addEventListener('visibilitychange',()=>{tick();away=document.hidden;save()})
