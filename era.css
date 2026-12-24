@@ -574,6 +574,9 @@ body.farmMode #serve:not(.doom):before{background:url(negi.webp) center/cover no
 /* ほうれん草農園は画像なしで、空と濃緑の畝列をCSSグラデーションで描く */
 body.farmMode.spinach #serve{background:#2c7a3d}
 body.farmMode.spinach #serve:not(.doom):before{background:radial-gradient(circle at 18% 68%,#7cc24f99 0 10px,transparent 11px),radial-gradient(circle at 72% 80%,#7cc24f88 0 12px,transparent 13px),radial-gradient(circle at 45% 58%,#57a04799 0 8px,transparent 9px),linear-gradient(#a8d8f0,#eaf7dc) 0 0/100% 42% no-repeat,repeating-linear-gradient(95deg,#174a26 0 30px,#2c7a3d 30px 46px,#6db34f 46px 58px,#1e5c2e 58px 88px) 0 100%/100% 62% no-repeat,#2c7a3d;filter:none;inset:0;image-rendering:pixelated}
+/* 小麦農園も画像なしで、初夏の空と黄金色の麦畑をCSSグラデーションで描く */
+body.farmMode.wheat #serve{background:#c9972f}
+body.farmMode.wheat #serve:not(.doom):before{background:radial-gradient(circle at 82% 16%,#fff3b0 0 26px,#ffce5266 27px 44px,transparent 45px),radial-gradient(circle at 20% 72%,#ffe08a99 0 12px,transparent 13px),radial-gradient(circle at 68% 84%,#f2c14e99 0 14px,transparent 15px),radial-gradient(circle at 45% 62%,#ffe08a88 0 9px,transparent 10px),linear-gradient(#8ec9e8,#fdf3d0) 0 0/100% 40% no-repeat,repeating-linear-gradient(95deg,#8a5f14 0 30px,#c9972f 30px 46px,#f2c14e 46px 58px,#a8781e 58px 88px) 0 100%/100% 64% no-repeat,#c9972f;filter:none;inset:0;image-rendering:pixelated}
 body.farmMode #serve:after{background:linear-gradient(transparent 55%,#17300f99)}
 body.farmMode :is(#batch,#quality,#navPrev,#navNext){display:none}
 .farmHead small{display:block}
