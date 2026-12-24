@@ -1,14 +1,22 @@
 const fs=require('fs'),assert=require('node:assert/strict')
 const src=['evolution.js','fever.js','invasion.js','medals.js','game.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n').split('evolution.init(last);')[0]
+const failures=[]
 function test(name,body,loop=30,overrides={}){
  const data={n:'0',yen:'0',loop,g:[],log:[],t:1000000,...overrides}
+ try{
  new Function('data','assert',`
- const Math=Object.create(globalThis.Math),elements={},$=id=>elements[id]??={dataset:{},style:{},classList:{toggle(){}},append(){},querySelectorAll(){return[]},showModal(){},close(){}},document={createElement:()=>({setAttribute(){},prepend(){}})},sprites={},regulars=[],reviewHistory=()=>{},localStorage={getItem:()=>JSON.stringify(data),setItem(){}},meters={close(){}},kitchen={moving:()=>false},icon=()=>{}
+ const Math=Object.create(globalThis.Math),elements={},$=id=>elements[id]??={dataset:{},style:{},classList:{toggle(){}},append(){},querySelectorAll(){return[]},showModal(){},close(){}},document={createElement:()=>({setAttribute(){},prepend(){}})},sprites={},regulars=[],reviewHistory=()=>{},localStorage={getItem:()=>JSON.stringify(data),setItem(){}},meters={close(){},update(){},init(){}},kitchen={moving:()=>false,feed(){},refresh(){}},icon=()=>{}
+ // regulars.js / farm.js / scenes.js are not concatenated: stub their surface
+ // as "no book, no farm" so numeric bonuses stay 0 and balance asserts hold.
+ const regularBook=()=>{},bookRegister=()=>{},bookTalk=()=>false,bookBadge=()=>{},bookBonus=()=>0,visitorTalk=()=>false,portrait=()=>{},showKitchen=()=>{}
+ let farmMode=false,farmTab=0
+ const farmTastePoints=()=>0,farmAutoBonus=()=>0,farmVarFound=()=>0,farmUpdate=()=>{},farmSyncButton=()=>{},farmRender=()=>{},farmHarvest=()=>{},farmForceExit=()=>{},farmTick=()=>{},farmInit=()=>{}
  `+src+`
  render=update=toast=voice=()=>{};finish=()=>{fin=true}
  a.medals={best:{},won:{},unread:[],queue:[]};$('medals').setAttribute=()=>{};const now=Date.now(),r=a.ranks
  `+body)(data,assert)
  console.log(name,'OK')
+ }catch(e){failures.push(name);console.log(name,'FAIL');console.error(e)}
 }
 test('baseline',`assert.equal(cost('g',0,1),10800n);assert.equal(cost('food',0,0),31500n);assert.equal(hit(),scale);assert.equal(duration('g',1,1),0);settle(now,now+5000);specialMenu(false)`,0)
 test('tiers',`assert.deepEqual([0,1,3,5,10,20,30].map(evolution.raids),[[360,600,0],[120,180,15],[75,120,30],[45,75,45],[30,45,60],[15,30,90],[10,20,120]])
@@ -359,8 +367,8 @@ test('medals: ranks for old saves, hidden spoilers, totals and filters',`
  a.medals.expanded=true
  a.medals.won={first:true,master:true}
  medals.init();$('medals').onclick()
- assert.match($('rankTotals').innerHTML,/プラチナ<.span>0 . 13/)
- assert.match($('rankTotals').innerHTML,/金<.span>1 . 33/)
+ assert.match($('rankTotals').innerHTML,/プラチナ<.span>0 . 17/)
+ assert.match($('rankTotals').innerHTML,/金<.span>1 . 39/)
  assert.match($('medalList').innerHTML,/銅<.span><.span><div><strong>暖簾を出す/)
  assert.match($('medalList').innerHTML,/金<.span><.span><div><strong>腕一本で一万杯/)
  const awardRanks=[]
@@ -369,7 +377,8 @@ test('medals: ranks for old saves, hidden spoilers, totals and filters',`
   const html=$('medalList').innerHTML
   awardRanks.push(...html.matchAll(/data-rank="([a-z]+)"/g))
  }
- assert.equal(awardRanks.length,80)
+ assert.equal(awardRanks.length,102)
+ awardTabs.children[4].onclick()
  assert.equal(($('medalList').innerHTML.match(/？？？？/g)||[]).length,20)
  assert(!$('medalList').innerHTML.includes('data-rank'))
  a.medals.won.rainbow=true;awardTabs.children[4].onclick()
@@ -406,3 +415,5 @@ test('rank rewards: existing medals use the new rates once, including fractional
  won.army=true;medals.init();assert.equal(defense(),4)
  assert.deepEqual(a.medals.queue,[])
 `,0)
+// Run every test even if one fails, but keep the exit code honest.
+if(failures.length){console.error(failures.length+' test(s) failed: '+failures.join(', '));process.exitCode=1}
