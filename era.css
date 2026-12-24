@@ -714,3 +714,41 @@ body.farmMode #farmFloat{display:block}
  .cash:has(#manager:not([hidden])) #bulk,
  .cash:has(#manager:not([hidden])) #manager{padding:5px 7px;font-size:12.5px;letter-spacing:-.02em}
 }
+
+/* アイコン中心UI: 普段触る場所はアイコンだけにし、詳細はタップで
+   #infoNote（#meterNote と同じ見た目・閉じ方、下向き）に表示する。 */
+#infoNote:not([hidden]){display:flex;flex-direction:column;position:fixed;z-index:9;max-height:min(72dvh,480px);padding:12px;font-size:14px;line-height:1.5;border:2px solid var(--edge);border-radius:var(--radius);background:var(--panel);color:var(--ink);box-shadow:0 5px 24px #110b0055}
+#infoNote:before{content:'';position:absolute;top:-2px;left:var(--arrow);transform:translate(-50%,-50%) rotate(45deg);height:12px;width:12px;background:var(--panel);border-left:2px solid var(--edge);border-top:2px solid var(--edge)}
+#infoDetails{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;overflow-wrap:anywhere}
+#infoDetails>strong{display:block;font:900 16px/1.45 var(--sign);color:var(--gold);margin:0 22px 5px 0}
+#infoDetails p{margin:5px 0;font-weight:800}
+#infoDetails small{font-size:13px}
+#hideInfo{position:absolute;right:2px;top:2px;color:var(--ink);font-size:21px;width:32px;height:32px;line-height:1}
+@media(max-width:540px){#infoNote:not([hidden]){padding:9px;font-size:13px}}
+/* 通貨・スタッツのアイコンボタン（タップ領域は現行程度を維持） */
+#cashLabel{display:grid;place-items:center;width:44px;height:40px;flex:none;padding:0;border-radius:var(--radius);font-size:26px;line-height:1}
+.cash #cashLabel canvas{display:block;width:34px;height:34px}
+#cashLabel canvas[hidden],#cashIcon[hidden]{display:none}
+.statIcon{display:grid;place-items:center;width:42px;height:42px;flex:none;padding:0;border-radius:var(--radius)}
+.stat .statIcon canvas{display:block;width:34px;height:34px}
+:is(#cashLabel,.statIcon)[aria-expanded=true]{background:var(--well);box-shadow:inset 0 0 0 2px var(--gold)}
+@media(hover:hover){:is(#cashLabel,.statIcon):hover{background:var(--well)}}
+/* 空いた幅は数字へ。省略表示（…）にしない */
+.cash .gold{flex:1;min-width:0;overflow:visible;text-overflow:clip;text-align:right;white-space:nowrap}
+.cash .num{font-size:clamp(14px,3.6vw,26px);letter-spacing:-.5px;white-space:nowrap}
+#bulk,#manager{flex:none;padding:7px 9px}
+.stat{gap:8px;min-width:0}
+.stat>div{min-width:0;white-space:nowrap}
+.stat .num{white-space:nowrap}
+/* タブはアイコンのみ（農園の研究もアイコン切替） */
+.tabs button>svg,.tabs button>canvas{display:block;width:27px;height:27px;flex:none}
+.tabs button>svg[hidden]{display:none}
+#batch>canvas{display:block;width:24px;height:24px;flex:none}
+@media(max-width:740px){
+ .stat .statIcon canvas{width:28px;height:28px}
+ .statIcon{width:38px;height:38px}
+ #cashLabel{width:40px;height:38px;font-size:23px}
+ .cash #cashLabel canvas{width:30px;height:30px}
+ .tabs button>svg,.tabs button>canvas{width:24px;height:24px}
+ #batch>canvas{width:20px;height:20px}
+}

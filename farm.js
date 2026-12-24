@@ -766,15 +766,12 @@ function farmSyncButton(){
  const chip=$('sceneChip');if(!chip)return
  chip.hidden=!show
  if(!show)return
+ // チップは場所名（農園はLv.まで）だけ。還元などの詳細は通貨アイコン／ⓘで。
  let label
- if(!farmOpen('negi'))label='🍜 ラーメン店<small>› でネギ農園を開放</small>'
- else if(!farmMode){
-  const fwd=farmNextScene(1),back=farmNextScene(-1)
-  label='🍜 ラーメン店<small>› '+farmDefs[fwd].name+' Lv.'+farmLevel(fwd)+' · ‹ '+farmDefs[back].name+(farmOpen(back)?' Lv.'+farmLevel(back):'を開放')+'</small>'
- }
+ if(!farmMode)label='🍜 ラーメン店'
  else{
-  const def=farmDefs[farmKey],next=farmNextScene(1)
-  label=def.emoji+' '+def.name+' Lv.'+farmLevel()+'<small>味 +'+farmTastePercent()+'% · 提供 +'+farmAutoBonus()+'% · › '+(next==='shop'?'本店':farmOpen(next)?farmDefs[next].name:farmDefs[next].name+'を開放')+'</small>'
+  const def=farmDefs[farmKey]
+  label=def.emoji+' '+def.name+' Lv.'+farmLevel()
  }
  if(chip.innerHTML!==label)chip.innerHTML=label
 }
@@ -798,11 +795,15 @@ function farmEnter(key){
  farmTab=0
  tabs.forEach((k,x)=>$(k).classList.toggle('on',x===0))
  const def=farmDefs[key]
- $('totalLabel').textContent=def.crop+'在庫'
- $('rateLabel').textContent='自動収穫'
- $('cashLabel').lastChild.textContent=def.crop
- $('equipmentLabel').textContent='設備'
- $('trainingLabel').textContent='研究'
+ const setLabel=(id,name)=>{const el=$(id);el.setAttribute('aria-label',name);el.title=name}
+ setLabel('totalLabel',def.crop+'在庫の詳細');$('totalLabel').title=def.crop+'在庫'
+ setLabel('rateLabel','自動収穫の詳細');$('rateLabel').title='自動収穫'
+ const cash=$('cashLabel')
+ cash.querySelector('canvas').hidden=true
+ const cashIcon=$('cashIcon');cashIcon.textContent=def.emoji;cashIcon.hidden=false
+ cash.setAttribute('aria-label',def.crop+'在庫の詳細');cash.title=def.crop+'在庫'
+ setLabel('equipment','設備');setLabel('training','研究')
+ $('trainingIcon').hidden=true;$('researchIcon').hidden=false
  document.querySelector('.normalServe').textContent='収穫する'
  farmSyncButton();update();farmRender();farmAnim.start()
 }
@@ -816,11 +817,15 @@ function farmExit(){
  farmSyncButton();update()
 }
 function farmExitLabels(){
-  $('totalLabel').textContent='累計提供数'
-  $('rateLabel').textContent='自動提供'
-  $('cashLabel').lastChild.textContent='所持金'
-  $('equipmentLabel').textContent='設備'
-  $('trainingLabel').textContent='修行'
+  const setLabel=(id,name)=>{const el=$(id);el.setAttribute('aria-label',name);el.title=name}
+  setLabel('totalLabel','累計提供数の詳細');$('totalLabel').title='累計提供数'
+  setLabel('rateLabel','自動提供の詳細');$('rateLabel').title='自動提供'
+  const cash=$('cashLabel')
+  cash.querySelector('canvas').hidden=false
+  $('cashIcon').hidden=true
+  cash.setAttribute('aria-label','所持金の詳細');cash.title='所持金'
+  setLabel('equipment','設備');setLabel('training','修行')
+  $('trainingIcon').hidden=false;$('researchIcon').hidden=true
   document.querySelector('.normalServe').textContent='一杯つくる'
   farmRestoreUnits()
 }
@@ -986,6 +991,7 @@ function farmUpdate(){
  if($('power'))$('power').textContent='+'+farmFmtRate(farmTapMilli())+' '+def.unit
  for(const b of $('list').querySelectorAll('button[data-cost]'))b.disabled=stock<BigInt(b.dataset.cost)
  farmMarketSync()
+ if(typeof infoNote!=='undefined')infoNote.update()
  if(bulk===MAX&&farmRefreshAt!==null&&stock>=farmRefreshAt)farmRender()
 }
 function farmRestoreUnits(){
