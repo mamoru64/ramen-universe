@@ -1,13 +1,16 @@
-// 自社農場シリーズ。第一弾「ネギ農園」(a.farm) と第二弾
-// 「ほうれん草農園」(a.farm2)。将来小麦農園・牧場を足すときは
-// farmDefs に定義を追加し、状態フィールドを増やす想定。
+// 自社農場シリーズ。第一弾「ネギ農園」(a.farm)、第二弾
+// 「ほうれん草農園」(a.farm2)、第三弾「小麦農園」(a.farm3)。
+// 将来牧場などを足すときは farmDefs と farmKeys / farmField に
+// 定義を追加し、状態フィールドを増やす想定。
 // farmKey は「今いる農園」(本店にいる間は最後にいた農園)。
 // 表示・購入・収穫・黄金イベントは現在の農園向け、還元・tick・
-// オフライン生産は開放済みの両農園分を処理する。
+// オフライン生産は開放済みの全農園分を処理する。
 // 本編 (game.js) へのフックは breakdown / baseRate / tick / render /
 // update / choose / serve / reset / 起動時の farmInit() のみ。
 let farmMode=false,farmKey='negi',farmTab=0,farmGoldenUntil=0,farmRefreshAt=null,farmSeasonSeen=-1,farmVarAt=0
-const farmBuffUntil={negi:0,spinach:0},farmGoldenAt={negi:0,spinach:0}
+const farmKeys=['negi','spinach','wheat']
+const farmField={negi:'farm',spinach:'farm2',wheat:'farm3'}
+const farmBuffUntil={negi:0,spinach:0,wheat:0},farmGoldenAt={negi:0,spinach:0,wheat:0}
 // taste/auto は還元係数 (10分率): 味 +Lv×(taste[0]+taste[1]×研究3)/10％、
 // 提供 +Lv×(auto[0]+auto[1]×研究4)/10％。season は春夏秋冬の生産倍率％。
 const farmDefs={
@@ -60,7 +63,7 @@ const farmDefs={
  // ほうれん草は味寄り還元 (味 Lv×(1.5+研究×0.3)％・提供 Lv×(0.5+研究×0.1)％)、
  // 冬が旬で季節はネギと逆位相。価格・生産カーブはネギと同一。
  spinach:{
-  name:'ほうれん草農園',crop:'ほうれん草',unit:'束',stock:'stock',emoji:'🥬',unlockYen:10n**16n,
+  name:'ほうれん草農園',crop:'ほうれん草',unit:'束',stock:'stock',emoji:'🥬',unlockYen:10n**16n,unlockFrom:'negi',
   season:[125,75,125,150],taste:[15,3],auto:[5,1],
   goldenName:'黄金ほうれん草',goldenEmoji:'✨🥬',
   goldenVoices:[['黄金のほうれん草だと……。茹でるな、まず拝め。',3],['畑が光ってる。青菜が本気出してきたな。',1]],
@@ -101,6 +104,51 @@ const farmDefs={
    ['黄金の種','coin',50000,6,10,'黄金ほうれん草の出現間隔が短くなる','たまに黄金に輝くほうれん草が実る。'],
    ['季節の読み','bowl',30000,6,10,'季節倍率の上振れが大きくなる','冬の旬を逃さない読みが生産を押し上げる。']
   ]
+ },
+ // 小麦は提供寄り還元 (味 Lv×(0.8+研究×0.15)％・提供 Lv×(1.5+研究×0.3)％)、
+ // 初夏収穫で夏がピーク。価格・生産カーブはネギと同一。
+ wheat:{
+  name:'小麦農園',crop:'小麦',unit:'俵',stock:'stock',emoji:'🌾',unlockYen:10n**18n,unlockFrom:'spinach',
+  season:[110,160,80,90],taste:[8,1.5],auto:[15,3],
+  goldenName:'黄金小麦',goldenEmoji:'✨🌾',
+  goldenVoices:[['黄金の小麦だと……。挽くな、まず拝め。',3],['畑が光ってる。麦が本気出してきたな。',1]],
+  shipVoices:[['麦相場が跳ねてる。今売れ。麺の原料は、値が付くときに売るもんだ。',2],['出荷か。挽きたてが店に回るなら、麺の香りも決まる。',0],['安値で売るのか。……麦は貯蔵が効く。次の相場を狙え。',4]],
+  unlockVoice:['小麦か。麺の原料を自前で持つ店は、格が違う。……いい判断だ。',0],
+  contestJudges:[0,2,4],
+  contestRanks:['参加賞','佳作','優秀賞','最優秀賞','伝説の黄金麦'],
+  contestLines:{
+   0:[['加水率を想像しただけで分かる。この小麦では、基準の麺は打てない。畑から検品し直しだ。','杉印の麺箱に入れる資格が、まだない。全部普通の麺は、原料の段階で決まる。'],
+      ['粒の張り、香り、色。基準内だ。打てばコシは出る。……公認は、もう一段上だ。','全部普通に使って邪魔をしない小麦だ。それは立派な仕事だ。次は主役を狙え。'],
+      ['この香りなら、湯切りの音まで変わる。基準の方がこの小麦に寄せてきた。','公認だ。杉印の麺箱に詰めても格が落ちない。……むしろ麺箱が緊張してる。']],
+   2:[['やわめに茹でたら、コシが先に消える。麺の芯が持たない小麦だね。','湯に放った瞬間に分かる。今日の麺は、スープを吸う前に負けてる。'],
+      ['やわめでも芯に小麦の甘みが残る。スープを吸って、ちょうどいい麺になる。','茹で時間を延ばしても崩れない。やわめの麺として、ちゃんと成立してる。'],
+      ['やわめの極致だ。柔らかいのにコシがある。……麺が、スープと会話してる。','一口目から完まくまで、麺の香りが途切れない。これは小麦の勝利だね。']],
+   4:[['昔の製麺所の小麦は、もっと香りが立ってた。……まあ、畑はこれからだよ。','宇宙まで来てこの粒か。横浜の畑に謝りに行こうか。'],
+      ['ああ、この香りだ。何十年通っても、挽きたての小麦には弱いんだよ。','直系だの資本系だの言う前に、この小麦で打った麺を啜ってみな。話はそれからだ。'],
+      ['地平線まで麦畑を見てきたが、この一俵は丼の中で初夏を始めるね。','最後の小麦ってやつがいるらしいが、今日のこれも次の宇宙に持っていきたい。']]
+  },
+  contestVoices:[['参加賞か。畑は逃げねえ。粒を太らせて、また出品しろ。',0],['佳作。やわめで祝おう。麺の香りがちゃんと立ってた。',2],['優秀賞だ。全部普通の麺の格が、今日は一段上がった。',0],['最優秀賞か。初夏の風みたいな香りだった。素直に嬉しいよ。',4],['伝説の黄金麦だ。挽くな、まず拝め。……拝んだら挽け。全部普通に打て。',2]],
+  unlockText:'<p>自社農場シリーズ第三弾。ほうれん草畑の先に、黄金色の小麦畑を拓きます。</p><p>畝から惑星農園まで育てると、麺の原料を自前で賄えて<b class="gold">自動提供</b>が大きく増えます（美味しさへの還元は控えめ）。初夏が収穫期で、夏に生産が跳ねます。農園は宇宙崩壊を越えて継承されます。</p>',
+  gear:[
+   ['畝','rice',15,200,'土を盛って水はけを整えた畝。小麦は根が命。','畝がまっすぐだ。この先、麺になる畝だぞ。'],
+   ['見習い農家','face',100,1000,'穂の色で刈り時を読む若い衆。賄いはもちろん全部普通。','刈り時を読めるようになったな。……麺の茹で加減も読んでくれ。'],
+   ['軽トラ','shop',1100,8000,'収穫した小麦を製粉所まで運ぶ。荷台は黄金色。','軽トラの荷台が麦の山だ。杉印の麺箱が何箱分になるんだ。'],
+   ['コンバイン','robot',12000,47000,'刈り取りから脱穀まで一台でこなす。湯切りロボの親戚、農機部門。','コンバインの音が湯切りのリズムに聞こえる。職業病だ。'],
+   ['石臼製粉所','shop',130000,260000,'石臼でゆっくり挽くから、麺に小麦の香りが残る。','挽きたての粉の香りがする。これで打った麺は、香りで分かる。'],
+   ['惑星農園','star',1400000,1400000,'惑星ひとつを丸ごと麦畑にした。自社農場の本気。','地平線まで黄金色だ。夕日と見分けがつかねえ。'],
+   ['軌道農園','clock',20000000,7800000,'軌道上で育てて大気圏から出荷。再突入で軽く焙煎される。','落ちてきた小麦が香ばしい。焙煎麺として出してくれ。'],
+   ['小麦概念農園','star',330000000,44000000,'「麺のコシ」という概念そのものを栽培している。収穫は哲学。','概念の小麦で打った麺か。コシが、概念として強い。']
+  ],
+  research:[
+   ['鎌の研ぎ直し','noodle',50,3,20,'収穫タップ +50％／段','手刈りが速くなる。穂を落とさない手つき。'],
+   ['土づくり','pot',120,3,20,'自動生産 +25％／段','堆肥は寸胴の出汁ガラ。麦が太る。'],
+   ['品種改良','star',800,4,20,'全生産 +20％／段','加水率に合う、コシの強い品種を選抜する。'],
+   ['製粉体制','rice',5000,5,15,'味への還元率が上がる（農園レベルごと）','挽きたてを店へ。小麦の香りが麺に残る。'],
+   ['麺箱の配送網','shop',5000,5,15,'提供への還元率が上がる（農園レベルごと）','杉印の麺箱が支店へ回る。麺の原料だから、回転が大きく上がる。'],
+   ['夜間乾燥','clock',20000,6,10,'留守中の生産効率 +5％／段','刈った麦は夜風で乾く。初期効率は50％。'],
+   ['黄金の種','coin',50000,6,10,'黄金小麦の出現間隔が短くなる','たまに黄金に輝く小麦が実る。'],
+   ['季節の読み','bowl',30000,6,10,'季節倍率の上振れが大きくなる','初夏の収穫期を逃さない読みが生産を押し上げる。']
+  ]
  }
 }
 const seasonNames=['春','夏','秋','冬']
@@ -136,16 +184,20 @@ const farmVarArt=[
  ['concept','#37d5e8','#bffcff','#dffcff','#ff88e1'],
  ['last','#7ac74f','#c6ff8a','#ffffff','#ffce52']
 ]
-// 状態はネギが a.farm (在庫フィールド negi)、ほうれん草が a.farm2 (stock)。
+// 状態はネギが a.farm (在庫フィールド negi)、ほうれん草が a.farm2、
+// 小麦が a.farm3 (どちらも在庫フィールド stock)。
 // 品種図鑑 (vars) はネギ専用なので a.farm にだけ持つ。
-const farmFresh=(key='negi')=>key==='spinach'
- ?{open:0,stock:0n,total:0n,gear:farmDefs.spinach.gear.map(()=>0),research:farmDefs.spinach.research.map(()=>0),t:Date.now(),golden:0,rem:0,market:100,marketAt:Date.now(),shipped:0,contestAt:0,contestCount:0,contestBest:-1,contestLast:null,contestBuffUntil:0,contestMult:1,contestTaste:0,contestAuto:0}
- :{open:0,negi:0n,total:0n,gear:farmDefs.negi.gear.map(()=>0),research:farmDefs.negi.research.map(()=>0),t:Date.now(),golden:0,rem:0,vars:farmVars.map(()=>0),varsUnread:0,market:100,marketAt:Date.now(),shipped:0,contestAt:0,contestCount:0,contestBest:-1,contestLast:null,contestBuffUntil:0,contestMult:1,contestTaste:0,contestAuto:0}
-const farmState=key=>key==='spinach'?a.farm2:a.farm
+const farmFresh=(key='negi')=>{
+ const def=farmDefs[key]
+ const f={open:0,[def.stock]:0n,total:0n,gear:def.gear.map(()=>0),research:def.research.map(()=>0),t:Date.now(),golden:0,rem:0,market:100,marketAt:Date.now(),shipped:0,contestAt:0,contestCount:0,contestBest:-1,contestLast:null,contestBuffUntil:0,contestMult:1,contestTaste:0,contestAuto:0}
+ if(key==='negi'){f.vars=farmVars.map(()=>0);f.varsUnread=0}
+ return f
+}
+const farmState=key=>a[farmField[key]]
 const farmEligible=()=>a.n>=100000000000n||a.loop>=1
 const farmOpen=(key=farmKey)=>!!farmState(key)?.open
 function farmNormalizeOne(key){
- const def=farmDefs[key],field=key==='spinach'?'farm2':'farm'
+ const def=farmDefs[key],field=farmField[key]
  if(!a[field]||typeof a[field]!=='object')a[field]=farmFresh(key)
  const f=a[field]
  f.open=f.open?1:0
@@ -172,7 +224,7 @@ function farmNormalizeOne(key){
   f.varsUnread=Math.max(0,Math.floor(f.varsUnread)||0)
  }
 }
-function farmNormalize(){farmNormalizeOne('negi');farmNormalizeOne('spinach')}
+function farmNormalize(){for(const key of farmKeys)farmNormalizeOne(key)}
 const farmSeason=()=>Math.floor(Date.now()/120000)%4
 function farmSeasonMult(key=farmKey){
  const base=farmDefs[key].season[farmSeason()],lv=farmState(key)?.research?.[7]||0
@@ -193,10 +245,11 @@ const farmVarSum=col=>farmVars.reduce((s,v,i)=>s+(a.farm?.vars?.[i]>0?v[col]:0),
 const farmVarProd=()=>farmVarSum(5)
 const farmVarComplete=()=>farmVarFound()>=farmVars.length
 // 本編への還元。味は基礎美味しさへの％、自動提供は％加算 (倍率)。
-// 割合制なので後半でも誤差にならない。両農園分を合算し、品種分
+// 割合制なので後半でも誤差にならない。全農園分を合算し、品種分
 // (味 最大+12％・提供 最大+11％) はネギ分に含める。
 // ネギは味・提供とも Lv×(1+研究×0.2)％、ほうれん草は味寄りで
-// 味 Lv×(1.5+研究×0.3)％・提供 Lv×(0.5+研究×0.1)％。
+// 味 Lv×(1.5+研究×0.3)％・提供 Lv×(0.5+研究×0.1)％、小麦は提供寄りで
+// 味 Lv×(0.8+研究×0.15)％・提供 Lv×(1.5+研究×0.3)％。
 // 起動直後 (farmNormalize 前) に呼ばれても落ちないよう ?. で守る。
 // 品評会バフ（黄金の恵みとは別枠）。期限内だけ生産倍率・味・提供に効く。
 // 起動直後（farmNormalize 前）に呼ばれても落ちないよう ?. で守る。
@@ -213,12 +266,12 @@ const farmAutoOf=key=>{
  const [base,step]=farmDefs[key].auto
  return Math.round(farmLevel(key)*(base+step*(f.research?.[4]||0))/10)+(key==='negi'?farmVarSum(7):0)+farmContestAuto(key)
 }
-const farmTastePercent=()=>farmTasteOf('negi')+farmTasteOf('spinach')
+const farmTastePercent=()=>farmKeys.reduce((s,key)=>s+farmTasteOf(key),0)
 const farmTastePoints=base=>Math.floor(base*farmTastePercent()/100)
-const farmAutoBonus=()=>farmAutoOf('negi')+farmAutoOf('spinach')
+const farmAutoBonus=()=>farmKeys.reduce((s,key)=>s+farmAutoOf(key),0)
 // 生産量は 1/1000 単位 (本/束) の BigInt で扱う。
 // 品種分はネギのみ (100+全生産％)/100、コンプリートでさらに ×1.5。
-// ほうれん草は vars=100×100 として分母を揃える。
+// ほうれん草・小麦は vars=100×100 として分母を揃える。
 const farmVarMult=key=>key==='negi'?BigInt(100+farmVarProd())*BigInt(farmVarComplete()?150:100):10000n
 function farmRateMilli(key=farmKey,at=Date.now()){
  const f=farmState(key);if(!f?.open)return 0n
@@ -269,7 +322,7 @@ function farmCollect(key,now,offline=false){
 // 出荷は在庫のうち自動生産1時間分までを所持金に換える任意操作で、
 // 全量出荷時の金額が「自動提供の売上60分分 × 相場指数」になる割合制。
 // 後半でも誤差にならず、進行の門にはならない。
-const farmMarketVoiceAt={negi:Date.now(),spinach:Date.now()}
+const farmMarketVoiceAt={negi:Date.now(),spinach:Date.now(),wheat:Date.now()}
 // 相場を進め、高値（200％）を新たに跨いだら true を返す。
 function farmMarketTick(key,now){
  const f=farmState(key)
@@ -384,12 +437,12 @@ function farmShip(key){
 // 品評会バフ）は納品上限と参加賞の在庫ボーナスから外す（季節・品種は含む）。
 // 点数（審査員ごと）= 基礎50 + レベル寄与 min(25, √Lv×5)
 //   + 品種/研究寄与（ネギ: 品種発見 最大10 + 品種改良Lv×0.25、
-//     ほうれん草: 品種改良Lv×0.75、いずれも上限15）
+//     ほうれん草・小麦: 品種改良Lv×0.75、いずれも上限15）
 //   + 季節寄与 clamp((季節倍率-100)/25, -2, +2) + ランダム±15 を 0-100 に丸める。
 // 合計点のランク境界は 185 / 225 / 260 / 285。
 // 報酬バフは黄金の恵みとは別枠で状態に保存し、リロード・周回を越えて
 // 期限まで有効。同じ農園で重なったら生産倍率・味・提供はそれぞれ強い方を
-// 残し、期限は長い方に延ばす（合算はしない）。味・提供は両農園分を合算する。
+// 残し、期限は長い方に延ばす（合算はしない）。味・提供は全農園分を合算する。
 const farmContestCooldown=1800000,farmContestBuffMs=1800000
 const farmContestThresholds=[185,225,260,285]
 // ランク順 [生産倍率, 味+%, 提供+%, 在庫ボーナス分(自動生産の分)]
@@ -499,24 +552,24 @@ function farmMaxQty(i){
 function farmInit(){
  farmNormalize()
  // 閉じている間の相場の経過分を進める（高値の知らせは出さない）。
- for(const key of['negi','spinach'])farmMarketTick(key,Date.now())
+ for(const key of farmKeys)farmMarketTick(key,Date.now())
  const prev=$('scenePrev'),next=$('sceneNext')
  if(prev)prev.onclick=()=>farmButton(-1)
  if(next)next.onclick=()=>farmButton(1)
  const golden=$('goldenNegi')
  if(golden)golden.onclick=farmGoldenClick
  const gains=[]
- for(const key of['negi','spinach'])if(farmOpen(key)){
+ for(const key of farmKeys)if(farmOpen(key)){
   const gain=farmCollect(key,Date.now(),true)
   if(gain>0n)gains.push(farmDefs[key].crop+'を '+fmt(gain)+' '+farmDefs[key].unit)
  }
  if(gains.length)setTimeout(()=>toast('留守中に'+gains.join('、')+'収穫！'),600)
  farmSyncButton()
 }
-// シーン巡回: 本店 → ネギ農園 → ほうれん草農園 → 本店… (› は次、‹ は前)。
-// ネギ農園が未開放の間は現行通り本店⇄ネギ開放モーダル。
-// ほうれん草は未開放でも巡回に含め、到達したら開放モーダルを出す。
-const farmScenes=()=>farmOpen('negi')?['shop','negi','spinach']:['shop','negi']
+// シーン巡回: 本店 → ネギ農園 → ほうれん草農園 → 小麦農園 → 本店…
+// (› は次、‹ は前)。ネギ農園が未開放の間は現行通り本店⇄ネギ開放モーダル。
+// ほうれん草・小麦は未開放でも巡回に含め、到達したら開放モーダルを出す。
+const farmScenes=()=>farmOpen('negi')?['shop',...farmKeys]:['shop','negi']
 function farmNextScene(dir){
  const scenes=farmScenes(),cur=farmMode?farmKey:'shop'
  return scenes[(scenes.indexOf(cur)+dir+scenes.length)%scenes.length]
@@ -537,7 +590,10 @@ function farmSyncButton(){
  if(!show)return
  let label
  if(!farmOpen('negi'))label='🍜 ラーメン店<small>› でネギ農園を開放</small>'
- else if(!farmMode)label='🍜 ラーメン店<small>› ネギ農園 Lv.'+farmLevel('negi')+' · ‹ ほうれん草農園'+(farmOpen('spinach')?' Lv.'+farmLevel('spinach'):'を開放')+'</small>'
+ else if(!farmMode){
+  const fwd=farmNextScene(1),back=farmNextScene(-1)
+  label='🍜 ラーメン店<small>› '+farmDefs[fwd].name+' Lv.'+farmLevel(fwd)+' · ‹ '+farmDefs[back].name+(farmOpen(back)?' Lv.'+farmLevel(back):'を開放')+'</small>'
+ }
  else{
   const def=farmDefs[farmKey],next=farmNextScene(1)
   label=def.emoji+' '+def.name+' Lv.'+farmLevel()+'<small>味 +'+farmTastePercent()+'% · 提供 +'+farmAutoBonus()+'% · › '+(next==='shop'?'本店':farmOpen(next)?farmDefs[next].name:farmDefs[next].name+'を開放')+'</small>'
@@ -559,6 +615,7 @@ function farmEnter(key){
  farmKey=key;farmMode=true
  document.body.classList.add('farmMode')
  document.body.classList.toggle('spinach',key==='spinach')
+ document.body.classList.toggle('wheat',key==='wheat')
  farmTab=0
  tabs.forEach((k,x)=>$(k).classList.toggle('on',x===0))
  const def=farmDefs[key]
@@ -573,7 +630,7 @@ function farmEnter(key){
 function farmExit(){
  farmAnim.stop()
  farmMode=false
- document.body.classList.remove('farmMode','spinach')
+ document.body.classList.remove('farmMode','spinach','wheat')
  farmExitLabels()
  tabs.forEach((k,x)=>$(k).classList.toggle('on',x===tab))
  render()
@@ -593,31 +650,31 @@ function farmForceExit(){
  if(!farmMode)return
  farmAnim.stop()
  farmMode=false
- document.body.classList.remove('farmMode','spinach')
+ document.body.classList.remove('farmMode','spinach','wheat')
  farmExitLabels()
 }
 function farmUnlockModal(key='negi'){
- const def=farmDefs[key],price=def.unlockYen
- const levelOk=key!=='spinach'||farmLevel('negi')>=8
+ const def=farmDefs[key],price=def.unlockYen,prev=def.unlockFrom
+ const levelOk=!prev||farmLevel(prev)>=8
  const afford=a.yen>=price&&levelOk
  modal('<h2>'+def.emoji+' '+def.name+'</h2>'+def.unlockText
-  +(key==='spinach'?'<p>開放条件 ネギ農園 Lv.8 以上（現在 Lv.'+farmLevel('negi')+'）</p>':'')
+  +(prev?'<p>開放条件 '+farmDefs[prev].name+' Lv.8 以上（現在 Lv.'+farmLevel(prev)+'）</p>':'')
   +'<p>開放費用 <b class="gold">¥'+fmt(price)+'</b>（所持金 ¥'+fmt(a.yen)+'）</p>'
   +'<button class="buy" id="farmUnlock"'+(afford?'':' disabled')+'>'+def.name+'を開放する</button>')
  $('farmUnlock').onclick=()=>{
   if(a.yen<price||farmOpen(key))return
-  if(key==='spinach'&&farmLevel('negi')<8)return
+  if(prev&&farmLevel(prev)<8)return
   a.yen-=price
   const f=farmState(key);f.open=1;f.t=Date.now();f.market=100;f.marketAt=Date.now()
   $('modal').close();save()
   voice(def.unlockVoice[0],def.unlockVoice[1])
   medals.check()
-  if(key==='spinach'){
-   toast('ほうれん草農園を開放！')
-   farmEnter('spinach')
-  }else{
+  if(key==='negi'){
    update();farmSyncButton()
    toast('ネギ農園を開放！ 窓のボタンから移動できます')
+  }else{
+   toast(def.name+'を開放！')
+   farmEnter(key)
   }
  }
 }
@@ -628,14 +685,14 @@ function farmHeader(list){
  top.innerHTML='<strong>'+def.emoji+' '+def.name+' Lv.'+farmLevel()+'</strong>　'+seasonNames[farmSeason()]+'（生産 ×'+(farmSeasonMult()/100)+'）'+(farmBuff()>1?'　<b class="gold">黄金の恵み ×3</b>':'')+'<span class="farmContestBuff"></span>'
   +'<small>累計収穫 '+fmt(f.total)+' '+def.unit+' · 節目 '+farmMilestones()+'（全生産 +'+farmMilestones()+'%）</small>'
   +'<small class="mint">本編への還元：この農園 味 +'+farmTasteOf(farmKey)+'% · 提供 +'+farmAutoOf(farmKey)+'%'
-  +(farmOpen('negi')&&farmOpen('spinach')?'（農場合計 味 +'+farmTastePercent()+'% · 提供 +'+farmAutoBonus()+'%）':'')
+  +(farmKeys.filter(k=>farmOpen(k)).length>1?'（農場合計 味 +'+farmTastePercent()+'% · 提供 +'+farmAutoBonus()+'%）':'')
   +'　<span class="farmMarketIdx"></span></small>'
  // 出荷ボタンは品種図鑑ボタンと並ぶ右寄せピル。中身は farmMarketSync。
  const ship=document.createElement('button')
  ship.type='button';ship.className='farmShipBtn'
  ship.onclick=farmShipModal
  top.prepend(ship)
- // 品種図鑑はネギ専用。ほうれん草モードではボタンを出さない。
+ // 品種図鑑はネギ専用。ほうれん草・小麦モードではボタンを出さない。
  if(farmKey==='negi'){
   const book=document.createElement('button')
   book.type='button';book.className='farmVarBtn'
@@ -788,11 +845,11 @@ function farmGoldenClick(){
 }
 function farmTick(now){
  if(fin)return
- for(const key of['negi','spinach'])if(farmOpen(key)){
+ for(const key of farmKeys)if(farmOpen(key)){
   farmCollect(key,now)
   if(farmMarketTick(key,now))farmMarketVoice(key,now)
  }
- if(!farmOpen('negi')&&!farmOpen('spinach'))return
+ if(!farmKeys.some(key=>farmOpen(key)))return
  // 品種の自動発見はネギ専用で、画面を開いている間だけ。1分あたりの
  // 期待値はタップ1回分（farmVarChance）と同程度になるよう経過時間で
  // 割る。間隔が空いても一気に判定しないよう dt は1秒で頭打ちにする。
@@ -967,6 +1024,7 @@ const farmAnim=(()=>{
  const farmers=[0,1,2].map(i=>({x:20+i*34,dir:i%2?-1:1,state:'walk',t:Math.random(),target:30+i*30,shirt:shirts[i]}))
  const ink='#24172a',skin='#ffb47b',straw='#f2d06b',soil='#5d3a1e',soil2='#7a4c26',leaf='#3fae4a',leaf2='#63db4a',stalk='#f4f7e8'
  const sLeaf='#1e7a34',sLeaf2='#3fae4a',sStalk='#cfe8a8'
+ const wStalk='#d9a441',wEar='#f2c14e',wEar2='#ffe08a'
  function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
  function rod(x,y,X,Y,d,c){
   const steps=Math.max(1,Math.ceil(Math.max(Math.abs(X-x),Math.abs(Y-y))))
@@ -981,6 +1039,7 @@ const farmAnim=(()=>{
  const count=()=>1+(gear()[1]>0?1:0)+(gear()[5]>0?1:0)
  function tuft(x,y,s=1){
   if(farmKey==='spinach')return spinachTuft(x,y,s)
+  if(farmKey==='wheat')return wheatTuft(x,y,s)
   for(let i=-1;i<=1;i++){
    rect(x+i*2,y-6*s,1,6*s,leaf)
    rect(x+i*2+(i>0?1:i<0?-1:0),y-8*s,1,3*s,leaf2)
@@ -996,6 +1055,15 @@ const farmAnim=(()=>{
   }
   rect(x-1,y-9*s,3,6*s,sLeaf)
   rect(x,y-9*s,1,4*s,'#57cc5e')
+ }
+ // 小麦は金色の茎に穂粒が互い違いに付く。芒（のぎ）は明るい粒で表す。
+ function wheatTuft(x,y,s=1){
+  for(const d of[-1,0,1]){
+   rect(x+d*2,y-7*s,1,7*s,wStalk)
+   rect(x+d*2-1,y-11*s,3,5*s,wEar)
+   rect(x+d*2,y-12*s,1,2*s,wEar2)
+   rect(x+d*2-1,y-10*s,1,1,wEar2);rect(x+d*2+1,y-8*s,1,1,wEar2)
+  }
  }
  function basket(x,y,fill){
   rect(x-7,y-6,15,2,ink);rect(x-6,y-5,13,5,'#b07a3f');rect(x-5,y,11,2,'#8a5a2b')
@@ -1071,6 +1139,7 @@ const farmAnim=(()=>{
  }
  function floatCrop(x,y,s,tilt){
   if(farmKey==='spinach')return floatSpinach(x,y,s,tilt)
+  if(farmKey==='wheat')return floatWheat(x,y,s,tilt)
   const c=fctx
   c.save();c.translate(x,y);c.rotate(tilt)
   c.fillStyle='#f4f7e8';c.fillRect(-1,0,3,9*s)
@@ -1088,6 +1157,21 @@ const farmAnim=(()=>{
   c.fillRect(-4,-2*s,8,3*s);c.fillRect(-5,-6*s,10,4*s);c.fillRect(-3,-10*s,6,4*s);c.fillRect(-1,-12*s,2,2*s)
   c.fillStyle=sLeaf2;c.fillRect(-5,-6*s,3,4*s);c.fillRect(-3,-10*s,2,4*s)
   c.fillStyle='#a8e063';c.fillRect(0,-11*s,1,12*s)
+  c.restore()
+ }
+ // 麦の穂型: 金色の茎に穂粒を互い違いに重ね、芒を明るい線で散らす。
+ function floatWheat(x,y,s,tilt){
+  const c=fctx
+  c.save();c.translate(x,y);c.rotate(tilt)
+  c.fillStyle=wStalk;c.fillRect(0,-2*s,2,12*s)
+  c.fillStyle=wEar
+  for(let i=0;i<4;i++){
+   c.fillRect(-3,(-4-i*3)*s,3,3*s);c.fillRect(2,(-5-i*3)*s,3,3*s)
+  }
+  c.fillRect(-1,-15*s,3,3*s)
+  c.fillStyle=wEar2
+  c.fillRect(-3,-13*s,1,3*s);c.fillRect(0,-17*s,1,3*s);c.fillRect(3,-14*s,1,3*s)
+  c.fillRect(-2,-7*s,1,2*s);c.fillRect(3,-10*s,1,2*s)
   c.restore()
  }
  function drawFloat(dt){
