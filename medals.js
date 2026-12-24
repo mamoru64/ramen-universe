@@ -1,6 +1,6 @@
 // Each record is a lifetime best. Decimal strings keep even late universes exact.
 const medals=(()=>{
- const sections=['営業','厨房','宇宙','撃退','隠し']
+ const sections=['営業','厨房','宇宙','撃退','隠し','農場']
  const rows=[
   ['first',0,'暖簾を出す','ひとつの宇宙で提供','bowls',1,'杯'],
   ['street',0,'路地裏の行列','ひとつの宇宙で提供','bowls',100,'杯'],
@@ -54,6 +54,14 @@ const medals=(()=>{
  const enemies=['醤油','塩','味噌','二郎系']
  const legends=['カエシの覇王','結晶次元の守り手','赤味噌星雲の英雄','極太麺の壁を越えて']
  enemies.forEach((name,i)=>series(3,'foe'+i,name+'軍を撃退','回',[1,10,100],[name+'軍に初勝利',name+'軍の天敵',legends[i]]))
+ // 農場（自社農場シリーズ）。セクションは末尾に追加し、既存勲章の
+ // section index と rows の並びは変えない。
+ rows.push(['negiFarm',5,'ネギ畑を拓く','ネギ農園を開放','negiFarm',1,''])
+ rows.push(['spinachFarm',5,'青菜の畑を拓く','ほうれん草農園を開放','spinachFarm',1,''])
+ series(5,'negiTotal','ネギの累計収穫','本',[10000,100000000,10n**12n],['一万本の青さ','一億本の絨毯','一兆本の銀河'])
+ series(5,'farmVars','ネギ品種を発見','種',[6,12],['変異種ハンター','品種図鑑コンプリート'])
+ series(5,'farmShips','農園の作物を出荷','回',[1,20],['初出荷','相場を読む目'])
+ series(5,'farmGolden','黄金の作物を掴む','回',[10],['黄金を掴む手'])
  const secret=(id,title,desc,key=id,n=1)=>rows.push([id,4,title,desc,key,n])
  secret('lastSecond','閉店間際の逆転','残り1秒以内に撃退する')
  secret('one','一振りで帰れ','最初の1タップで1勢力以上を撃退する')
@@ -78,13 +86,15 @@ const medals=(()=>{
   auto:[10n**8n,10n**16n,10n**40n],batch:[50,100,1000],built:[10000,50000],
   ops:[50,250,1000],food:[500,2000],taste:[1000,10000],
   loops:[3,10,50],rank:[5,20,50],rep:[100,500,2000],wins:[50,100,1000],
-  counter:[1000,10000],foe:[10,100]
+  counter:[1000,10000],foe:[10,100],
+  negiTotal:[100000000,10n**12n],farmVars:[12],farmShips:[20],farmGolden:[50]
  }
  const individual={
   pot:0,robot:0,factory:0,peace:1,album:1,types_4:1,streak_30:2,
   bare:0,seven:0,balance:1,army:2,clone:1,all:2,lastSecond:1,one:1,
   invite:0,pairs:2,even:2,rice:0,seats:0,crew:1,recipeBook:3,overnight:2,
-  mirror:1,rainbow:3,spacePot:2,legion:2
+  mirror:1,rainbow:3,spacePot:2,legion:2,
+  negiFarm:0,spinachFarm:1,farmVars_12:2
  }
  function rankOf([id,,,,key,goal]){
   if(individual[id]!==undefined)return individual[id]
@@ -94,7 +104,7 @@ const medals=(()=>{
  const byRank=metals.map((_,rank)=>rows.filter(row=>rankOf(row)===rank))
  // Each medal gives one permanent, additive bonus within its category.
  const labels={hand:'手作業',auto:'自動提供',sale:'売上',pot:'仕込み報酬',build:'新規建設速度',train:'新規修行速度',guard:'侵略時の減収を軽減',strike:'迎撃力'}
- const kinds={taps:'hand',bowls:'sale',auto:'auto',pots:'auto',robot:'auto',factory:'auto',taste:'sale',food:'train',ops:'hand',batch:'pot',built:'build',rep:'sale',factions:'guard',album:'build',loops:'auto',rank:'train',types:'train',wins:'guard',counter:'hand',streak:'strike'}
+ const kinds={taps:'hand',bowls:'sale',auto:'auto',pots:'auto',robot:'auto',factory:'auto',taste:'sale',food:'train',ops:'hand',batch:'pot',built:'build',rep:'sale',factions:'guard',album:'build',loops:'auto',rank:'train',types:'train',wins:'guard',counter:'hand',streak:'strike',negiFarm:'auto',spinachFarm:'auto',negiTotal:'sale',farmVars:'auto',farmShips:'sale',farmGolden:'auto'}
  const special={bare:'hand',seven:'hand',balance:'train',army:'strike',clone:'auto',all:'sale',lastSecond:'guard',one:'strike',invite:'guard',pairs:'strike',even:'sale',rice:'auto',seats:'build',crew:'build',recipeBook:'pot',overnight:'pot',mirror:'build',rainbow:'train',spacePot:'auto',legion:'auto'}
  const bonusText=(key,n)=>key==='guard'?'侵略時の減収を'+n+'ポイント軽減':labels[key]+' ＋'+n+(key==='strike'?'':'％')
  // Guard totals 14 points, leaving 1% loss even with the full 20-point perk.
@@ -169,7 +179,14 @@ const medals=(()=>{
    mirror:Number(a.shop[2]>=5&&a.shop[2]===a.shop[3]&&a.shop[3]===a.shop[4]),
    rainbow:Number(Math.min(...a.ranks)>=3),spacePot:Number(a.g[16]>=100),
    bare:Number(!a.g.some(Boolean)&&a.n>=100n),
-   balance:Number(a.food[0]>=3&&a.food.every(n=>n===a.food[0]))
+   balance:Number(a.food[0]>=3&&a.food.every(n=>n===a.food[0])),
+   // 農場。起動直後（farmNormalize 前）は total が文字列のことがあるが
+   // BigInt 変換で通る。未開放・旧セーブでも ?. で落ちないようにする。
+   negiFarm:Number(!!a.farm?.open),spinachFarm:Number(!!a.farm2?.open),
+   negiTotal:a.farm?.total??0n,
+   farmVars:typeof farmVarFound==='function'?farmVarFound():0,
+   farmShips:(a.farm?.shipped||0)+(a.farm2?.shipped||0),
+   farmGolden:(a.farm?.golden||0)+(a.farm2?.golden||0)
   }
   if(a.n>stats.bowls)stats.bowls=a.n
   let dirty=false
