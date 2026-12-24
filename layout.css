@@ -123,5 +123,10 @@ main{gap:7px;padding-bottom:9px}
 #listNav button{position:absolute;z-index:6}
 #navPrev{left:4px;top:50%;margin-top:calc(var(--chev)/-2)}
 #navNext{right:4px;top:50%;margin-top:calc(var(--chev)/-2)}
-#navTop{right:4px;top:6px}
+#navTop{right:4px;top:4px}
 #navBottom{right:4px;bottom:6px}
+/* 左右ボタンが価格・購入ボタンに被らないようリスト側にも余白を取り、
+   下端の↓に最後の項目が隠れないよう下にもスクロール余白を残す。
+   上端の↑ぶんは先頭ヘッダー側（era.css）で空けている。 */
+#list{padding-inline:12px;padding-bottom:52px}
+@media(max-width:740px){#list{padding-inline:10px;padding-bottom:46px}}

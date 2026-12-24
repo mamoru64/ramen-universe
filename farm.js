@@ -778,15 +778,6 @@ function farmSyncButton(){
   if(lv.lastElementChild.textContent!==name)lv.lastElementChild.textContent=name
   if(lv.getAttribute('aria-label')!==aria)lv.setAttribute('aria-label',aria)
  }
- const chip=$('sceneChip');if(!chip)return
- // チップは本店の現在地表示だけ。農園は右上パネルに農園名+Lvが出るので出さない。
- // スタッツに重ならないよう #serve の中（左上オーバーレイ）へ一度だけ移す。
- // #serve>*{pointer-events:none} なので収穫タップは妨げない。
- const serve=$('serve')
- if(serve&&chip.parentElement!==serve)serve.append(chip)
- chip.hidden=!show||farmMode
- if(chip.hidden)return
- if(chip.innerHTML!=='🍜 ラーメン店')chip.innerHTML='🍜 ラーメン店'
 }
 function farmButton(dir=1){
  if(fin)return
