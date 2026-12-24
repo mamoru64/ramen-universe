@@ -865,7 +865,10 @@ function farmUnlockModal(key='negi'){
   +condition
   +'<p>開放費用 <b class="gold">¥'+fmt(price)+'</b>（所持金 ¥'+fmt(a.yen)+(short?'、あと ¥'+fmt(short)+' 不足':'')+'）</p>'
   +nav
-  +'<button class="buy" id="farmUnlock"'+(afford?'':' disabled')+'>'+def.name+'を開放する</button>')
+  +'<button class="buy" id="farmUnlock"'+(afford?'':' disabled')+'>'+def.name+'を開放する'
+  +(afford?'':prev&&!prevOpen?'（'+farmDefs[prev].name+'が未開放）'
+    :prev&&prevLevel<8?'（'+farmDefs[prev].name+' Lv.'+prevLevel+'→8）'
+    :'（あと ¥'+fmt(short)+' 不足）')+'</button>')
  if(nav)$('farmUnlockPrev').onclick=()=>{
   // modal() は showModal() するので、開いたまま次を開かず一度閉じる。
   $('modal').close()

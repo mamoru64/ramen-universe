@@ -35,6 +35,7 @@ article,.tip{border-bottom:1px dashed var(--line)}
 article i{background:var(--well);color:var(--ink)}
 article button,.buy{background:var(--call);color:var(--lit);box-shadow:0 2px 0 var(--edge);border:1px solid var(--edge);border-radius:var(--radius)}
 article button:disabled{background:var(--well);border:1px solid var(--line);box-shadow:none;color:var(--soft)}
+#modal .buy:disabled,.buy:disabled{background:var(--well);border:1px solid var(--line);box-shadow:none;color:var(--soft);opacity:.65;cursor:default;filter:grayscale(.6)}
 .locked{opacity:.78}
 #voice canvas{border:2px solid var(--line);background:var(--well);border-radius:50%}
 #album.new:before{background:#ffcb3f;border-color:#72130c}
