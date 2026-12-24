@@ -374,7 +374,7 @@ function regularBook(){
   $('bookBody').append(h,grid)
  }
 }
-function regularPage(i){
+function regularPage(i,dir=0){
  // Opening a profile clears only that regular's new-line badge.
  if(a.bookNew&&a.bookNew[i]){delete a.bookNew[i];bookBadge();if(typeof save==='function')save()}
  const g=regulars[i],seen=bookSeen(i),lines=bookLines(i),complete=bookComplete(i),met=bookMet(i)
@@ -399,8 +399,9 @@ function regularPage(i){
  // ‹ › cycles through the 25 book regulars in index order, wrapping at
  // both ends; invasion factions appended after them are excluded.
  const order=regulars.map((_,j)=>j).filter(j=>j<25&&bookLines(j).length),at=order.indexOf(i)
- $('bookPrev').onclick=()=>regularPage(order[(at-1+order.length)%order.length])
- $('bookNext').onclick=()=>regularPage(order[(at+1)%order.length])
+ $('bookPrev').onclick=()=>regularPage(order[(at-1+order.length)%order.length],-1)
+ $('bookNext').onclick=()=>regularPage(order[(at+1)%order.length],1)
+ if(dir)chevSlide(document.querySelector('.bookPage'),dir)
  if(!met)return
  lines.forEach((l,j)=>{
   const row=document.createElement('div');row.className='bookLine'

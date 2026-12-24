@@ -569,6 +569,7 @@ button.bookCard:active{transform:rotate(0) translateY(1px)}
 .bookCard.unknown .bookPhoto canvas{filter:brightness(0);opacity:.3}
 .bookCard.unknown b{color:var(--soft)}
 .bookHint{font-size:10.5px;line-height:1.35}
+#modal{overflow-x:hidden}
 /* 回遊ボタンはモーダル（幅 min(440px,92%)、中央配置）の枠内 8px に
    固定し、本文をスクロールしても届く。ボタン全体が枠内に収まり、
    本文は .bookPage の左右パディングでボタン下に潜らない。

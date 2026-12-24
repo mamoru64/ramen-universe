@@ -782,10 +782,13 @@ function farmSyncButton(){
 function farmButton(dir=1){
  if(fin)return
  if(!farmOpen('negi'))return farmUnlockModal('negi')
- const next=farmNextScene(dir)
- if(next==='shop')return farmExit()
- if(!farmOpen(next))return farmUnlockModal(next)
- farmEnter(next)
+ const before=farmMode?farmKey:'shop',next=farmNextScene(dir)
+ if(next==='shop')farmExit()
+ else if(!farmOpen(next))return farmUnlockModal(next)
+ else farmEnter(next)
+ // 開放モーダルで止まったときは動かさず、実際に場所が変わったときだけ
+ // シーンとリストを押した方向へスライドさせる。
+ if((farmMode?farmKey:'shop')!==before){chevSlide($('serve'),dir);chevSlide($('list'),dir)}
 }
 function farmEnter(key){
  farmAnim.stop()

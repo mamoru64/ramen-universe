@@ -49,3 +49,15 @@ function albumPage(i){
  $('nextPhoto').textContent=a.album<kitchens.length-1?'次の写真　'+kitchens[a.album+1][2]:'すべての景色を記録しました'
 }
 $('album').onclick=()=>{$('album').classList.remove('new');albumPage(currentKitchen)}
+
+// 左右切替のスライド: 新しい内容が押した方向の反対側から入ってくる
+// （› なら右から左へ流れる）。短く（240ms）、入力は即時受け付け、
+// 連打時は新しいアニメーションが途中でも上書きするので詰まらない。
+// 「厨房の動き」OFF（kitchen.moving() が false）のときは動かさない。
+function chevSlide(el,dir){
+ if(!el||!dir||!kitchen.moving())return
+ el.animate([
+  {transform:'translateX('+(dir*16)+'%)',opacity:.25},
+  {transform:'translateX(0)',opacity:1}
+ ],{duration:240,easing:'cubic-bezier(.22,.9,.28,1)'})
+}

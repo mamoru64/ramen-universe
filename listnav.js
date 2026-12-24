@@ -33,6 +33,7 @@
    perkGroup=(perkGroup+step+perkMenus.length)%perkMenus.length
    render();list.scrollTop=scroll['perks'+perkGroup]||0
   }
+  chevSlide(list,step)
   requestAnimationFrame(sync)
  }
  $('navPrev').onclick=()=>moveMenu(-1)
