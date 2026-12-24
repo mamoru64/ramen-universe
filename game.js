@@ -356,6 +356,19 @@ if(l!==seen){if(seen>=0)toast(name+'！');seen=l}
 showKitchen()
 if(medals.check())return render()
 for(let b of $('list').querySelectorAll('button[data-cost]'))b.disabled=a.yen<BigInt(b.dataset.cost)||(fin&&!(shopping&&persistent(b.dataset.k)))||(auditNoBuild()&&!shopping&&isBuild(b.dataset.k))}
+// Per-tap feedback only: raid remaining hits / HP bar and the headline
+// numbers, so rapid tapping (defending or serving) stays responsive even
+// with a huge late-game state. The heavy parts of update() — rate/power
+// recomputation, meters, medals.check(), purchase-button disabled checks
+// against giant BigInt costs — are left to the 150ms tick, which already
+// runs update() that often; nothing waits longer than one tick. A victory
+// still renders immediately inside invasion.defend(), and the +N pop and
+// enemy animation stay per tap in the serve handler / defend().
+function tapUpdate(){
+ if(farmMode)return
+ invasion.show()
+ $('total').textContent=fmt(a.n);$('money').textContent=fmt(a.yen)
+}
 const tabs=['equipment','training','quality']
 const pages=[['g','shop'],['ops','food'],['perks']]
 const selected=[0,0,0],scroll={}
@@ -638,7 +651,7 @@ function syncBulk(){
  $('bulk').setAttribute('aria-label','購入数 '+(bulk===-1?'節目まで':label)+'（タップで切替）')
 }
 $('bulk').onclick=()=>{bulk=farmMode?(bulk===1?10:bulk===MAX?1:MAX):bulk===1?10:page()==='g'&&bulk===10?-1:bulk===MAX?1:MAX;syncBulk();render()}
-$('serve').onclick=e=>{if(fin)return;if(farmMode)return farmHarvest(e);beep(300+Math.random()*50);let now=Date.now();settle(last,now);last=now;if(fin)return;const v=tap();evolution.cut(now,tapBuildCut(),true);invasion.defend(now);gain(v);update();kitchen.feed(v,true);if(!kitchen.moving()||fin)return
+$('serve').onclick=e=>{if(fin)return;if(farmMode)return farmHarvest(e);beep(300+Math.random()*50);let now=Date.now();settle(last,now);last=now;if(fin)return;const v=tap();evolution.cut(now,tapBuildCut(),true);invasion.defend(now);gain(v);tapUpdate();kitchen.feed(v,true);if(!kitchen.moving()||fin)return
 let p=document.createElement('span');p.className='pop';p.textContent='+'+fmt(v);p.style.left=38+Math.random()*14+'%';p.style.top='52%';$('serve').append(p);setTimeout(()=>p.remove(),900)}
 function sound(){ $('sound').innerHTML='<svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path d="'+(a.audio?'M16 8q4 4 0 8M19 5q7 7 0 14':'M16 9l6 6m0-6-6 6')+'"/></svg>';$('sound').setAttribute('aria-pressed',a.audio)}
 $('sound').onclick=()=>{a.audio=!a.audio;sound();beep(460);fever.sync();save()}
