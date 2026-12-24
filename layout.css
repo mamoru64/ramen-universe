@@ -19,7 +19,7 @@ section>.panel{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto}
 #quote{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #toast{bottom:auto;top:8px;z-index:10}
 .cash{padding:13px;gap:6px}.cash span{gap:6px}.cash canvas{width:32px;height:32px}.cash .num{font-size:clamp(18px,2vw,26px)}
-#bulk{border:1px solid #77779c;border-radius:6px;background:#353651;padding:7px 10px;font-size:14px;white-space:nowrap}
+#bulk,#manager{border:1px solid #77779c;border-radius:6px;background:#353651;padding:7px 10px;font-size:14px;white-space:nowrap}
 .tabs canvas{width:22px;height:22px}.tabs button{padding:10px 0}
 aside{contain:size}
 #list{min-height:0;flex:1;height:0;max-height:none;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-color:#777897 #191a2f}
@@ -41,7 +41,7 @@ header{height:49px}.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6
 #flavor{font-size:14px}.stage{padding:8px}.stat canvas{display:none}
 .tabs button{gap:4px;font-size:14px}.tabs svg,.tabs canvas{display:none}
 #list{padding:0 7px}article canvas{display:none}article{min-height:72px}article button{font-size:14px;min-width:70px}
-.cash{padding:8px;font-size:14px}#bulk{padding:6px;font-size:13px}
+.cash{padding:8px;font-size:14px}#bulk,#manager{padding:6px;font-size:13px}
 .action{font-size:17px;padding:7px;gap:3px}.action canvas{display:none}
 }
 @media(max-width:580px){
