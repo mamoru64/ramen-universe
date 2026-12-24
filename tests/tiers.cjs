@@ -11,6 +11,9 @@ function test(name,body,loop=30,overrides={}){
  const regularBook=()=>{},bookRegister=()=>{},bookTalk=()=>false,bookBadge=()=>{},bookBonus=()=>0,visitorTalk=()=>false,portrait=()=>{},showKitchen=()=>{}
  let farmMode=false,farmTab=0
  const farmTastePoints=()=>0,farmAutoBonus=()=>0,farmVarFound=()=>0,farmUpdate=()=>{},farmSyncButton=()=>{},farmRender=()=>{},farmHarvest=()=>{},farmForceExit=()=>{},farmTick=()=>{},farmInit=()=>{}
+ // audit.js is not concatenated either: hooks return "no bonus, no constraint"
+ // (false/0) so balance asserts hold exactly as before the audit feature.
+ const auditAuto=()=>0,auditTastePct=()=>0,auditNoRepeat=()=>false,auditNoTap=()=>false,auditFarmOff=()=>false,auditNoFever=()=>false,auditNoBuild=()=>false,auditHalfTaste=()=>false,auditGain=()=>{},auditSync=()=>{},auditInit=()=>{}
  `+src+`
  render=update=toast=voice=()=>{};finish=()=>{fin=true}
  a.medals={best:{},won:{},unread:[],queue:[]};$('medals').setAttribute=()=>{};const now=Date.now(),r=a.ranks
