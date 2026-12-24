@@ -94,8 +94,14 @@ const medals=(()=>{
  series(6,'soupHours','呼び戻しスープの熟成分を溜める','時間',[10,100,1000],['呼び戻しの始まり','百時間の寸胴','千時間継ぎ足し'])
  rows.push(['ally',6,'昨日の敵は今日の同盟','いずれかの勢力と同盟を結ぶ','ally',1,''])
  rows.push(['manager',6,'任せた、マネージャー','自動購入マネージャーを雇用','manager',1,''])
- series(6,'bookDone','常連図鑑のセリフを集め切る','人',[1,5,11,22],['最初の常連を極める','常連五人衆','宇宙の常連制覇','全常連コンプリート'])
+ // 常連が25人になったため25人の段階を追加。IDは key+'_'+目標 で生成されるので
+ // 既存の bookDone_22 は不変で bookDone_25 が新規追加される。22は名前だけ
+ // 「常連二十二人衆」に変え、thresholds 据え置きでプラチナのまま（既獲得者の
+ // 報酬ランクを下げない）。25もプラチナ。
+ series(6,'bookDone','常連図鑑のセリフを集め切る','人',[1,5,11,22,25],['最初の常連を極める','常連五人衆','宇宙の常連制覇','常連二十二人衆','全常連コンプリート'])
  series(6,'farmLink','農場ネットワーク連携レベル','Lv',[5,15,30],['循環の始まり','農場ネットワーク','完全循環農場'])
+ // 注文票（達成回数）。挑戦部門の末尾に追加し、既存勲章のID・並びは変えない。
+ series(6,'orderDone','常連の注文票を達成','回',[1,10,50,100],['初注文票','太鼓判の常連','注文票五十枚綴り','注文票の達人'])
  // Display and rewards share the same rank, independent of save order.
  const metals=['bronze','silver','gold','platinum']
  const rankNames=['銅','銀','金','プラチナ']
@@ -108,7 +114,7 @@ const medals=(()=>{
   counter:[1000,10000],foe:[10,100],
   negiTotal:[100000000,10n**12n],farmVars:[12],farmShips:[20],farmGolden:[50],
   farmContest:[10,50,100],farmContestBest:[2,3,4],
-  auditDone:[6,12,18],soupHours:[10,100,1000],bookDone:[5,11,22],farmLink:[5,15,30]
+  auditDone:[6,12,18],soupHours:[10,100,1000],bookDone:[5,11,22],farmLink:[5,15,30],orderDone:[10,50,100]
  }
  const individual={
   pot:0,robot:0,factory:0,peace:1,album:1,types_4:1,streak_30:2,
@@ -126,7 +132,7 @@ const medals=(()=>{
  const byRank=metals.map((_,rank)=>rows.filter(row=>rankOf(row)===rank))
  // Each medal gives one permanent, additive bonus within its category.
  const labels={hand:'手作業',auto:'自動提供',sale:'売上',pot:'仕込み報酬',build:'新規建設速度',train:'新規修行速度',guard:'侵略時の減収を軽減',strike:'迎撃力'}
- const kinds={taps:'hand',bowls:'sale',auto:'auto',pots:'auto',robot:'auto',factory:'auto',taste:'sale',food:'train',ops:'hand',batch:'pot',built:'build',rep:'sale',factions:'guard',album:'build',loops:'auto',rank:'train',types:'train',wins:'guard',counter:'hand',streak:'strike',negiFarm:'auto',spinachFarm:'auto',wheatFarm:'auto',ranchFarm:'auto',negiTotal:'sale',farmVars:'auto',farmShips:'sale',farmGolden:'auto',farmContest:'auto',farmContestBest:'sale',auditDone:'auto',soupHours:'sale',ally:'sale',manager:'build',bookDone:'auto',farmLink:'auto'}
+ const kinds={taps:'hand',bowls:'sale',auto:'auto',pots:'auto',robot:'auto',factory:'auto',taste:'sale',food:'train',ops:'hand',batch:'pot',built:'build',rep:'sale',factions:'guard',album:'build',loops:'auto',rank:'train',types:'train',wins:'guard',counter:'hand',streak:'strike',negiFarm:'auto',spinachFarm:'auto',wheatFarm:'auto',ranchFarm:'auto',negiTotal:'sale',farmVars:'auto',farmShips:'sale',farmGolden:'auto',farmContest:'auto',farmContestBest:'sale',auditDone:'auto',soupHours:'sale',ally:'sale',manager:'build',bookDone:'auto',farmLink:'auto',orderDone:'auto'}
  const special={bare:'hand',seven:'hand',balance:'train',army:'strike',clone:'auto',all:'sale',lastSecond:'guard',one:'strike',invite:'guard',pairs:'strike',even:'sale',rice:'auto',seats:'build',crew:'build',recipeBook:'pot',overnight:'pot',mirror:'build',rainbow:'train',spacePot:'auto',legion:'auto'}
  const bonusText=(key,n)=>key==='guard'?'侵略時の減収を'+n+'ポイント軽減':labels[key]+' ＋'+n+(key==='strike'?'':'％')
  // Guard totals 14 points, leaving 1% loss even with the full 20-point perk.
@@ -222,7 +228,10 @@ const medals=(()=>{
    manager:Number(!!a.manager?.hired),
    // 侵略勢力は bookLines が空で bookComplete が偽になるため数に入らない。
    bookDone:typeof bookComplete==='function'&&typeof regulars!=='undefined'?regulars.filter((_,i)=>bookComplete(i)).length:0,
-   farmLink:typeof farmLinkLevel==='function'?farmLinkLevel():0
+   farmLink:typeof farmLinkLevel==='function'?farmLinkLevel():0,
+   // 注文票の達成回数。medals.init() の check() は orderInit() より前に走るため
+   // a.order が未初期化・未正規化でも落ちないよう ?. と数値ガードを通す。
+   orderDone:Math.max(0,Math.floor(Number(a.order?.done)||0))
   }
   if(a.n>stats.bowls)stats.bowls=a.n
   let dirty=false
