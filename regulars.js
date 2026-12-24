@@ -378,9 +378,8 @@ function regularPage(i){
  // Opening a profile clears only that regular's new-line badge.
  if(a.bookNew&&a.bookNew[i]){delete a.bookNew[i];bookBadge();if(typeof save==='function')save()}
  const g=regulars[i],seen=bookSeen(i),lines=bookLines(i),complete=bookComplete(i),met=bookMet(i)
- const nav='<div class="bookNav"><button type="button" class="bookNavBtn" id="bookPrev" aria-label="前の常連へ">‹</button>'
-  +'<span class="bookNavTitle">常連図鑑</span>'
-  +'<button type="button" class="bookNavBtn" id="bookNext" aria-label="次の常連へ">›</button></div>'
+ const nav='<button type="button" class="chevBtn bookChev" id="bookPrev" aria-label="前の常連へ" title="前の常連へ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 4.5-7.5 7.5 7.5 7.5"/></svg></button>'
+  +'<button type="button" class="chevBtn bookChev" id="bookNext" aria-label="次の常連へ" title="次の常連へ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 4.5 7.5 7.5-7.5 7.5"/></svg></button>'
  if(met){
   modal(nav+'<div class="bookPage">'+(complete?'<span class="bookStamp big">★<small>コンプリート</small></span>':'')
    +'<h2>'+g.name+'</h2><div class="bookHead"><span class="bookPhoto big"><canvas id="bookFace"></canvas></span>'
