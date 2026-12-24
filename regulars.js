@@ -239,11 +239,14 @@ function condOK(cond){
  }
  return true
 }
-// Unread badge on the book icon in the voice area: counts newly collected
-// lines until the book is opened. Persisted in the save like a.book.
+// Unread badge on the book icon in the voice area. a.bookNew counts new
+// lines per regular ({index: count}) so each card can carry its own badge;
+// a profile visit clears only that regular. a.bookUnread is the legacy
+// total from older saves (owner unknown), cleared by opening the book.
+const bookNewTotal=()=>Object.values(a.bookNew||{}).reduce((s,v)=>s+Math.max(0,Math.floor(v)||0),0)
 function bookBadge(){
  const el=$('bookBadge');if(!el)return
- const n=a.bookUnread||0
+ const n=(a.bookUnread||0)+bookNewTotal()
  el.hidden=!n;el.textContent=n>99?'99+':n
 }
 function bookRegister(msg,n){
@@ -256,7 +259,8 @@ function bookRegister(msg,n){
  if(j<0||seen.includes(j))return
  const was=bookComplete(n)
  seen.push(j);a.book[n]=seen
- a.bookUnread=(a.bookUnread||0)+1;bookBadge()
+ if(!a.bookNew||typeof a.bookNew!=='object')a.bookNew={}
+ a.bookNew[n]=Math.max(0,Math.floor(a.bookNew[n])||0)+1;bookBadge()
  if(!was&&bookComplete(n)&&typeof toast==='function')toast('常連図鑑コンプリート！ '+regulars[n].name+'　自動提供 +2%')
 }
 // Speak one line from regular i, strongly preferring unseen lines so a
@@ -335,6 +339,12 @@ function bookCard(g,i){
   const sub=document.createElement('small');sub.textContent=seen+' / '+total
   card.append(dots,sub)
   if(bookComplete(i)){const st=document.createElement('span');st.className='bookStamp';st.textContent='★';card.append(st)}
+  const fresh=Math.max(0,Math.floor(a.bookNew?.[i])||0)
+  if(fresh){
+   const badge=document.createElement('span');badge.className='bookNewBadge'
+   badge.textContent=fresh>99?'99+':fresh;badge.setAttribute('aria-hidden','true');card.append(badge)
+   card.setAttribute('aria-label',g.name+'　新着'+fresh+'件　セリフ'+seen+'/'+total)
+  }
   card.onclick=()=>regularPage(i)
  }else{
   const sub=document.createElement('small');sub.className='bookHint';sub.textContent=g.hint||'まだ会っていない'
@@ -343,7 +353,9 @@ function bookCard(g,i){
  return card
 }
 function regularBook(){
- a.bookUnread=0;bookBadge()
+ // Opening the book clears only the legacy total; per-regular badges stay
+ // until each profile is opened.
+ a.bookUnread=0;bookBadge();if(typeof save==='function')save()
  const done=regulars.filter((g,i)=>bookLines(i).length&&bookComplete(i)).length
  const total=regulars.reduce((s,_,i)=>s+bookLines(i).length,0)
  const got=regulars.reduce((s,_,i)=>s+bookSeen(i).length,0)
@@ -363,15 +375,34 @@ function regularBook(){
  }
 }
 function regularPage(i){
- const g=regulars[i],seen=bookSeen(i),lines=bookLines(i),complete=bookComplete(i)
- modal('<div class="bookPage">'+(complete?'<span class="bookStamp big">★<small>コンプリート</small></span>':'')
-  +'<h2>'+g.name+'</h2><div class="bookHead"><span class="bookPhoto big"><canvas id="bookFace"></canvas></span>'
-  +'<div><span class="bookOrder">いつもの注文：'+g.order+'</span><p>'+g.profile+'</p></div></div>'
-  +'<div class="bookRadar">'+radarSVG(g)+'</div>'
-  +'<p class="bookReward">'+(complete?'★ コンプリート済み　自動提供 +2%':'セリフ '+seen.length+' / '+lines.length+'　コンプリートで自動提供 +2%')+'</p>'
-  +'<div id="bookLines"></div></div><button class="small" id="toBook">図鑑に戻る</button>')
+ // Opening a profile clears only that regular's new-line badge.
+ if(a.bookNew&&a.bookNew[i]){delete a.bookNew[i];bookBadge();if(typeof save==='function')save()}
+ const g=regulars[i],seen=bookSeen(i),lines=bookLines(i),complete=bookComplete(i),met=bookMet(i)
+ const nav='<div class="bookNav"><button type="button" class="bookNavBtn" id="bookPrev" aria-label="前の常連へ">‹</button>'
+  +'<span class="bookNavTitle">常連図鑑</span>'
+  +'<button type="button" class="bookNavBtn" id="bookNext" aria-label="次の常連へ">›</button></div>'
+ if(met){
+  modal(nav+'<div class="bookPage">'+(complete?'<span class="bookStamp big">★<small>コンプリート</small></span>':'')
+   +'<h2>'+g.name+'</h2><div class="bookHead"><span class="bookPhoto big"><canvas id="bookFace"></canvas></span>'
+   +'<div><span class="bookOrder">いつもの注文：'+g.order+'</span><p>'+g.profile+'</p></div></div>'
+   +'<div class="bookRadar">'+radarSVG(g)+'</div>'
+   +'<p class="bookReward">'+(complete?'★ コンプリート済み　自動提供 +2%':'セリフ '+seen.length+' / '+lines.length+'　コンプリートで自動提供 +2%')+'</p>'
+   +'<div id="bookLines"></div></div><button class="small" id="toBook">図鑑に戻る</button>')
+ }else{
+  // Not met yet (reached via ‹ ›): silhouette and hint only — no name,
+  // order, profile, radar, or line counts.
+  modal(nav+'<div class="bookPage unknown"><h2>？？？</h2><div class="bookHead"><span class="bookPhoto big"><canvas id="bookFace"></canvas></span>'
+   +'<div><p class="bookUnknownHint">'+(g.hint||'まだ会っていない')+'</p></div></div></div>'
+   +'<button class="small" id="toBook">図鑑に戻る</button>')
+ }
  portrait($('bookFace'),i)
  $('toBook').onclick=regularBook
+ // ‹ › cycles through the 25 book regulars in index order, wrapping at
+ // both ends; invasion factions appended after them are excluded.
+ const order=regulars.map((_,j)=>j).filter(j=>j<25&&bookLines(j).length),at=order.indexOf(i)
+ $('bookPrev').onclick=()=>regularPage(order[(at-1+order.length)%order.length])
+ $('bookNext').onclick=()=>regularPage(order[(at+1)%order.length])
+ if(!met)return
  lines.forEach((l,j)=>{
   const row=document.createElement('div');row.className='bookLine'
   if(seen.includes(j))row.textContent=l.text
