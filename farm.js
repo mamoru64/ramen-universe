@@ -556,7 +556,7 @@ function farmMarketSync(root=$('list')){
   idx.classList.toggle('low',q.market<=80)
  }
  if(btn){
-  const label='🚚 出荷 '+q.market+'%'
+  const label='🚚 '+q.market+'%'
   if(btn.textContent!==label)btn.textContent=label
   btn.disabled=q.qty<=0n||q.yen<=0n
   btn.classList.toggle('high',q.market>=200)
@@ -566,7 +566,7 @@ function farmMarketSync(root=$('list')){
  const now=Date.now(),f=farmState(farmKey)
  if(contest){
   const wait=Math.max(0,(f?.contestAt||0)+farmContestCooldown-now)
-  const label=wait?'🏆 品評会 '+farmContestWaitText(wait):'🏆 品評会'
+  const label=wait?'🏆 '+farmContestWaitText(wait):'🏆 品評会'
   if(contest.textContent!==label)contest.textContent=label
   contest.classList.toggle('ready',!wait)
   const aria=def.crop+'品評会を開く'+(wait?'　次の出品まで'+farmContestWaitText(wait):'　出品できます')
@@ -574,9 +574,10 @@ function farmMarketSync(root=$('list')){
  }
  if(buff){
   const active=f&&now<(f.contestBuffUntil||0)
-  const label=active?'　品評会バフ 生産 ×'+(f.contestMult||1)
-   +((f.contestTaste||0)?'・味 +'+f.contestTaste+'%':'')+((f.contestAuto||0)?'・提供 +'+f.contestAuto+'%':'')
-   +'（'+farmContestWaitText(f.contestBuffUntil-now)+'）':''
+  const left=f.contestBuffUntil-now
+  const label=active?'🏆 生産×'+(f.contestMult||1)
+   +((f.contestTaste||0)?'・味+'+f.contestTaste+'%':'')+((f.contestAuto||0)?'・提供+'+f.contestAuto+'%':'')
+   +'（残り'+(left>=60000?Math.ceil(left/60000)+'分':Math.ceil(left/1000)+'秒')+'）':''
   if(buff.textContent!==label)buff.textContent=label
  }
 }
@@ -763,17 +764,25 @@ function farmSyncButton(){
    b.setAttribute('aria-label',next!=='shop'&&!farmOpen(next)?farmDefs[next].name+'を開放':farmSceneName(next)+'へ移動')
   }
  }
- const chip=$('sceneChip');if(!chip)return
- chip.hidden=!show
- if(!show)return
- // チップは場所名（農園はLv.まで）だけ。還元などの詳細は通貨アイコン／ⓘで。
- let label
- if(!farmMode)label='🍜 ラーメン店'
- else{
-  const def=farmDefs[farmKey]
-  label=def.emoji+' '+def.name+' Lv.'+farmLevel()
+ // 右上パネル上段のレベル表示（農園名+Lv／店舗Lv+段階名）を追従させる。
+ const lv=$('cashLevel')
+ if(lv){
+  const head=farmMode?'Lv.'+farmLevel():'Lv.'+(level()+1)
+  const name=farmMode?farmDefs[farmKey].name:stages[level()][1]
+  const aria=farmMode?farmDefs[farmKey].name+' レベル'+farmLevel():'店舗レベル'+(level()+1)+' '+name
+  if(lv.firstElementChild.textContent!==head)lv.firstElementChild.textContent=head
+  if(lv.lastElementChild.textContent!==name)lv.lastElementChild.textContent=name
+  if(lv.getAttribute('aria-label')!==aria)lv.setAttribute('aria-label',aria)
  }
- if(chip.innerHTML!==label)chip.innerHTML=label
+ const chip=$('sceneChip');if(!chip)return
+ // チップは本店の現在地表示だけ。農園は右上パネルに農園名+Lvが出るので出さない。
+ // スタッツに重ならないよう #serve の中（左上オーバーレイ）へ一度だけ移す。
+ // #serve>*{pointer-events:none} なので収穫タップは妨げない。
+ const serve=$('serve')
+ if(serve&&chip.parentElement!==serve)serve.append(chip)
+ chip.hidden=!show||farmMode
+ if(chip.hidden)return
+ if(chip.innerHTML!=='🍜 ラーメン店')chip.innerHTML='🍜 ラーメン店'
 }
 function farmButton(dir=1){
  if(fin)return
@@ -796,7 +805,7 @@ function farmEnter(key){
  tabs.forEach((k,x)=>$(k).classList.toggle('on',x===0))
  const def=farmDefs[key]
  const setLabel=(id,name)=>{const el=$(id);el.setAttribute('aria-label',name);el.title=name}
- setLabel('totalLabel',def.crop+'在庫の詳細');$('totalLabel').title=def.crop+'在庫'
+ setLabel('totalLabel','累計収穫の詳細');$('totalLabel').title='累計収穫'
  setLabel('rateLabel','自動収穫の詳細');$('rateLabel').title='自動収穫'
  const cash=$('cashLabel')
  cash.querySelector('canvas').hidden=true
@@ -868,17 +877,18 @@ function farmHeader(list){
  top.className='tip tasting farmHead'
  farmWeatherSeen=farmKey+':'+Math.floor(Date.now()/600000)
  const multi=farmKeys.filter(k=>farmOpen(k)).length>1
- top.innerHTML='<div class="farmTitle"><strong>'+def.emoji+' '+def.name+' Lv.'+farmLevel()+'</strong><span>'+seasonNames[farmSeason()]+' ×'+(farmSeasonMult()/100)+' · '+farmWeatherText()+'</span>'
+ // 農園名+Lvは右上パネルに一本化。ここは季節・天候・バフと還元の要約だけ
+ // （農場合計などの詳細はⓘモーダル）。
+ top.innerHTML='<div class="farmTitle"><span>'+seasonNames[farmSeason()]+' ×'+(farmSeasonMult()/100)+' · '+farmWeatherText()+'</span>'
   +(farmBuff()>1?'<b class="gold">黄金 ×3</b>':'')+'<span class="farmContestBuff"></span>'
   +'<button type="button" class="farmInfoBtn" aria-label="'+def.name+'の詳細">ⓘ</button></div>'
-  +'<small class="mint">還元 味 +'+farmTasteOf(farmKey)+'% · 提供 +'+farmAutoOf(farmKey)+'%'
-  +(multi?'（合計 味 +'+farmTastePercent()+'% · 提供 +'+farmAutoBonus()+'%）':'')+'</small>'
+  +'<small class="mint">還元 味+'+farmTasteOf(farmKey)+'% · 提供+'+farmAutoOf(farmKey)+'%</small>'
   +'<div class="farmBtns"></div>'
  const btns=top.querySelector('.farmBtns')
  const book=document.createElement('button')
  book.type='button';book.className='farmVarBtn'
  const unread=f.varsUnread||0,found=farmVarFound(farmKey),varTotal=farmVarList(farmKey).length
- book.innerHTML='📖 品種 '+found+'/'+varTotal+(unread?'<span class="farmVarBadge">'+(unread>99?'99+':unread)+'</span>':'')
+ book.innerHTML='📖 '+found+'/'+varTotal+(unread?'<span class="farmVarBadge">'+(unread>99?'99+':unread)+'</span>':'')
  book.setAttribute('aria-label',def.crop+'品種図鑑を開く　発見 '+found+'/'+varTotal+(unread?'　新着 '+unread+' 件':''))
  book.onclick=()=>farmVarBook(farmKey)
  const ship=document.createElement('button')
@@ -981,13 +991,18 @@ function farmRender(){
  farmUpdate();farmSyncButton()
 }
 function farmUpdate(){
- const def=farmDefs[farmKey],stock=farmState(farmKey)[def.stock]
- $('total').textContent=fmt(stock)
+ const def=farmDefs[farmKey],f=farmState(farmKey),stock=f[def.stock]
+ $('total').textContent=fmt(f.total)
  $('total').nextElementSibling.textContent=def.unit
  $('rate').textContent=farmFmtRate(farmRateMilli())
  $('rate').nextElementSibling.textContent=def.unit+'/秒'
  $('money').textContent=fmt(stock)
  $('money').nextElementSibling.textContent=def.unit
+ const lv=$('cashLevel')
+ if(lv&&lv.firstElementChild.textContent!=='Lv.'+farmLevel()){
+  lv.firstElementChild.textContent='Lv.'+farmLevel()
+  lv.setAttribute('aria-label',def.name+' レベル'+farmLevel())
+ }
  if($('power'))$('power').textContent='+'+farmFmtRate(farmTapMilli())+' '+def.unit
  for(const b of $('list').querySelectorAll('button[data-cost]'))b.disabled=stock<BigInt(b.dataset.cost)
  farmMarketSync()
