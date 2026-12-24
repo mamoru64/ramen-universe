@@ -16,6 +16,8 @@ const farmDefs={
   season:[125,150,125,75],taste:[10,2],auto:[10,2],
   goldenName:'黄金ネギ',goldenEmoji:'✨🌱',
   goldenVoices:[['黄金のネギだと……。刻むな、まず拝め。',3],['畑が光ってる。ネギが本気出してきたな。',1]],
+  // 出荷セリフ [高値, 通常, 安値]。非収集セリフ。
+  shipVoices:[['相場が跳ねてる。今売れ。青さは鮮度、鮮度は金だ。',1],['出荷か。刻みたてが店に回るなら、文句はない。',0],['安値で売るのか。……畑は逃げねえ。次の相場を狙え。',4]],
   unlockVoice:['自社農園？ ネギの青さで店の格が決まる。……いい判断だ。',0],
   unlockText:'<p>自社農場シリーズ第一弾。店の窓の向こうに、ネギ畑を拓きます。</p><p>畝から惑星農園まで育てると、刻みたてのネギで<b class="gold">美味しさ</b>が上がり、配送網で<b class="gold">自動提供</b>も増えます。農園は宇宙崩壊を越えて継承されます。</p>',
   gear:[
@@ -46,6 +48,7 @@ const farmDefs={
   season:[125,75,125,150],taste:[15,3],auto:[5,1],
   goldenName:'黄金ほうれん草',goldenEmoji:'✨🥬',
   goldenVoices:[['黄金のほうれん草だと……。茹でるな、まず拝め。',3],['畑が光ってる。青菜が本気出してきたな。',1]],
+  shipVoices:[['青菜が高値だ。茹でる前に売れ。鮮度がそのまま値段になる。',2],['出荷か。摘みたてが回るなら、茹で加減も決まる。',0],['安値か。ほうれん草は待てば甘くなる。……売るなら止めねえが。',3]],
   unlockVoice:['ほうれん草か。茹で加減ひとつで店の格が決まる。……いい判断だ。',0],
   unlockText:'<p>自社農場シリーズ第二弾。ネギ畑の隣に、ほうれん草畑を拓きます。</p><p>畝から惑星農園まで育てると、摘みたてのほうれん草で<b class="gold">美味しさ</b>が大きく上がります（自動提供への還元は控えめ）。冬が旬で、季節はネギと逆位相。農園は宇宙崩壊を越えて継承されます。</p>',
   gear:[
@@ -106,8 +109,8 @@ const farmVarArt=[
 // 状態はネギが a.farm (在庫フィールド negi)、ほうれん草が a.farm2 (stock)。
 // 品種図鑑 (vars) はネギ専用なので a.farm にだけ持つ。
 const farmFresh=(key='negi')=>key==='spinach'
- ?{open:0,stock:0n,total:0n,gear:farmDefs.spinach.gear.map(()=>0),research:farmDefs.spinach.research.map(()=>0),t:Date.now(),golden:0,rem:0}
- :{open:0,negi:0n,total:0n,gear:farmDefs.negi.gear.map(()=>0),research:farmDefs.negi.research.map(()=>0),t:Date.now(),golden:0,rem:0,vars:farmVars.map(()=>0),varsUnread:0}
+ ?{open:0,stock:0n,total:0n,gear:farmDefs.spinach.gear.map(()=>0),research:farmDefs.spinach.research.map(()=>0),t:Date.now(),golden:0,rem:0,market:100,marketAt:Date.now(),shipped:0}
+ :{open:0,negi:0n,total:0n,gear:farmDefs.negi.gear.map(()=>0),research:farmDefs.negi.research.map(()=>0),t:Date.now(),golden:0,rem:0,vars:farmVars.map(()=>0),varsUnread:0,market:100,marketAt:Date.now(),shipped:0}
 const farmState=key=>key==='spinach'?a.farm2:a.farm
 const farmEligible=()=>a.n>=100000000000n||a.loop>=1
 const farmOpen=(key=farmKey)=>!!farmState(key)?.open
@@ -121,6 +124,9 @@ function farmNormalizeOne(key){
  f.gear=def.gear.map((_,i)=>f.gear?.[i]||0)
  f.research=def.research.map((_,i)=>f.research?.[i]||0)
  f.t=f.t||Date.now();f.golden=f.golden||0;f.rem=f.rem||0
+ f.market=Math.max(50,Math.min(300,Math.round(f.market)||100))
+ f.marketAt=f.marketAt||Date.now()
+ f.shipped=Math.max(0,Math.floor(f.shipped)||0)
  if(key==='negi'){
   f.vars=farmVars.map((_,i)=>Math.max(0,Math.floor(f.vars?.[i])||0))
   f.varsUnread=Math.max(0,Math.floor(f.varsUnread)||0)
@@ -205,6 +211,106 @@ function farmCollect(key,now,offline=false){
  const eff=offline?50+5*f.research[5]:100
  return farmGrant(key,farmRateMilli(key)*BigInt(capped)*BigInt(eff)/100000n)
 }
+// ---- 出荷相場 ----
+// 相場指数は農園ごとに独立し、50〜300％を1分ごとにランダムウォーク
+// する（100％へ平均回帰。下限の反射で平均は約111％、200％超えは
+// 約2.4％の時間）。画面を閉じている間も経過分だけ進めるが、
+// 暴走しないよう1回の更新は24時間分（1440ステップ）で頭打ちにする。
+// 出荷は在庫のうち自動生産1時間分までを所持金に換える任意操作で、
+// 全量出荷時の金額が「自動提供の売上60分分 × 相場指数」になる割合制。
+// 後半でも誤差にならず、進行の門にはならない。
+const farmMarketVoiceAt={negi:Date.now(),spinach:Date.now()}
+// 相場を進め、高値（200％）を新たに跨いだら true を返す。
+function farmMarketTick(key,now){
+ const f=farmState(key)
+ if(!f?.open)return false
+ if(!f.marketAt||f.marketAt>now){f.marketAt=now;return false}
+ const steps=Math.min(1440,Math.floor((now-f.marketAt)/60000))
+ if(!steps)return false
+ const before=f.market
+ for(let i=0;i<steps;i++)
+  f.market=Math.max(50,Math.min(300,Math.round(f.market+(100-f.market)*0.012+(Math.random()*2-1)*13)))
+ f.marketAt=steps>=1440?now-(now-f.marketAt)%60000:f.marketAt+steps*60000
+ return before<200&&f.market>=200
+}
+// 高値到達の知らせ。画面表示中のみ、農園ごとに30分クールダウン。
+// 起動直後のまとめ更新でいきなり喋らないよう初期値は読込時刻。
+function farmMarketVoice(key,now){
+ if(document.hidden||fin||now-farmMarketVoiceAt[key]<1800000)return
+ farmMarketVoiceAt[key]=now
+ const [line,who]=farmDefs[key].shipVoices[0]
+ voice(line,who)
+ toast(farmDefs[key].crop+'の相場が高値！ '+farmState(key).market+'%')
+}
+function farmShipQuote(key=farmKey){
+ const def=farmDefs[key],f=farmState(key)
+ const zero={qty:0n,yen:0n,cap:0n,stock:0n,market:f?.market||100}
+ if(!f?.open)return zero
+ // 黄金の恵み（生産×3）は一時倍率なので上限量から外す。季節・品種は含む。
+ const cap=farmRateMilli(key)/BigInt(farmBuff(key))*3600n/1000n
+ const stock=f[def.stock]
+ const qty=stock<cap?stock:cap
+ if(qty<=0n)return {...zero,cap,stock}
+ // 基準額は自動提供の売上60分分。フィーバー（×10）と応援（×2）は
+ // 一時倍率なので外し、侵略中の減収も受けない通常単価で計算する。
+ const base=baseRate()/(a.supportUntil?2n:1n)*price(false)*3600n/scale
+ const yen=base*BigInt(f.market)*qty/(100n*cap)
+ return {qty,yen,cap,stock,market:f.market}
+}
+const farmShipVoice=(key,market)=>farmDefs[key].shipVoices[market>=200?0:market<=80?2:1]
+// ヘッダーの相場表示と出荷ボタンを最新化する。farmRender 全体は
+// 再描画せず、値が変わった要素だけ書き換える。
+function farmMarketSync(root=$('list')){
+ if(!farmMode||!root)return
+ const idx=root.querySelector('.farmMarketIdx'),btn=root.querySelector('.farmShipBtn')
+ if(!idx&&!btn)return
+ const def=farmDefs[farmKey],q=farmShipQuote(farmKey)
+ if(idx){
+  const label='相場 '+q.market+'%'+(q.market>=200?'（高値）':q.market<=80?'（安値）':'')
+  if(idx.textContent!==label)idx.textContent=label
+  idx.classList.toggle('high',q.market>=200)
+  idx.classList.toggle('low',q.market<=80)
+ }
+ if(btn){
+  const label='🚚 出荷 ¥'+fmt(q.yen)
+  if(btn.textContent!==label)btn.textContent=label
+  btn.disabled=q.qty<=0n||q.yen<=0n
+  btn.classList.toggle('high',q.market>=200)
+  const aria=def.crop+'を出荷　相場 '+q.market+'%　見込み ¥'+fmt(q.yen)+(btn.disabled?'　出荷できる在庫がありません':'')
+  if(btn.getAttribute('aria-label')!==aria)btn.setAttribute('aria-label',aria)
+ }
+}
+function farmShipModal(){
+ const key=farmKey,def=farmDefs[key]
+ farmCollect(key,Date.now());farmMarketTick(key,Date.now())
+ const q=farmShipQuote(key)
+ if(q.qty<=0n||q.yen<=0n)return
+ const [line]=farmShipVoice(key,q.market)
+ modal('<h2>🚚 '+def.crop+'の出荷</h2>'
+  +'<p>相場 <b'+(q.market>=200?' class="gold"':'')+'>'+q.market+'%</b>'+(q.market>=200?'（高値）':q.market<=80?'（安値）':'')+'</p>'
+  +'<p>在庫 '+fmt(q.stock)+' '+def.unit+'のうち <b>'+fmt(q.qty)+' '+def.unit+'</b>（自動生産1時間分まで）を出荷します。</p>'
+  +'<p>出荷額 <b class="gold">¥'+fmt(q.yen)+'</b></p>'
+  +'<p class="mint">「'+line+'」</p>'
+  +'<button class="buy" id="farmShipGo">出荷する</button>')
+ $('farmShipGo').onclick=()=>farmShip(key)
+}
+function farmShip(key){
+ const def=farmDefs[key],f=farmState(key),now=Date.now()
+ farmCollect(key,now);farmMarketTick(key,now)
+ const q=farmShipQuote(key)
+ if(q.qty<=0n||q.yen<=0n){$('modal').close();return}
+ f[def.stock]-=q.qty
+ a.yen+=q.yen
+ f.shipped=(f.shipped||0)+1
+ $('modal').close()
+ beep(880)
+ toast(def.crop+'を '+fmt(q.qty)+' '+def.unit+'出荷！ ¥'+fmt(q.yen))
+ const [line,who]=farmShipVoice(key,q.market)
+ voice(line,who)
+ medals.check()
+ if(farmMode)farmRender()
+ update();save()
+}
 const farmCost=(base,n)=>{const d=pow(50,n);return (BigInt(base)*pow(59,n)+d-1n)/d}
 const farmResearchCost=i=>BigInt(farmDefs[farmKey].research[i][2])*BigInt(farmDefs[farmKey].research[i][3])**BigInt(farmState(farmKey).research[i])
 function farmQtyCost(i,qty){
@@ -224,6 +330,8 @@ function farmMaxQty(i){
 }
 function farmInit(){
  farmNormalize()
+ // 閉じている間の相場の経過分を進める（高値の知らせは出さない）。
+ for(const key of['negi','spinach'])farmMarketTick(key,Date.now())
  const prev=$('scenePrev'),next=$('sceneNext')
  if(prev)prev.onclick=()=>farmButton(-1)
  if(next)next.onclick=()=>farmButton(1)
@@ -332,9 +440,10 @@ function farmUnlockModal(key='negi'){
   if(a.yen<price||farmOpen(key))return
   if(key==='spinach'&&farmLevel('negi')<8)return
   a.yen-=price
-  const f=farmState(key);f.open=1;f.t=Date.now()
+  const f=farmState(key);f.open=1;f.t=Date.now();f.market=100;f.marketAt=Date.now()
   $('modal').close();save()
   voice(def.unlockVoice[0],def.unlockVoice[1])
+  medals.check()
   if(key==='spinach'){
    toast('ほうれん草農園を開放！')
    farmEnter('spinach')
@@ -351,7 +460,13 @@ function farmHeader(list){
  top.innerHTML='<strong>'+def.emoji+' '+def.name+' Lv.'+farmLevel()+'</strong>　'+seasonNames[farmSeason()]+'（生産 ×'+(farmSeasonMult()/100)+'）'+(farmBuff()>1?'　<b class="gold">黄金の恵み ×3</b>':'')
   +'<small>累計収穫 '+fmt(f.total)+' '+def.unit+' · 節目 '+farmMilestones()+'（全生産 +'+farmMilestones()+'%）</small>'
   +'<small class="mint">本編への還元：この農園 味 +'+farmTasteOf(farmKey)+'% · 提供 +'+farmAutoOf(farmKey)+'%'
-  +(farmOpen('negi')&&farmOpen('spinach')?'（農場合計 味 +'+farmTastePercent()+'% · 提供 +'+farmAutoBonus()+'%）':'')+'</small>'
+  +(farmOpen('negi')&&farmOpen('spinach')?'（農場合計 味 +'+farmTastePercent()+'% · 提供 +'+farmAutoBonus()+'%）':'')
+  +'　<span class="farmMarketIdx"></span></small>'
+ // 出荷ボタンは品種図鑑ボタンと並ぶ右寄せピル。中身は farmMarketSync。
+ const ship=document.createElement('button')
+ ship.type='button';ship.className='farmShipBtn'
+ ship.onclick=farmShipModal
+ top.prepend(ship)
  // 品種図鑑はネギ専用。ほうれん草モードではボタンを出さない。
  if(farmKey==='negi'){
   const book=document.createElement('button')
@@ -363,6 +478,7 @@ function farmHeader(list){
   top.prepend(book)
  }
  if(list.firstChild)list.firstChild.replaceWith(top);else list.append(top)
+ farmMarketSync(top)
 }
 function farmRender(){
  const def=farmDefs[farmKey],f=farmState(farmKey),stock=f[def.stock]
@@ -456,6 +572,7 @@ function farmUpdate(){
  $('money').nextElementSibling.textContent=def.unit
  if($('power'))$('power').textContent='+'+farmFmtRate(farmTapMilli())+' '+def.unit
  for(const b of $('list').querySelectorAll('button[data-cost]'))b.disabled=stock<BigInt(b.dataset.cost)
+ farmMarketSync()
  if(bulk===MAX&&farmRefreshAt!==null&&stock>=farmRefreshAt)farmRender()
 }
 function farmRestoreUnits(){
@@ -494,11 +611,14 @@ function farmGoldenClick(){
   toast('黄金の恵み！ 60秒間、農園の生産 ×3')
   voice(def.goldenVoices[1][0],def.goldenVoices[1][1])
  }
- beep(880);update();if(farmMode)farmRender();save()
+ beep(880);medals.check();update();if(farmMode)farmRender();save()
 }
 function farmTick(now){
  if(fin)return
- for(const key of['negi','spinach'])if(farmOpen(key))farmCollect(key,now)
+ for(const key of['negi','spinach'])if(farmOpen(key)){
+  farmCollect(key,now)
+  if(farmMarketTick(key,now))farmMarketVoice(key,now)
+ }
  if(!farmOpen('negi')&&!farmOpen('spinach'))return
  // 品種の自動発見はネギ専用で、画面を開いている間だけ。1分あたりの
  // 期待値はタップ1回分（farmVarChance）と同程度になるよう経過時間で
@@ -571,6 +691,7 @@ function farmVarRoll(now=Date.now()){
    +(farmVarComplete()?'　図鑑コンプリート！農園生産 ×1.5':''))
   voice(v[3],v[4])
   beep(990)
+  medals.check()
   if(farmMode)farmRender()
   save()
  }else{
