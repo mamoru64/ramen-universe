@@ -580,13 +580,13 @@ body.farmMode #serve{background:#69a84f}
 body.farmMode #serve:not(.doom):before{background:url(negi.webp) center/cover no-repeat;filter:none;inset:0;image-rendering:pixelated}
 /* ほうれん草農園の背景は専用ピクセルアート。背景色は読み込み前のフォールバック */
 body.farmMode.spinach #serve{background:#2c7a3d}
-body.farmMode.spinach #serve:not(.doom):before{background:url(spinach.webp) center/cover no-repeat;filter:none;inset:0;image-rendering:pixelated}
+body.farmMode.spinach #serve:not(.doom):before{background:url(spinach.webp?v=2) center/cover no-repeat;filter:none;inset:0;image-rendering:pixelated}
 /* 小麦農園の背景は専用ピクセルアート。背景色は読み込み前のフォールバック */
 body.farmMode.wheat #serve{background:#c9972f}
-body.farmMode.wheat #serve:not(.doom):before{background:url(wheat.webp) center/cover no-repeat;filter:none;inset:0;image-rendering:pixelated}
+body.farmMode.wheat #serve:not(.doom):before{background:url(wheat.webp?v=2) center/cover no-repeat;filter:none;inset:0;image-rendering:pixelated}
 /* 牧場の背景は専用ピクセルアート。背景色は読み込み前のフォールバック */
 body.farmMode.ranch #serve{background:#4a9e47}
-body.farmMode.ranch #serve:not(.doom):before{background:url(ranch.webp) center/cover no-repeat;filter:none;inset:0;image-rendering:pixelated}
+body.farmMode.ranch #serve:not(.doom):before{background:url(ranch.webp?v=2) center/cover no-repeat;filter:none;inset:0;image-rendering:pixelated}
 body.farmMode #serve:after{background:linear-gradient(transparent 55%,#17300f99)}
 body.farmMode :is(#batch,#quality,#navPrev,#navNext){display:none}
 .farmHead{display:flex;flex-direction:column;gap:5px}
