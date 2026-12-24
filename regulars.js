@@ -330,7 +330,9 @@ function regularBook(){
  const pct=total?Math.round(got/total*100):0
  modal('<div class="bookTop"><h2>常連図鑑</h2><small>画面を開いている時に聞いたセリフだけが記録されます</small>'
   +'<div class="bookBar"><div style="width:'+pct+'%"></div></div>'
-  +'<small class="bookStats">セリフ '+got+' / '+total+'（'+pct+'%）・ コンプリート '+done+'人（自動提供 +'+done*2+'%）</small></div>'
+  +'<small class="bookStats">セリフ '+got+' / '+total+'（'+pct+'%）・ コンプリート '+done+'人（自動提供 +'+done*2+'%）</small>'
+  // order.js loads after this file, so orderSummaryLine is a runtime-only ref.
+  +(typeof orderSummaryLine==='function'?orderSummaryLine():'')+'</div>'
   +'<div id="bookBody"></div><button class="small" id="toReviews">口コミ履歴</button>')
  $('toReviews').onclick=()=>reviewHistory(true)
  for(const [title,from,to] of bookSections){

@@ -24,6 +24,9 @@ function test(name,body,loop=30,overrides={}){
  // event.js is not concatenated either: no seasonal event, so balance
  // asserts hold on any calendar date (incl. event days like 12/24).
  const eventTastePct=()=>0,eventAutoPct=()=>0,eventSalePct=()=>0,eventInit=()=>{},eventTick=()=>{}
+ // order.js is not concatenated either: no order ticket, no buff, so
+ // balance asserts hold (gain/settle/tick hooks are no-ops).
+ const orderTastePct=()=>0,orderAutoPct=()=>0,orderGain=()=>0,orderInit=()=>{},orderTick=()=>{}
  `+src+`
  render=update=toast=voice=()=>{};finish=()=>{fin=true}
  a.medals={best:{},won:{},unread:[],queue:[]};$('medals').setAttribute=()=>{};const now=Date.now(),r=a.ranks
