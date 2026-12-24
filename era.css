@@ -321,6 +321,11 @@ body:not([data-era=shop]):not([data-era=robot]) .meter[data-kind=practice]{--pai
  header h1 canvas{width:27px;height:27px;margin-right:3px}
 }
 @media(max-width:355px){header h1 canvas{display:none}}
+/* 全モーダル共通の右上×: float で見出しの横に置き、sticky でスクロール
+   しても常時見える。見出しは×の下に潜らないよう右に余白を取る。 */
+.modalClose{position:sticky;top:6px;float:right;z-index:6;width:40px;height:40px;margin:0 0 8px 8px;display:grid;place-items:center;background:var(--well);color:var(--ink);border:1px solid var(--edge);border-radius:var(--radius);box-shadow:0 2px 0 var(--edge);font-size:24px;line-height:1}
+.modalClose:hover{filter:brightness(1.07)}
+#modal>h2{padding-right:52px}
 #modal:has(#medalHead){width:min(480px,95%);padding:0 16px 15px}
 #medalHead{position:sticky;top:0;z-index:1;background:var(--paper);margin:0 -16px;padding:12px 16px;border-bottom:1px solid var(--line)}
 #medalHead h2{font-size:22px;margin:0;color:var(--gold)}
@@ -541,12 +546,24 @@ button.bookCard:active{transform:rotate(0) translateY(1px)}
 .bookDots i{width:6px;height:6px;border-radius:50%;background:var(--line);opacity:.55}
 .bookDots i.on{background:var(--gold);opacity:1}
 .bookStamp{position:absolute;top:16px;right:3px;width:26px;height:26px;display:grid;place-items:center;border:2px solid var(--gold);border-radius:50%;color:var(--gold);font-size:15px;transform:rotate(14deg);background:color-mix(in srgb,var(--panel) 72%,transparent)}
+/* 新着セリフの件数バッジ。カード右上の角に乗り、★スタンプ (top:16px)
+   とは重ならない。傾いたカードと一緒に回る。 */
+.bookNewBadge{position:absolute;top:-7px;right:-7px;z-index:1;min-width:18px;padding:1px 5px;border-radius:99px;background:#b62618;color:#fff;font:800 11px/1.5 system-ui;text-align:center;box-shadow:0 1px 3px #0008}
 .bookCard.unknown{border-style:dashed;box-shadow:none}
 .bookCard.unknown .bookPhoto canvas{filter:brightness(0);opacity:.3}
 .bookCard.unknown b{color:var(--soft)}
 .bookHint{font-size:10.5px;line-height:1.35}
+/* プロフィールの‹ ›回遊バー。sticky でスクロールに追従し、右側は
+   モーダルの×の分だけ空ける (padding-right)。 */
+.bookNav{position:sticky;top:6px;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;padding:2px 56px 2px 2px;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius)}
+.bookNavBtn{width:44px;height:40px;flex:none;margin:0;display:grid;place-items:center;background:var(--well);color:var(--ink);border:1px solid var(--edge);border-radius:var(--radius);box-shadow:0 2px 0 var(--edge);font-size:26px;line-height:1}
+.bookNavBtn:hover{filter:brightness(1.07)}
+.bookNavTitle{font-family:var(--sign);font-weight:900;font-size:15px;color:var(--gold)}
 .bookPage{position:relative;padding:16px 14px 8px;background:color-mix(in srgb,var(--panel) 62%,transparent);border:1px solid var(--line);border-radius:3px;box-shadow:inset 0 0 0 3px var(--panel),inset 0 0 0 4px var(--line)}
 .bookPage h2{margin:0 0 12px;text-align:center}
+.bookPage.unknown h2{color:var(--soft)}
+.bookPage.unknown .bookPhoto canvas{filter:brightness(0);opacity:.3}
+.bookUnknownHint{margin:8px 0 0;line-height:1.6;font-size:14.5px;color:var(--soft)}
 .bookStamp.big{top:10px;right:10px;width:64px;height:64px;font-size:26px;flex-direction:column;gap:0}
 .bookStamp.big small{font-size:9px;font-weight:800;line-height:1}
 .bookHead{display:flex;gap:14px;align-items:flex-start}
@@ -636,7 +653,8 @@ body.farmMode #farmFloat{display:block}
 .farmVarBadge{position:absolute;top:-7px;right:-3px;min-width:18px;padding:0 5px;border-radius:99px;background:#b62618;color:#fff;font:800 11px/1.5 system-ui;text-align:center;vertical-align:1px}
 #modal:has(.varGrid){width:min(480px,95%)}
 .varGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:10px}
-.varCard{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 8px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);color:var(--ink);text-align:center;box-shadow:0 3px 6px #0005}
+.varCard{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 8px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);color:var(--ink);text-align:center;box-shadow:0 3px 6px #0005}
+.varNewBadge{position:absolute;top:-7px;right:-7px;z-index:1;padding:1px 6px;border-radius:99px;background:#b62618;color:#fff;font:800 10px/1.5 system-ui;letter-spacing:.06em;text-align:center;box-shadow:0 1px 3px #0008}
 .varCard canvas{display:block;width:52px;height:52px;background:var(--well);border:1px solid var(--line);border-radius:var(--radius)}
 .varCard b{font-family:var(--sign);font-size:15px;line-height:1.25;color:var(--gold);overflow-wrap:anywhere}
 .varStars{color:var(--gold);letter-spacing:2px;font-size:12.5px;line-height:1.3}

@@ -312,11 +312,11 @@ ranch:[
 ]}
 // 状態はネギが a.farm (在庫フィールド negi)、ほうれん草が a.farm2、
 // 小麦が a.farm3、牧場が a.farm4 (いずれも在庫フィールド stock)。
-// 品種図鑑 (vars / varsUnread) は全農園が持つ。
+// 品種図鑑 (vars / varsUnread / varsNew) は全農園が持つ。
 const farmFresh=(key='negi')=>{
  const def=farmDefs[key]
  const f={open:0,[def.stock]:0n,total:0n,gear:def.gear.map(()=>0),research:def.research.map(()=>0),t:Date.now(),golden:0,rem:0,market:100,marketAt:Date.now(),shipped:0,contestAt:0,contestCount:0,contestBest:-1,contestLast:null,contestBuffUntil:0,contestMult:1,contestTaste:0,contestAuto:0}
- f.vars=farmVarsByKey[key].map(()=>0);f.varsUnread=0
+ f.vars=farmVarsByKey[key].map(()=>0);f.varsUnread=0;f.varsNew={}
  return f
 }
 const farmState=key=>a[farmField[key]]
@@ -348,6 +348,10 @@ function farmNormalizeOne(key){
  // 品種図鑑（旧セーブの他農園には無いので補完する。ネギの形式は不変）。
  f.vars=farmVarsByKey[key].map((_,i)=>Math.max(0,Math.floor(f.vars?.[i])||0))
  f.varsUnread=Math.max(0,Math.floor(f.varsUnread)||0)
+ // varsNew flags newly found varieties for the card NEW badges;
+ // varsUnread is only the legacy total from older saves.
+ f.varsNew=(f.varsNew&&typeof f.varsNew==='object'&&!Array.isArray(f.varsNew))
+  ?Object.fromEntries(Object.entries(f.varsNew).filter(([i,v])=>v&&farmVarsByKey[key][i]).map(([i])=>[Number(i),1])):{}
 }
 function farmNormalize(){for(const key of farmKeys)farmNormalizeOne(key)}
 const farmSeason=()=>Math.floor(Date.now()/120000)%4
@@ -907,7 +911,7 @@ function farmHeader(list){
  const btns=top.querySelector('.farmBtns')
  const book=document.createElement('button')
  book.type='button';book.className='farmVarBtn'
- const unread=f.varsUnread||0,found=farmVarFound(farmKey),varTotal=farmVarList(farmKey).length
+ const unread=(f.varsUnread||0)+Object.keys(f.varsNew||{}).length,found=farmVarFound(farmKey),varTotal=farmVarList(farmKey).length
  book.innerHTML='📖 '+found+'/'+varTotal+(unread?'<span class="farmVarBadge">'+(unread>99?'99+':unread)+'</span>':'')
  book.setAttribute('aria-label',def.crop+'品種図鑑を開く　発見 '+found+'/'+varTotal+(unread?'　新着 '+unread+' 件':''))
  book.onclick=()=>farmVarBook(farmKey)
@@ -1159,7 +1163,8 @@ function farmVarRoll(key=farmKey,now=Date.now()){
  const bonus=farmGrant(key,farmTapMilli(key)*BigInt(v[1]*5))
  f.vars[i]++
  if(isNew){
-  f.varsUnread=(f.varsUnread||0)+1
+  if(!f.varsNew||typeof f.varsNew!=='object')f.varsNew={}
+  f.varsNew[i]=1
   toast('新品種発見！「'+v[0]+'」'+'★'.repeat(v[1])+'　'+farmVarEffectText(v)
    +(farmVarComplete(key)?'　図鑑コンプリート！'+def.name+'生産 ×1.5':''))
   voice(v[3],v[4])
@@ -1309,12 +1314,15 @@ function farmVarIconOther(c,i,key){
 
 function farmVarBook(key=farmKey){
  const def=farmDefs[key],f=farmState(key),list=farmVarList(key)
- f.varsUnread=0
+ // Capture the NEW flags for this viewing, then clear them (and the
+ // legacy total) so the header badge drops once the book has been seen.
+ const fresh=f.varsNew||{}
+ f.varsNew={};f.varsUnread=0
  const found=farmVarFound(key),complete=farmVarComplete(key)
  const cards=list.map((v,i)=>{
   const n=f.vars?.[i]||0,stars='★'.repeat(v[1])+'☆'.repeat(5-v[1])
   return n
-   ?'<div class="varCard"><canvas></canvas><b>'+v[0]+'</b><span class="varStars">'+stars+'</span>'
+   ?'<div class="varCard">'+(fresh[i]?'<span class="varNewBadge">NEW</span>':'')+'<canvas></canvas><b>'+v[0]+'</b><span class="varStars">'+stars+'</span>'
     +'<span class="varEffect">'+farmVarEffectText(v)+'</span><small>'+v[2]+'</small>'
     +'<span class="varCount">発見 '+n+' 回</span></div>'
    :'<div class="varCard unknown"><canvas></canvas><b>？？？</b><span class="varStars">'+stars+'</span>'

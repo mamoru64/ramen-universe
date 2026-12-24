@@ -225,7 +225,7 @@ function auditOpen(){
  const m=$('modal')
  if(m&&m.open&&m.querySelector('.auditList')){
   // 開いたままの再描画（中止・合格）では showModal を呼ばない。
-  m.innerHTML=html+'<button class="small" id="close">閉じる</button>'
+  m.innerHTML=modalCloseButton+html
   $('close').onclick=()=>m.close()
  }else modal(html)
  const cancel=$('auditCancel')

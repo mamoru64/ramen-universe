@@ -642,14 +642,19 @@ $('serve').onclick=e=>{if(fin)return;if(farmMode)return farmHarvest(e);beep(300+
 let p=document.createElement('span');p.className='pop';p.textContent='+'+fmt(v);p.style.left=38+Math.random()*14+'%';p.style.top='52%';$('serve').append(p);setTimeout(()=>p.remove(),900)}
 function sound(){ $('sound').innerHTML='<svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path d="'+(a.audio?'M16 8q4 4 0 8M19 5q7 7 0 14':'M16 9l6 6m0-6-6 6')+'"/></svg>';$('sound').setAttribute('aria-pressed',a.audio)}
 $('sound').onclick=()=>{a.audio=!a.audio;sound();beep(460);fever.sync();save()}
-function modal(html){meters.close();if(typeof infoNote!=='undefined')infoNote.close();$('modal').innerHTML=html+'<button class="small" id="close">閉じる</button>';$('close').onclick=()=>$('modal').close();$('modal').showModal();$('modal').scrollTop=0}
+// Shared top-right × for every modal (audit.js reuses it for its in-place
+// redraw). It floats at the top and sticks while the dialog scrolls, so no
+// bottom "閉じる" button is needed. Letters/medals bring their own sticky
+// × header, so modal() skips adding a second one for them.
+const modalCloseButton='<button type="button" class="modalClose" id="close" aria-label="閉じる">×</button>'
+function modal(html){meters.close();if(typeof infoNote!=='undefined')infoNote.close();const own=/id="(?:mail|medal)Close"/.test(html);$('modal').innerHTML=(own?'':modalCloseButton)+html;if(!own)$('close').onclick=()=>$('modal').close();if(!$('modal').open)$('modal').showModal();$('modal').scrollTop=0}
 $('voice').onclick=regularBook
 function reset(n,choice){
  fin=true
  const old=a
  a=fresh(n)
  if(n)Object.assign(a,{previousEnd:String(end),motion:old.motion,audio:old.audio,album:old.album,rep:old.rep,medals:old.medals,
-  ops:old.ops,food:old.food,perks:old.perks,audit:old.audit,soup:old.soup,manager:old.manager,ally:old.ally,eventSeen:old.eventSeen,order:old.order,farm:old.farm,farm2:old.farm2,farm3:old.farm3,farm4:old.farm4,book:old.book,bookUnread:old.bookUnread,awayLong:old.awayLong,shop:shop.map(()=>0),ranks:old.ranks.map((r,i)=>r+Number(i===choice)),jobs:[]})
+  ops:old.ops,food:old.food,perks:old.perks,audit:old.audit,soup:old.soup,manager:old.manager,ally:old.ally,eventSeen:old.eventSeen,order:old.order,farm:old.farm,farm2:old.farm2,farm3:old.farm3,farm4:old.farm4,book:old.book,bookUnread:old.bookUnread,bookNew:old.bookNew,awayLong:old.awayLong,shop:shop.map(()=>0),ranks:old.ranks.map((r,i)=>r+Number(i===choice)),jobs:[]})
  save();location.reload()
 }
 function rankImpact(i,r){
