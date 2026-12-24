@@ -22,8 +22,8 @@ const farmDefs={
    ['鎌の研ぎ直し','noodle',50,3,20,'収穫タップ +50％／段','手収穫が速くなる。'],
    ['土づくり','pot',120,3,20,'自動生産 +25％／段','堆肥は寸胴の出汁ガラ。循環している。'],
    ['品種改良','star',800,4,20,'全生産 +20％／段','青さと香りの強い品種を選抜する。'],
-   ['出荷体制','rice',5000,5,15,'味への還元 +1点／段（農園レベルごと）','刻みたてを店へ。鮮度が味に直結する。'],
-   ['配送網','shop',5000,5,15,'提供への還元 +1％／段（農園レベルごと）','支店への配送が速くなり、回転が上がる。'],
+   ['出荷体制','rice',5000,5,15,'味への還元率が上がる（農園レベルごと）','刻みたてを店へ。鮮度が味に直結する。'],
+   ['配送網','shop',5000,5,15,'提供への還元率が上がる（農園レベルごと）','支店への配送が速くなり、回転が上がる。'],
    ['夜間灌水','clock',20000,6,10,'留守中の生産効率 +5％／段','閉店後も畑は働く。初期効率は50％。'],
    ['黄金の種','coin',50000,6,10,'黄金ネギの出現間隔が短くなる','たまに黄金に輝くネギが実る。'],
    ['季節の読み','bowl',30000,6,10,'季節倍率の上振れが大きくなる','旬を逃さない読みが生産を押し上げる。']
@@ -58,8 +58,11 @@ function farmLevel(){
  return digits+farmMilestones()
 }
 // 本編への還元。味は点数加算、自動提供は％加算。
-const farmTastePoints=()=>farmOpen()?farmLevel()*(3+a.farm.research[3]):0
-const farmAutoBonus=()=>farmOpen()?farmLevel()*(1+a.farm.research[4]):0
+// 還元は割合制。後半でも誤差にならないよう、味は基礎美味しさへの％、
+// 提供は倍率として効く。レベル50・研究最大でどちらも約+200％。
+const farmTastePercent=()=>farmOpen()?farmLevel()*(10+2*a.farm.research[3])/10:0
+const farmTastePoints=base=>farmOpen()?Math.floor(base*farmTastePercent()/100):0
+const farmAutoBonus=()=>farmOpen()?Math.round(farmLevel()*(10+2*a.farm.research[4])/10):0
 // 生産量は 1/1000 本単位の BigInt で扱う。
 function farmRateMilli(){
  if(!farmOpen())return 0n
@@ -129,7 +132,7 @@ function farmSyncButton(){
  const chip=$('sceneChip');if(!chip)return
  chip.hidden=!show
  if(!show)return
- const label=farmMode?'🌱 ネギ農園 Lv.'+farmLevel()+'<small>味 +'+farmTastePoints()+' · 提供 +'+farmAutoBonus()+'%</small>'
+ const label=farmMode?'🌱 ネギ農園 Lv.'+farmLevel()+'<small>味 +'+farmTastePercent()+'% · 提供 +'+farmAutoBonus()+'%</small>'
   :farmOpen()?'🍜 ラーメン店<small>› でネギ農園 Lv.'+farmLevel()+'</small>'
   :'🍜 ラーメン店<small>› でネギ農園を開放</small>'
  if(chip.innerHTML!==label)chip.innerHTML=label
@@ -190,7 +193,7 @@ function farmHeader(list){
  const season=seasons[farmSeason()]
  top.innerHTML='<strong>🌱 ネギ農園 Lv.'+farmLevel()+'</strong>　'+season[0]+'（生産 ×'+(farmSeasonMult()/100)+'）'+(farmBuff()>1?'　<b class="gold">黄金の恵み ×3</b>':'')
   +'<small>累計収穫 '+fmt(a.farm.total)+' 本 · 節目 '+farmMilestones()+'（全生産 +'+farmMilestones()+'%）</small>'
-  +'<small class="mint">本編への還元：美味しさ +'+farmTastePoints()+'点 · 自動提供 +'+farmAutoBonus()+'%</small>'
+  +'<small class="mint">本編への還元：美味しさ +'+farmTastePercent()+'% · 自動提供 +'+farmAutoBonus()+'%</small>'
  if(list.firstChild)list.firstChild.replaceWith(top);else list.append(top)
 }
 function farmRender(){
@@ -264,7 +267,7 @@ function farmRender(){
      if(first&&row[5])voice(row[5],i%5)
      if(ranks(count)<ranks(count+buyQty))toast(name+' 増強！ 全生産 +1%')
     }
-    if(farmLevel()>beforeLevel)toast('ネギ農園 Lv.'+farmLevel()+'！ 味 +'+farmTastePoints()+'点 · 提供 +'+farmAutoBonus()+'%')
+    if(farmLevel()>beforeLevel)toast('ネギ農園 Lv.'+farmLevel()+'！ 味 +'+farmTastePercent()+'% · 提供 +'+farmAutoBonus()+'%')
     farmRender();update();save()
    }
   }

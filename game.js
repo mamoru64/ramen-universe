@@ -182,8 +182,9 @@ function breakdown(food=a.food,store=a.shop){
  let harmony=0
  for(let i=0;i<food.length;i+=2)harmony+=pairTaste(food[i],food[i+1])
  const craft=craftPoints()*quality+Math.floor((recipe+harmony)*Math.min(25,quality)*a.ranks[6]/100)
- const farm=farmTastePoints()
- return {craft,recipe,harmony,farm,total:40+craft+recipe+harmony+farm}
+ const base=40+craft+recipe+harmony
+ const farm=farmTastePoints(base)
+ return {craft,recipe,harmony,farm,total:base+farm}
 }
 const taste=()=>breakdown().total
 const repeat=t=>t>=100?100+25*Math.floor((t-100)/50):t>=80?50:t>=60?25:0
