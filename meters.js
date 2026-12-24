@@ -119,9 +119,11 @@ const infoNote=(()=>{
   const head='<strong>'+def.emoji+' '+def.name+' Lv.'+farmLevel()+'</strong>'
   if(kind==='rate')return head+'<p>自動収穫 '+farmFmtRate(farmRateMilli())+' '+def.unit+'/秒<br>手収穫 +'+farmFmtRate(farmTapMilli())+' '+def.unit+'</p>'
    +'<small>'+seasonNames[farmSeason()]+' ×'+(farmSeasonMult()/100)+' · '+farmWeatherText()+'<br>還元 味 +'+farmTasteOf(farmKey)+'% · 提供 +'+farmAutoOf(farmKey)+'%</small>'
-  return head+'<p>'+def.crop+'在庫 '+fmt(stock)+' '+def.unit+'<br>自動収穫 '+farmFmtRate(farmRateMilli())+' '+def.unit+'/秒</p>'
-   +'<small>累計収穫 '+fmt(f.total)+' '+def.unit+' · 節目 '+farmMilestones()+'<br>還元 味 +'+farmTasteOf(farmKey)+'% · 提供 +'+farmAutoOf(farmKey)+'%'
-   +'<br>相場 '+q.market+'% · 出荷見込み ¥'+fmt(q.yen)+'</small>'
+  if(kind==='total')return head+'<p>累計収穫 '+fmt(f.total)+' '+def.unit+'</p>'
+   +'<small>節目 '+farmMilestones()+'（全生産 +'+farmMilestones()+'%）<br>還元 味+'+farmTasteOf(farmKey)+'% · 提供+'+farmAutoOf(farmKey)+'%</small>'
+  return head+'<p>'+def.crop+'在庫 '+fmt(stock)+' '+def.unit+'</p>'
+   +'<small>相場 '+q.market+'% · 出荷見込み ¥'+fmt(q.yen)
+   +'<br>出荷可能 '+fmt(q.qty)+' '+def.unit+'（自動生産1時間分まで）</small>'
  }
  function shopRows(kind){
   if(kind==='cash')return '<strong>所持金</strong><p>'+fmt(a.yen)+' 円</p>'

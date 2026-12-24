@@ -51,7 +51,7 @@ header{height:49px}.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6
 .action{display:block;width:86%;bottom:9px;font-size:16px;border-width:2px;padding:4px}.action em{display:block;font-size:14px;line-height:1.2}
 #flavor{display:block;padding:8px}#flavor>span{justify-content:space-between}#score{font-size:15px}#flavor>span:nth-child(2){margin:5px 0;text-align:left}#flavor small{font-size:12px}
 .stage .row{display:block}#goal,#cycle,.stage b{font-size:12px}.stage{font-size:13px}#cycle{line-height:1.3}#goal{margin-top:2px}
-.cash{display:grid;grid-template-columns:1fr auto;gap:4px;padding:6px 8px}.cash .gold{grid-column:1/-1;grid-row:2;text-align:right}.cash .num{font-size:19px}
+.cash{padding:6px 8px}
 .tabs{padding:3px;gap:2px}.tabs button{padding:9px 0}
 article{display:grid;grid-template-columns:1fr;gap:6px;padding:10px 2px}article strong{font-size:14px}article small{margin-top:1px;font-size:12px}article i{font-size:12px;padding:2px 4px;margin-left:4px}article button{max-width:100%;width:100%;padding:6px 2px;min-height:36px}
 #voice .row{font-size:13px}.tip{font-size:13px;padding:7px 2px}
