@@ -143,6 +143,11 @@ function orderGain(v,now=Date.now()){
   o.buffUntil=Math.min(now+orderBuffCapMs,Math.max(now,o.buffUntil)+orderBuffMs)
   orderIssue(lastWho) // 目標はその時点（バフ込み）の速度で再計算
  }
+ if(progress>=BigInt(o.goal)){
+  // 目標が現在の速度に対して小さすぎる（発注後に速度が跳ねた等）場合、
+  // 余りを捨てて現在の速度で発注し直す。毎tick達成が連打されるのを防ぐ。
+  progress=0n;orderIssue(lastWho)
+ }
  o.progress=String(progress)
  if(count){
   voice(orderDoneLine(lastWho),lastWho)
