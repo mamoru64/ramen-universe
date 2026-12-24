@@ -665,3 +665,20 @@ body.farmMode #farmFloat{display:block}
  .auditItem{padding:8px 10px;gap:8px}
  .auditStart{min-width:64px;padding:8px 6px;font-size:14px}
 }
+
+/* 呼び戻しスープ: 仕込みモーダル内の熟成セクション。装飾は era 変数のみ。 */
+.soupBox{margin-top:14px;padding:12px;background:var(--well);border:1px solid var(--line);border-radius:var(--radius)}
+.soupBox h3{margin:0 0 6px;font-family:var(--sign);color:var(--gold);font-size:17px}
+.soupStatus{margin:0 0 4px;font-weight:800}
+.soupStatus b{color:var(--gold)}
+.soupBuff{margin:0 0 4px;font-weight:800;color:var(--mint)}
+.soupBox>small{display:block;line-height:1.5}
+.soupBtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.soupBtn{margin:0;padding:10px 8px;min-width:0;overflow-wrap:anywhere}
+.soupBtn small{display:block;color:inherit;opacity:.85;font-weight:700;line-height:1.4}
+.soupBtn:disabled{opacity:.55;cursor:default}
+@media(max-width:420px){
+ .soupBox{padding:10px 8px}
+ .soupBtns{grid-template-columns:1fr}
+ .soupBtn{padding:9px 6px;font-size:14px}
+}

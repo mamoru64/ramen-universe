@@ -185,12 +185,13 @@ function breakdown(food=a.food,store=a.shop){
  const base=40+craft+recipe+harmony
  let farm=auditFarmOff()?0:farmTastePoints(base)
  let audit=Math.floor(base*auditTastePct()/100)
+ let soup=Math.floor(base*soupTastePct()/100)
  let recipePts=recipe,harmonyPts=harmony
  if(auditHalfTaste()){
   craft=Math.floor(craft/2);recipePts=Math.floor(recipe/2);harmonyPts=Math.floor(harmony/2)
-  farm=Math.floor(farm/2);audit=Math.floor(audit/2)
+  farm=Math.floor(farm/2);audit=Math.floor(audit/2);soup=Math.floor(soup/2)
  }
- return {craft,recipe:recipePts,harmony:harmonyPts,farm,audit,total:40+craft+recipePts+harmonyPts+farm+audit}
+ return {craft,recipe:recipePts,harmony:harmonyPts,farm,audit,soup,total:40+craft+recipePts+harmonyPts+farm+audit+soup}
 }
 const taste=()=>breakdown().total
 const repeat=t=>t>=100?100+25*Math.floor((t-100)/50):t>=80?50:t>=60?25:0
@@ -278,7 +279,7 @@ const ranks=n=>milestones.filter(m=>m<=n).length
 const stamps=(g=a.g)=>g.reduce((r,n)=>r+ranks(n),0)
 // Apply fever once at each source of bowls. Sales follow the number served.
 const rush=()=>auditNoFever()?1n:a.feverUntil?10n:1n
-const rate=(...args)=>baseRate(...args)*rush()
+const rate=(...args)=>baseRate(...args)*rush()*(soupBuff()?2n:1n)
 function baseRate(g=a.g,t=taste(),store=a.shop){
  let base=0n
  for(let i=0;i<g.length;i++){
@@ -422,8 +423,8 @@ function updateTimers(){
 function header(list,k,t){
  const top=document.createElement('div')
  top.className='tip tasting'
- const {craft,recipe,harmony,farm,audit}=breakdown()
- const stats='<strong>美味しさ '+fmt(t)+'点</strong>　次は'+nextGoal(t)+'点で再来店 +'+repeat(nextGoal(t))+'%<small>基本40 ＋ 設備'+craft+' ＋ 仕込み'+recipe+' ＋ 相性'+harmony+(farm?' ＋ 自社農場'+farm:'')+(audit?' ＋ 査察'+audit:'')+'</small>'
+ const {craft,recipe,harmony,farm,audit,soup}=breakdown()
+ const stats='<strong>美味しさ '+fmt(t)+'点</strong>　次は'+nextGoal(t)+'点で再来店 +'+repeat(nextGoal(t))+'%<small>基本40 ＋ 設備'+craft+' ＋ 仕込み'+recipe+' ＋ 相性'+harmony+(farm?' ＋ 自社農場'+farm:'')+(audit?' ＋ 査察'+audit:'')+(soup?' ＋ 熟成'+soup:'')+'</small>'
  if(tab===2){
   const b=document.createElement('button');b.className='gift'
   const active=specials.flatMap(([name],i)=>a.ranks[i]?[name+' R'+a.ranks[i]]:[])
@@ -626,7 +627,7 @@ function reset(n,choice){
  const old=a
  a=fresh(n)
  if(n)Object.assign(a,{previousEnd:String(end),motion:old.motion,audio:old.audio,album:old.album,rep:old.rep,medals:old.medals,
-  ops:old.ops,food:old.food,perks:old.perks,audit:old.audit,farm:old.farm,farm2:old.farm2,farm3:old.farm3,farm4:old.farm4,book:old.book,bookUnread:old.bookUnread,awayLong:old.awayLong,shop:shop.map(()=>0),ranks:old.ranks.map((r,i)=>r+Number(i===choice)),jobs:[]})
+  ops:old.ops,food:old.food,perks:old.perks,audit:old.audit,soup:old.soup,farm:old.farm,farm2:old.farm2,farm3:old.farm3,farm4:old.farm4,book:old.book,bookUnread:old.bookUnread,awayLong:old.awayLong,shop:shop.map(()=>0),ranks:old.ranks.map((r,i)=>r+Number(i===choice)),jobs:[]})
  save();location.reload()
 }
 function rankImpact(i,r){
@@ -674,7 +675,7 @@ function specialMenu(next){
   $('modal').close();render();update();save();toast(specials[choice][0]+' R'+a.ranks[choice]+' 発動！')
  }
 }
-$('config').onclick=()=>{modal('<h2>営業の手引き</h2><p>丼をタップして一杯提供。累計100杯から外宇宙の軍勢が襲来します。ボスは60秒以内に通常の10倍タップで撃退。100秒間は自動提供、手作業、仕込み受取が10倍になり、売上も10倍！丼の下のゲージをタップすると、右に詳細が出ます。星は美味しさ、惑星は次の段階、盾は撃退した勢力です。2周目からはハンマーが建設、平ザルが修行。枠ごとに次の1件の進捗を表示します。今の売上は一杯 '+fmt(price())+'円。まずは10杯分で大寸胴を買おう。</p><p>設備は一つ買うと次が解放。自動提供の毎秒杯数の'+(handTenths()/10)+'％が手作業にも加算される。調理の修行で手作業が1段につき1.1倍。端数は次回に持ち越し。購入数は ×1 → ×10 → 節目まで（生産設備のみ）→ MAX の順に切り替え。MAXは所持金と強化上限の範囲で、選んだ項目を買えるだけ購入。</p><p>同じ設備の保有数を5・10・25・50・100・150・200と買い足すたびに、その設備の生産力が1.5倍。節目を一つ達成するごとに全店の自動提供にも1％ずつ加算。購入前の増加量はこの効果を含む。</p><p>美味しさは40点から上限なし。設備の品質・ロボ・工場は各＋'+craftPoints()+'点。増席と拡張は自動提供が各1.25倍。仕込み研究は各＋'+2*recipePower()+'点、ペアが揃うとさらに＋'+pairPoints()+'点。</p><p>調理・仕込み研究・永久スキル・宇宙評判は次の宇宙でも有効。設備・店舗改装は建て直し。</p><p>累計1000億杯（太陽系制覇）か2周目以降、店の窓から自社農場「ネギ農園」を開放できます。農園でネギを育てると美味しさと自動提供に還元され、宇宙崩壊を越えて継承されます。季節で生産が変わり、たまに黄金ネギが実ります。画面を開いている間の収穫で変異種が見つかることもあり、各農園ヘッダーの品種図鑑に集まります（ほうれん草・小麦・牧場にも品種図鑑があり、牧場は血統として集まります）。発見した品種はその農園の生産と味・提供への還元を押し上げ、全12品種コンプリートでその農園の生産×1.5です。ネギ農園Lv.8以上になると、窓の‹ ›を巡回してほうれん草農園も開放できます。ほうれん草は冬が旬で季節はネギと逆位相、味への還元が強めで提供は控えめです。ほうれん草農園Lv.8以上になると小麦農園も開放でき、麺の原料なので提供への還元が強めで、初夏の収穫期に生産が跳ねます。小麦農園Lv.8以上になると牧場も開放でき、豚骨は味・提供どちらも強く還元され、冬に脂が乗って生産が跳ねます。全農園の還元は合算されます。相場は農園ごとに1分ごとに変動し、農園ヘッダーの出荷ボタンから在庫（自動生産1時間分まで）を所持金に換えられます。全量出荷時の金額は自動提供の売上60分分×相場指数で、高値のときほど得です。各農園では30分に1回、常連が審査員の品評会に出品でき（在庫から自動生産30分分まで納品）、入賞すると30分間の農園生産バフ、優秀賞以上では味・提供への一時バフも得られます。</p><p>累計100兆杯（銀河の総本山）か2周目以降、右上の盾ボタンから「家系警察の査察」を受けられます。再来店なし・手作業禁止・農園なし・フィーバー倍率なし・設備購入禁止・味半分の6種×3段階で、制約下で目標杯数（開始時点の提供速度で約30分・約4時間・約32時間分）を提供すると合格。合格1段階ごとに自動提供＋4％・美味しさ＋2％の恒常ボーナスが付き、周回しても消えません。同時に1つまでで、いつでも中止でき、ペナルティはありません。留守中の提供も数えます。</p><p>2周目から建設と修行に各1枠。上位の項目ほど時間がかかります。有料で60段上げた後も、段数が倍になるごとに生産設備は基本工期が1分、改装・修行は2分延びます。自己増殖分は対象外。まとめ買いは1枠で順に完成し、同じ項目は完了まで追加不可。速度強化は進行中の作業にも有効。永久スキルは即時取得。高レベルでは通常スキルの伸びが緩やかになります。建設・修行、職人、営業、迎撃の4系統があり、すべて継承。ⓘで周回ごとの上限上昇を確認できます。</p><p>1点ごとに基本単価が18円上がる。再来店で自動提供が60点で25％、80点で50％、100点で100％増える。以降は50点ごとに25％ずつ加算。ゲージは次の節目までの達成率。</p><p>累計'+fmt(end)+'杯で宇宙崩壊。現在 '+(a.loop+1)+' 周目、基礎提供倍率 ×'+mult()+'。宇宙崩壊ごとに基礎提供倍率＋0.5、スペシャルスキル＋1点。習得した効果はすべて重なります。崩壊ラインは前の宇宙の1億倍、1兆倍、1京倍と、倍率が毎周1万倍ずつ大きくなります。次の宇宙は累計'+fmt(nextEnd)+'杯で崩壊。設備が2種類増え、調理上限も上がる。</p><small>このブラウザに自動保存。留守中は最大'+hours()+'時間分を加算。口コミはすべて創作です。</small><button class="small" id="motion">厨房の動き</button><button class="small" id="erase">最初から</button>')
+$('config').onclick=()=>{modal('<h2>営業の手引き</h2><p>丼をタップして一杯提供。累計100杯から外宇宙の軍勢が襲来します。ボスは60秒以内に通常の10倍タップで撃退。100秒間は自動提供、手作業、仕込み受取が10倍になり、売上も10倍！丼の下のゲージをタップすると、右に詳細が出ます。星は美味しさ、惑星は次の段階、盾は撃退した勢力です。2周目からはハンマーが建設、平ザルが修行。枠ごとに次の1件の進捗を表示します。今の売上は一杯 '+fmt(price())+'円。まずは10杯分で大寸胴を買おう。</p><p>設備は一つ買うと次が解放。自動提供の毎秒杯数の'+(handTenths()/10)+'％が手作業にも加算される。調理の修行で手作業が1段につき1.1倍。端数は次回に持ち越し。購入数は ×1 → ×10 → 節目まで（生産設備のみ）→ MAX の順に切り替え。MAXは所持金と強化上限の範囲で、選んだ項目を買えるだけ購入。</p><p>同じ設備の保有数を5・10・25・50・100・150・200と買い足すたびに、その設備の生産力が1.5倍。節目を一つ達成するごとに全店の自動提供にも1％ずつ加算。購入前の増加量はこの効果を含む。</p><p>美味しさは40点から上限なし。設備の品質・ロボ・工場は各＋'+craftPoints()+'点。増席と拡張は自動提供が各1.25倍。仕込み研究は各＋'+2*recipePower()+'点、ペアが揃うとさらに＋'+pairPoints()+'点。</p><p>調理・仕込み研究・永久スキル・宇宙評判は次の宇宙でも有効。設備・店舗改装は建て直し。</p><p>累計1000万杯（地球家系化）か2周目以降、仕込み画面に「呼び戻しスープ」が現れます。寸胴のスープは実時間で熟成し続け（留守中も夜間営業の上限まで）、溜めるほど美味しさに割合ボーナスが付きます（熟成10時間で＋8％、100時間で＋16％目安、上限＋60％）。熟成12時間分で追い炊きすると60分間自動提供×2（重ねがけで最大4時間まで）、6時間分で味見すると自動提供30分分の杯数をすぐ受け取れます。使うとその分だけ熟成が減るので、溜めるか使うかはお好みで。スープは宇宙崩壊を越えて継ぎ足されます。</p><p>累計1000億杯（太陽系制覇）か2周目以降、店の窓から自社農場「ネギ農園」を開放できます。農園でネギを育てると美味しさと自動提供に還元され、宇宙崩壊を越えて継承されます。季節で生産が変わり、たまに黄金ネギが実ります。画面を開いている間の収穫で変異種が見つかることもあり、各農園ヘッダーの品種図鑑に集まります（ほうれん草・小麦・牧場にも品種図鑑があり、牧場は血統として集まります）。発見した品種はその農園の生産と味・提供への還元を押し上げ、全12品種コンプリートでその農園の生産×1.5です。ネギ農園Lv.8以上になると、窓の‹ ›を巡回してほうれん草農園も開放できます。ほうれん草は冬が旬で季節はネギと逆位相、味への還元が強めで提供は控えめです。ほうれん草農園Lv.8以上になると小麦農園も開放でき、麺の原料なので提供への還元が強めで、初夏の収穫期に生産が跳ねます。小麦農園Lv.8以上になると牧場も開放でき、豚骨は味・提供どちらも強く還元され、冬に脂が乗って生産が跳ねます。全農園の還元は合算されます。相場は農園ごとに1分ごとに変動し、農園ヘッダーの出荷ボタンから在庫（自動生産1時間分まで）を所持金に換えられます。全量出荷時の金額は自動提供の売上60分分×相場指数で、高値のときほど得です。各農園では30分に1回、常連が審査員の品評会に出品でき（在庫から自動生産30分分まで納品）、入賞すると30分間の農園生産バフ、優秀賞以上では味・提供への一時バフも得られます。</p><p>累計100兆杯（銀河の総本山）か2周目以降、右上の盾ボタンから「家系警察の査察」を受けられます。再来店なし・手作業禁止・農園なし・フィーバー倍率なし・設備購入禁止・味半分の6種×3段階で、制約下で目標杯数（開始時点の提供速度で約30分・約4時間・約32時間分）を提供すると合格。合格1段階ごとに自動提供＋4％・美味しさ＋2％の恒常ボーナスが付き、周回しても消えません。同時に1つまでで、いつでも中止でき、ペナルティはありません。留守中の提供も数えます。</p><p>2周目から建設と修行に各1枠。上位の項目ほど時間がかかります。有料で60段上げた後も、段数が倍になるごとに生産設備は基本工期が1分、改装・修行は2分延びます。自己増殖分は対象外。まとめ買いは1枠で順に完成し、同じ項目は完了まで追加不可。速度強化は進行中の作業にも有効。永久スキルは即時取得。高レベルでは通常スキルの伸びが緩やかになります。建設・修行、職人、営業、迎撃の4系統があり、すべて継承。ⓘで周回ごとの上限上昇を確認できます。</p><p>1点ごとに基本単価が18円上がる。再来店で自動提供が60点で25％、80点で50％、100点で100％増える。以降は50点ごとに25％ずつ加算。ゲージは次の節目までの達成率。</p><p>累計'+fmt(end)+'杯で宇宙崩壊。現在 '+(a.loop+1)+' 周目、基礎提供倍率 ×'+mult()+'。宇宙崩壊ごとに基礎提供倍率＋0.5、スペシャルスキル＋1点。習得した効果はすべて重なります。崩壊ラインは前の宇宙の1億倍、1兆倍、1京倍と、倍率が毎周1万倍ずつ大きくなります。次の宇宙は累計'+fmt(nextEnd)+'杯で崩壊。設備が2種類増え、調理上限も上がる。</p><small>このブラウザに自動保存。留守中は最大'+hours()+'時間分を加算。口コミはすべて創作です。</small><button class="small" id="motion">厨房の動き</button><button class="small" id="erase">最初から</button>')
 const label=()=>{$('motion').textContent='厨房の動き '+(kitchen.moving()?'ON':'OFF');$('motion').setAttribute('aria-pressed',kitchen.moving())}
 label();$('motion').onclick=()=>{a.motion=!kitchen.moving();kitchen.refresh();label();save()}
 $('erase').onclick=()=>{modal('<h2>記録を消しますか？</h2><p>周回を含む全記録が消えます。</p><button id="yes" class="buy">記録を消す</button>');$('yes').onclick=()=>reset(0)}}
@@ -718,7 +719,7 @@ function openPrep(){
  if(fin)return
  const b=a.batch
  if(b){
-  modal('<h2>'+recipes[b.id][0]+'</h2><p id="remaining"></p><p>追加提供 <strong class="gold" id="batchAmount"></strong></p>'+(a.ranks[4]?'<small>時を煮込む釜 ×'+potFactor(a.ranks[4])+'　受け取るまで設備強化が反映されます。</small>':'')+' <button class="buy" id="take" disabled>受け取る</button>')
+  modal('<h2>'+recipes[b.id][0]+'</h2><p id="remaining"></p><p>追加提供 <strong class="gold" id="batchAmount"></strong></p>'+(a.ranks[4]?'<small>時を煮込む釜 ×'+potFactor(a.ranks[4])+'　受け取るまで設備強化が反映されます。</small>':'')+' <button class="buy" id="take" disabled>受け取る</button>'+soupSection())
   $('take').onclick=()=>{
    if(fin||a.batch!==b||Date.now()<b.until)return
    const now=Date.now();settle(last,now);last=now
@@ -729,9 +730,9 @@ function openPrep(){
    gain(v);update();save();beep(770)
    if(!fin)toast('仕込みで '+fmt(v)+' 杯追加！')
   }
-  showPrep();return
+  soupBind();showPrep();return
  }
- modal('<h2>次の仕込み</h2><p>'+(rate()?(a.ranks[4]?'時を煮込む釜 ×'+potFactor(a.ranks[4])+'　受け取るまでに自動提供が伸びると、報酬も増えます。':'仕込み中も通常営業。開始時の自動提供をもとに追加の杯数が決まります。'):'大寸胴などの設備を買うと仕込みを始められます。')+'</p><div id="recipes"></div><small>一度に一品。閉じている間も進み、完成後はいつでも受け取れます。</small>')
+ modal('<h2>次の仕込み</h2><p>'+(rate()?(a.ranks[4]?'時を煮込む釜 ×'+potFactor(a.ranks[4])+'　受け取るまでに自動提供が伸びると、報酬も増えます。':'仕込み中も通常営業。開始時の自動提供をもとに追加の杯数が決まります。'):'大寸胴などの設備を買うと仕込みを始められます。')+'</p><div id="recipes"></div><small>一度に一品。閉じている間も進み、完成後はいつでも受け取れます。</small>'+soupSection())
  recipes.slice(0,3+evolution.stage(4)).reverse().forEach(([name,time,seconds],index)=>{
   const id=2+evolution.stage(4)-index
   let button=document.createElement('button')
@@ -745,6 +746,7 @@ function openPrep(){
   }
   $('recipes').append(button)
  })
+ soupBind()
 }
 $('batch').onclick=openPrep
 function rescale(j,now,factor){
@@ -767,12 +769,13 @@ function settle(from,now,offline=false,awayBonus=offline){
  while(!fin){
   const j=a.jobs.reduce((x,y)=>!x||y.until<x.until?y:x,null)
   const pulse=a.ranks[3]&&a.nextCopy<=stop?a.nextCopy:Infinity
-  const at=Math.min(j?.until??Infinity,pulse,a.supportUntil||Infinity,a.feverUntil||Infinity)
+  const at=Math.min(j?.until??Infinity,pulse,a.supportUntil||Infinity,a.feverUntil||Infinity,a.soup?.buffUntil||Infinity)
   if(at>now)break
   credit(at)
   if(fin)break
   if(at===a.feverUntil){delete a.feverUntil;changed=true;continue}
   if(at===a.supportUntil){delete a.supportUntil;changed=true;continue}
+  if(a.soup?.buffUntil&&at===a.soup.buffUntil){a.soup.buffUntil=0;changed=true;continue}
   if(at===pulse){
    const n=evolution.grow()
    born+=n
@@ -803,9 +806,10 @@ function tick(){
  kitchen.feed(cooked)
  if(!fin&&!a.raid&&now-lastTalk>13000&&a.n>0)talk()
  farmTick(now)
+ soupTick(now)
  update()
 }
 evolution.init(last);invasion.adjust(last);meters.init();medals.init()
 if(Date.now()-a.t>=6*3600000)a.awayLong=true
 if(a.log.length)voice();else talk();sound();let bonus=settle(a.t,last,true);if(a.n>=end)finish();else if(bonus>=1)toast('留守中に '+fmt(bonus)+' 杯提供！')
-farmInit();auditInit();bookBadge();render();save();setInterval(tick,150);setInterval(save,3000);addEventListener('pagehide',()=>{fever.stop();save()});document.addEventListener('visibilitychange',()=>{tick();away=document.hidden;save()})
+farmInit();auditInit();soupInit();bookBadge();render();save();setInterval(tick,150);setInterval(save,3000);addEventListener('pagehide',()=>{fever.stop();save()});document.addEventListener('visibilitychange',()=>{tick();away=document.hidden;save()})
