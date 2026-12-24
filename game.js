@@ -304,10 +304,23 @@ const price=(under=invasion.active(),t=taste())=>invasion.unit(900n+18n*BigInt(t
 const level=()=>stages.findLastIndex(s=>s[0]<=a.n)
 function produce(ms,offline=false){let z=rate()*BigInt(offline?100+nightBonus(a.perks[11]):100)/100n*BigInt(Math.max(0,Math.min(hours()*3600000,ms)))+BigInt(a.rem||0);a.rem=Number(z%(1000n*scale));return z/(1000n*scale)}
 function tap(){medals.add("taps");if(auditNoTap())return 0n;let z=hit()+BigInt(a.manual);a.manual=Number(z%scale);return z/scale}
-function toast(msg){$('toast').textContent=msg;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,2500)}
+let toastMsg='',toastFirst=0
+function toast(msg){
+ const now=Date.now(),el=$('toast')
+ if(!el.hidden&&msg===toastMsg)return // 同じ通知の連打で開きっぱなしにしない
+ if(el.hidden||now-toastFirst>4000)toastFirst=now // 連続通知でも最長4秒で閉じる
+ toastMsg=msg;el.textContent=msg;el.hidden=false;clearTimeout(timer)
+ timer=setTimeout(()=>{el.hidden=true;toastMsg=''},Math.max(600,Math.min(2500,toastFirst+4000-now)))
+}
 function beep(f){if(!a.audio)return;try{ctx??=new AudioContext();ctx.resume();let o=ctx.createOscillator(),v=ctx.createGain();o.type='square';o.frequency.value=f;o.frequency.setValueAtTime(f*1.5,ctx.currentTime+.05);v.gain.value=.035;v.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.17);o.connect(v).connect(ctx.destination);o.start();o.stop(ctx.currentTime+.18)}catch{}}
-function voice(msg,n){if(msg){a.log.unshift([msg,n,fmt(a.n)]);a.log.length=Math.min(60,a.log.length);if(!document.hidden)bookRegister(msg,n)}
-let [q,i]=a.log[0];$('quote').textContent=q;$('author').textContent=regulars[i].name;portrait($('face'),i);lastTalk=Date.now()}
+function voice(msg,n){
+ if(msg){
+  a.log.unshift([msg,n,fmt(a.n)]);a.log.length=Math.min(60,a.log.length)
+  if(!document.hidden)bookRegister(msg,n)
+  if(Date.now()-lastTalk<6000)return // 表示は最短6秒間隔（登録・履歴は即時）
+ }
+ let [q,i]=a.log[0];$('quote').textContent=q;$('author').textContent=regulars[i].name;portrait($('face'),i);lastTalk=Date.now()
+}
 function talk(){if(bookTalk()||invasion.guest()||visitorTalk())return;let n=idx++%5
 if(idx%3===0){
  const uneven=research.findIndex((_,j)=>a.food[j]-a.food[j^1]>=3)
