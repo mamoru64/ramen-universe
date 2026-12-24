@@ -21,6 +21,9 @@ function test(name,body,loop=30,overrides={}){
  // ally.js is not concatenated either: no alliance bonus, and summary()'s
  // ally line/button/bind are no-ops (summary is called in a raid test).
  const allyTastePct=()=>0,allySalePct=()=>0,allyFarmPct=()=>0,allyAutoPct=()=>0,allyInit=()=>{},allySummaryLine=()=>'',allyButton=()=>'',allyBind=()=>{}
+ // event.js is not concatenated either: no seasonal event, so balance
+ // asserts hold on any calendar date (incl. event days like 12/24).
+ const eventTastePct=()=>0,eventAutoPct=()=>0,eventSalePct=()=>0,eventInit=()=>{},eventTick=()=>{}
  `+src+`
  render=update=toast=voice=()=>{};finish=()=>{fin=true}
  a.medals={best:{},won:{},unread:[],queue:[]};$('medals').setAttribute=()=>{};const now=Date.now(),r=a.ranks
