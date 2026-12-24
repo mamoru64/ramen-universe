@@ -90,6 +90,7 @@ const meters=(()=>{
   open=null;bubble.hidden=true
  }
  function toggle(id){
+  if(typeof infoNote!=='undefined')infoNote.close()
   const same=open===id;close()
   if(same)return
   open=id;lastText=lastInfo=''
@@ -104,4 +105,72 @@ const meters=(()=>{
  document.addEventListener('keydown',e=>{if(open&&e.key==='Escape')$('hideNote').click()})
  addEventListener('resize',place)
  return {init,update,close}
+})()
+
+// Icon-first info popover: cash / stat icons show details downward,
+// mirroring #meterNote's look and close behaviour (outside tap / × / Esc).
+const infoNote=(()=>{
+ const bubble=$('infoNote'),body=$('infoDetails')
+ const anchors={cash:$('cashLabel'),total:$('totalLabel'),rate:$('rateLabel')}
+ let open=null,lastText=''
+ const sales=()=>rate()*price()/scale
+ function farmRows(kind){
+  const def=farmDefs[farmKey],f=farmState(farmKey),stock=f[def.stock],q=farmShipQuote(farmKey)
+  const head='<strong>'+def.emoji+' '+def.name+' Lv.'+farmLevel()+'</strong>'
+  if(kind==='rate')return head+'<p>自動収穫 '+farmFmtRate(farmRateMilli())+' '+def.unit+'/秒<br>手収穫 +'+farmFmtRate(farmTapMilli())+' '+def.unit+'</p>'
+   +'<small>'+seasonNames[farmSeason()]+' ×'+(farmSeasonMult()/100)+' · '+farmWeatherText()+'<br>還元 味 +'+farmTasteOf(farmKey)+'% · 提供 +'+farmAutoOf(farmKey)+'%</small>'
+  return head+'<p>'+def.crop+'在庫 '+fmt(stock)+' '+def.unit+'<br>自動収穫 '+farmFmtRate(farmRateMilli())+' '+def.unit+'/秒</p>'
+   +'<small>累計収穫 '+fmt(f.total)+' '+def.unit+' · 節目 '+farmMilestones()+'<br>還元 味 +'+farmTasteOf(farmKey)+'% · 提供 +'+farmAutoOf(farmKey)+'%'
+   +'<br>相場 '+q.market+'% · 出荷見込み ¥'+fmt(q.yen)+'</small>'
+ }
+ function shopRows(kind){
+  if(kind==='cash')return '<strong>所持金</strong><p>'+fmt(a.yen)+' 円</p>'
+   +'<small>一杯 '+fmt(price())+' 円 · 美味しさ '+taste()+'点<br>自動提供 '+showRate(rate())+' 杯/秒<br>売上 '+fmt(sales())+' 円/秒</small>'
+  if(kind==='rate')return '<strong>自動提供</strong><p>'+showRate(rate())+' 杯/秒</p>'
+   +'<small>売上 '+fmt(sales())+' 円/秒 · 一杯 '+fmt(price())+' 円<br>手作業 +'+showRate(hit())+' 杯</small>'
+  const l=level(),next=stages[l+1]
+  return '<strong>累計提供数</strong><p>'+fmt(a.n)+' 杯</p>'
+   +'<small>'+(a.loop+1)+'周目 · Lv.'+(l+1)+' '+stages[l][1]
+   +(next?'<br>次は「'+next[1]+'」まで '+fmt(next[0]-a.n)+' 杯':'')
+   +'<br>宇宙崩壊まで '+fmt(end-a.n)+' 杯</small>'
+ }
+ function place(){
+  if(!open)return
+  const r=anchors[open].getBoundingClientRect()
+  const w=Math.min(300,innerWidth-12)
+  bubble.style.width=w+'px'
+  const x=Math.max(6,Math.min(innerWidth-6-w,r.left+r.width/2-w/2))
+  bubble.style.left=x+'px'
+  const h=bubble.offsetHeight
+  let top=r.bottom+8
+  if(top+h>innerHeight-6)top=Math.max(6,r.top-8-h)
+  bubble.style.top=top+'px'
+  bubble.style.setProperty('--arrow',Math.min(w-14,Math.max(14,r.left+r.width/2-x))+'px')
+ }
+ function update(){
+  if(!open)return
+  const value=farmMode?farmRows(open):shopRows(open)
+  if(lastText!==value){lastText=value;body.innerHTML=value;place()}
+ }
+ function close(){
+  if(open)anchors[open].setAttribute('aria-expanded','false')
+  open=null;bubble.hidden=true
+ }
+ function toggle(kind){
+  const same=open===kind;close()
+  if(same)return
+  meters.close()
+  open=kind;lastText=''
+  anchors[kind].setAttribute('aria-expanded','true')
+  bubble.hidden=false
+  update();bubble.scrollTop=0;body.scrollTop=0;place()
+ }
+ for(const [kind,anchor] of Object.entries(anchors))if(anchor)anchor.onclick=()=>toggle(kind)
+ $('hideInfo').onclick=()=>{if(open)anchors[open].focus();close()}
+ document.addEventListener('pointerdown',e=>{
+  if(open&&!bubble.contains(e.target)&&!Object.values(anchors).some(a=>a&&a.contains(e.target)))close()
+ },true)
+ document.addEventListener('keydown',e=>{if(open&&e.key==='Escape')$('hideInfo').click()})
+ addEventListener('resize',place)
+ return {update,close}
 })()

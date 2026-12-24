@@ -41,11 +41,12 @@ function managerSync(){
  const hired=!!a.manager?.hired,on=!!a.manager?.on
  const hidden=!managerUnlocked()
  if(b.hidden!==hidden)b.hidden=hidden
- const label=hired?'🤖 自動購入 '+(on?'ON':'OFF'):'🤖 雇用'
+ const label=hired?'🤖 '+(on?'ON':'OFF'):'🤖 雇用'
  if(b.textContent!==label)b.textContent=label
  const aria=hired?'自動購入マネージャー（'+(on?'ON':'OFF')+'、タップで切替）'
   :'自動購入マネージャーを雇用する'
  if(b.getAttribute?.('aria-label')!==aria)b.setAttribute?.('aria-label',aria)
+ if(b.title!=='自動購入マネージャー')b.title='自動購入マネージャー'
  if(hired)b.setAttribute?.('aria-pressed',String(on))
  else b.removeAttribute?.('aria-pressed')
  b.classList?.toggle('managerOn',hired&&on)
