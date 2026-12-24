@@ -96,7 +96,7 @@ const farmDefs={
   research:[
    ['摘み方の稽古','noodle',50,3,20,'収穫タップ +50％／段','葉を傷めず束ねる手つきが速くなる。'],
    ['土づくり','pot',120,3,20,'自動生産 +25％／段','堆肥は寸胴の出汁ガラ。青菜が濃くなる。'],
-   ['品種改良','star',800,4,20,'全生産 +20％／段','甘みと濃さの強い品種を選抜する。'],
+   ['品種改良','star',800,4,20,'全生産 +20％／段・品種発見率アップ','甘みと濃さの強い品種を選抜する。変異種も見つけやすくなる。'],
    ['鮮度出荷','rice',5000,5,15,'味への還元率が上がる（農園レベルごと）','摘みたてを店へ。ほうれん草は味の要。'],
    ['配送網','shop',5000,5,15,'提供への還元率が上がる（農園レベルごと）','束ねた青菜を支店へ。回転は控えめに上がる。'],
    ['夜間灌水','clock',20000,6,10,'留守中の生産効率 +5％／段','夜の冷え込みが甘みを作る。初期効率は50％。'],
@@ -141,7 +141,7 @@ const farmDefs={
   research:[
    ['鎌の研ぎ直し','noodle',50,3,20,'収穫タップ +50％／段','手刈りが速くなる。穂を落とさない手つき。'],
    ['土づくり','pot',120,3,20,'自動生産 +25％／段','堆肥は寸胴の出汁ガラ。麦が太る。'],
-   ['品種改良','star',800,4,20,'全生産 +20％／段','加水率に合う、コシの強い品種を選抜する。'],
+   ['品種改良','star',800,4,20,'全生産 +20％／段・品種発見率アップ','加水率に合う、コシの強い品種を選抜する。変異種も見つけやすくなる。'],
    ['製粉体制','rice',5000,5,15,'味への還元率が上がる（農園レベルごと）','挽きたてを店へ。小麦の香りが麺に残る。'],
    ['麺箱の配送網','shop',5000,5,15,'提供への還元率が上がる（農園レベルごと）','杉印の麺箱が支店へ回る。麺の原料だから、回転が大きく上がる。'],
    ['夜間乾燥','clock',20000,6,10,'留守中の生産効率 +5％／段','刈った麦は夜風で乾く。初期効率は50％。'],
@@ -186,7 +186,7 @@ const farmDefs={
   research:[
    ['豚笛の稽古','noodle',50,3,20,'収穫タップ +50％／段','豚笛ひと吹きで豚が集まる。手収穫が速くなる。'],
    ['飼料づくり','pot',120,3,20,'自動生産 +25％／段','飼料は麺の切れ端と出汁ガラ。循環している。'],
-   ['品種改良','star',800,4,20,'全生産 +20％／段','脂の乗る、呼び戻しに合う品種を選抜する。'],
+   ['品種改良','star',800,4,20,'全生産 +20％／段・品種発見率アップ','脂の乗る、呼び戻しに合う血統を選抜する。珍しい血統も見つけやすくなる。'],
    ['寸胴直送体制','rice',5000,5,15,'味への還元率が上がる（農園レベルごと）','自前の豚骨を店へ直送。店炊きの格が味に直結する。'],
    ['配送網','shop',5000,5,15,'提供への還元率が上がる（農園レベルごと）','支店への配送が速くなり、寸胴が止まらない。'],
    ['夜間放牧','clock',20000,6,10,'留守中の生産効率 +5％／段','閉店後も牧場は働く。初期効率は50％。'],
@@ -196,10 +196,15 @@ const farmDefs={
  }
 }
 const seasonNames=['春','夏','秋','冬']
-// ネギ品種図鑑（変異種コレクション）。並び順はセーブIDなので変えない。
+// 品種図鑑（変異種コレクション、牧場は血統）。農園キー別に12品種ずつ。
+// 並び順はセーブIDなので変えない（ネギの既存12品種は定義・並び・数値とも不変）。
 // [名前, レア度, 説明, 発見時セリフ, 話者(常連0-4), 農園全生産+%, 味+%, 提供+%, 条件, 未発見ヒント]
-// 条件: ''=常時 / 'night'=深夜0-4時 / 'golden'=黄金の恵み中。どちらも繰り返し狙える。
-const farmVars=[
+// 条件: ''=常時 / 'night'=深夜0-4時 / 'golden'=黄金の恵み中 /
+// 'winter'=冬 / 'summer'=夏。いずれも繰り返し狙える。
+// ボーナス合計はどの農園も生産+82％で、味・提供は農園の性格に寄せる
+// （ほうれん草は味+17・提供+6、小麦は味+6・提供+17、牧場は味+12・提供+11）。
+const farmVarsByKey={
+negi:[
  ['普通のネギ',1,'全部普通の相棒。刻めば青く、浮かべれば香る、家系の原点。','普通のネギだ。……これが一番難しいんだよ、普通は。',0,2,0,0,'','まずは畝をよく見てみよう。いつもの青さが、図鑑の始まり。'],
  ['極太ネギ',2,'指より太い。刻むと輪が大きく、海苔巻きライスの主役を奪う。','太いな。海苔で巻いたら飯が足りねえよ。',1,3,0,0,'','畝のどこかで、やけに太い影が育っている。'],
  ['細ネギ',2,'糸のように細く、スープの表面で繊細に泳ぐ。薬味の上品担当。','細いのに香りは立つ。やわめの麺に絡むと、いい仕事する。',2,3,0,0,'','風に揺れる細い青を探してみよう。'],
@@ -212,7 +217,54 @@ const farmVars=[
  ['宇宙ネギ',4,'星の光を吸って育った。刻むと断面に小さな銀河が見える。','断面に銀河が見える。……海苔巻きにしたら、宇宙が巻けるな。',1,10,0,2,'','地平線の向こう、星明かりの畑に育っている。'],
  ['概念ネギ',5,'「青さ」という概念そのもの。存在はするが、掴むと哲学になる。','概念を刻んだのか。青い。とにかく、概念として青い。',2,15,3,3,'','青さとは何か、畑で考え続けると現れるらしい。'],
  ['最後のネギ',5,'宇宙が崩壊しても残る一本。次の宇宙の最初の丼に浮かぶ。','最後のネギか。……よし、次の宇宙でも全部普通で頼む。',4,15,5,5,'','終わりの向こう側から、最後の一本が待っている。']
+],
+// ほうれん草は味寄り配分。茹で加減と青菜の濃さがテーマ。
+spinach:[
+ ['普通のほうれん草',1,'全部普通の青菜。茹でれば濃く、海苔三枚と並んでも格が落ちない。','普通のほうれん草だ。茹で加減で化ける、家系の青菜の原点だ。',0,2,0,0,'','まずは畝をよく見てみよう。いつもの濃緑が、図鑑の始まり。'],
+ ['大束ほうれん草',2,'一束で丼が青菜畑になる。ほうれん草増しを頼む前に、これ一束で足りる。','大きいな。海苔で巻いたら飯が足りねえよ。',1,3,0,0,'','畝のどこかで、やけに大きな束が育っている。'],
+ ['細葉ほうれん草',2,'葉が細く軸がしなやか。スープの表面で上品に泳ぐ、薬味の優等生。','細いのに甘みは立つ。やわめの麺に絡むと、いい仕事する。',2,3,1,0,'','風に揺れる細い葉を探してみよう。'],
+ ['寝ぐせほうれん草',2,'全ての葉が同じ方向に寝ている。反骨だが、茹でれば素直。','寝ぐせがすごい。……だが、旨い。認めよう。',0,4,0,0,'','まっすぐな畝の中で、寝ぐせの束がいる。'],
+ ['濃緑ほうれん草',3,'緑が濃すぎて、鶏油の黄金の膜の上でも沈まない。','緑が濃いなあ。鶏油の金と並ぶと、丼が冬の朝になる。',3,5,2,0,'','一番濃い緑の一束を狙おう。'],
+ ['霜降りほうれん草',3,'霜に当たって甘みが凝縮した冬の主役。茹で時間は秒で管理する。','霜に当たったほうれん草は甘い。昔の店は、こういう青菜を自慢してたもんだ。',4,5,1,0,'winter','冬の畑で、霜をまとった束が見つかるらしい。'],
+ ['家系警察公認ほうれん草',3,'葉の張り・濃さ・軸の太さ、すべて基準内。公認の証に青い帯を巻いている。','公認だ。茹で加減を秒で管理する価値がある。文句のつけようがない。',0,6,2,0,'','基準を満たす一束は、畑のどこかで検品を待っている。'],
+ ['深夜ほうれん草',3,'真夜中にだけ葉が青く光る。深夜の家系に乗せると、健康の言い訳が効く。','深夜の青菜は、昼の顔をしていない。……旨い。健康だ。異論は認めない。',3,6,1,1,'night','深夜0時から4時の畑で見つかるらしい。'],
+ ['黄金ほうれん草品種',4,'黄金の恵みの中で実る品種。茹でる前に拝むのが作法。','黄金の品種だと……。茹でるな、まず拝め。いや、茹でろ。拝んでから秒で茹でろ。',3,8,3,0,'golden','黄金の恵み（生産×3）が畑を包む間に見つかるらしい。'],
+ ['宇宙ほうれん草',4,'星の光を吸って育った。葉脈に小さな銀河が流れている。','葉脈に銀河が見える。……海苔巻きにしたら、宇宙が巻けるな。',1,10,2,1,'','地平線の向こう、星明かりの畑に育っている。'],
+ ['茹で加減の概念',5,'「ちょうどいい茹で加減」という概念そのもの。掴むと哲学になり、茹でると一瞬で完成する。','概念を茹でたのか。濃い。とにかく、概念として濃い。',2,15,3,2,'','茹で加減とは何か、畑で考え続けると現れるらしい。'],
+ ['最後の青菜',5,'宇宙が崩壊しても残る一束。次の宇宙の最初の丼に乗る。','最後の青菜か。……よし、次の宇宙でも全部普通で頼む。',4,15,2,2,'','終わりの向こう側から、最後の一束が待っている。']
+],
+// 小麦は提供寄り配分。加水率と麺のコシがテーマ。
+wheat:[
+ ['普通の小麦',1,'麺の原料の原点。打てばコシ、啜れば香り、全部普通の土台。','普通の小麦だ。……これが一番難しいんだよ、普通は。',0,2,0,0,'','まずは畝をよく見てみよう。いつもの黄金色が、図鑑の始まり。'],
+ ['太粒小麦',2,'粒が太く重い。挽くと粉がどっしりして、麺に芯が残る。','太いな。麺箱に入れたら、重さで分かるやつだ。',1,3,0,0,'','畝のどこかで、やけに太い穂が揺れている。'],
+ ['細粒小麦',2,'粒が細かく均一。加水率の調整が素直で、やわめでも崩れない。','細かいのに香りは立つ。やわめに茹でても芯が持つ。',2,3,0,1,'','風に揺れる細い穂を探してみよう。'],
+ ['倒伏小麦',2,'倒れても実る反骨の麦。刈るのは大変だが、味は素直。','倒れてる。……だが、実ってる。認めよう。',0,4,0,0,'','まっすぐな畝の中で、倒れたまま実る一株がいる。'],
+ ['芳醇小麦',3,'香りが濃すぎて、石臼の前で深呼吸が止まらない。','香りが立つなあ。挽きたてを打つと、湯切りの音まで変わる。',3,5,0,1,'','一番香りの立つ穂を狙おう。'],
+ ['初夏の小麦',3,'収穫期の太陽を浴びて黄金に輝く。麺の香りの旬は、初夏に決まる。','初夏の麦か。昔の製麺所は、この香りで店の格を決めてたもんだ。',4,5,1,0,'summer','夏の畑で、太陽を浴びた穂が見つかるらしい。'],
+ ['杉印公認小麦',3,'粒の張り・香り・色、すべて基準内。杉印の麺箱に入れる資格を持つ。','公認だ。杉印の麺箱に詰めても格が落ちない。文句のつけようがない。',0,6,0,2,'','基準を満たす一俵は、畑のどこかで検品を待っている。'],
+ ['月夜の小麦',3,'真夜中にだけ穂が銀色に光る。深夜に打つ麺は、背徳感で香る。','月夜の小麦は、昼の顔をしていない。……旨い。背徳だ。',4,6,0,1,'night','深夜0時から4時の畑で見つかるらしい。'],
+ ['黄金小麦品種',4,'黄金の恵みの中で実る品種。挽く前に拝むのが作法。','黄金の品種だと……。挽くな、まず拝め。いや、挽け。拝んでから挽け。',3,8,1,2,'golden','黄金の恵み（生産×3）が畑を包む間に見つかるらしい。'],
+ ['宇宙小麦',4,'星の光を吸って育った。粒の断面に小さな銀河が見える。','断面に銀河が見える。……この麺を啜ったら、宇宙が啜れるな。',1,10,0,3,'','地平線の向こう、星明かりの畑に育っている。'],
+ ['加水率の概念',5,'「ちょうどいい加水率」という概念そのもの。存在はするが、掴むと哲学になる。','概念で打った麺か。コシが、概念として強い。',2,15,2,3,'','加水率とは何か、畑で考え続けると現れるらしい。'],
+ ['最後の小麦',5,'宇宙が崩壊しても残る一俵。次の宇宙の最初の麺になる。','最後の小麦か。……よし、次の宇宙でも全部普通で頼む。',4,15,2,4,'','終わりの向こう側から、最後の一俵が待っている。']
+],
+// 牧場は味・提供バランス配分。品種というより血統として集まる。
+ranch:[
+ ['普通の豚',1,'呼び戻しスープの相棒。炊けば乳化し、全部普通の土台になる。','普通の豚だ。……これが一番難しいんだよ、普通は。',0,2,0,0,'','まずは牧場をよく見てみよう。いつもの姿が、図鑑の始まり。'],
+ ['脂乗り豚',2,'脂が丸く乗って、チャーシューにすると海苔巻きライスの主役を奪う。','脂が乗ってるな。海苔で巻いたら飯が足りねえよ。',1,3,0,0,'','牧場のどこかで、やけに丸い影が育っている。'],
+ ['細身の豚',2,'すらりと細身だが、骨は太い。スープは澄んで、旨みは濃い。','細いのに骨は太い。やわめの麺と合わせると、いい仕事する。',2,3,0,0,'','風に耳を揺らす細身の豚を探してみよう。'],
+ ['逆巻き尻尾の豚',2,'尻尾だけ逆向きに巻いている反骨の豚。味は素直。','尻尾が逆だ。……だが、旨い。認めよう。',0,4,1,0,'','まっすぐな牧柵の中で、反抗している一頭がいる。'],
+ ['濃厚血統豚',3,'炊くとスープが白く乳化し、鶏油の黄金の膜と喧嘩しない。','濃いなあ。鶏油の金と並ぶと、丼が完成する。',3,5,1,1,'','一番脂の濃い一頭を狙おう。'],
+ ['冬脂の豚',3,'冬の寒さで脂が甘く乗った血統。呼び戻しの旬は、冬に決まる。','冬の豚は脂が違う。昔の店は、こういう豚骨を自慢してたもんだ。',4,5,0,1,'winter','冬の牧場で、脂の乗った豚が見つかるらしい。'],
+ ['呼び戻し公認血統',3,'脂の乗り・骨の太さ・炊いた時の香り、すべて基準内。公認の証に青い帯を巻いている。','公認だ。店炊き信仰の寸胴に入れても格が落ちない。文句のつけようがない。',0,6,1,0,'','基準を満たす一頭は、牧場のどこかで検品を待っている。'],
+ ['真夜中の豚',3,'真夜中にだけ目が青く光る。深夜の寸胴は、この豚の時間。','真夜中の豚は、昼の顔をしていない。……旨い。背徳だ。',4,6,0,1,'night','深夜0時から4時の牧場で見つかるらしい。'],
+ ['黄金豚の血統',4,'黄金の恵みの中で現れる血統。寸胴に入れる前に拝むのが作法。','黄金の血統だと……。寸胴に入れるな、まず拝め。いや、炊け。拝んでから炊け。',3,8,2,1,'golden','黄金の恵み（生産×3）が牧場を包む間に見つかるらしい。'],
+ ['宇宙豚',4,'星の光を浴びて育った。脂の断面に小さな銀河が見える。','脂に銀河が見える。……チャーシューにしたら、宇宙が巻けるな。',1,10,1,2,'','地平線の向こう、星明かりの牧場に育っている。'],
+ ['概念豚',5,'「呼び戻し」という概念そのもの。存在はするが、掴むと哲学になる。','概念を炊いたのか。濃い。とにかく、概念として濃い。',2,15,3,2,'','呼び戻しとは何か、牧場で考え続けると現れるらしい。'],
+ ['呼び戻しの原種',5,'宇宙が崩壊しても残る一頭。次の宇宙の最初の寸胴に入る。','呼び戻しの原種か。……よし、次の宇宙でも全部普通で頼む。',4,15,3,3,'','終わりの向こう側から、原種の一頭が待っている。']
 ]
+}
+const farmVars=farmVarsByKey.negi
 // 品種ごとのピクセル絵の描き方: [形, 葉, 葉の明部, 白根, 差し色]
 const farmVarArt=[
  ['normal','#3fae4a','#63db4a','#f4f7e8','#2c7a34'],
@@ -228,13 +280,40 @@ const farmVarArt=[
  ['concept','#37d5e8','#bffcff','#dffcff','#ff88e1'],
  ['last','#7ac74f','#c6ff8a','#ffffff','#ffce52']
 ]
+// ネギ以外は形の並びを品種の並びに合わせ、作物ごとの絵で描く
+// (farmVarIconOther)。色は [形, 主色, 明部, 茎/鼻など, 差し色]。
+const farmVarArtByKey={negi:farmVarArt,
+spinach:[
+ ['normal','#1e7a34','#3fae4a','#cfe8a8','#14532a'],['thick','#166534','#2f9e44','#cfe8a8','#14532a'],
+ ['thin','#3fae4a','#8fe388','#e6f5c8','#2c7a34'],['bent','#1e7a34','#3fae4a','#cfe8a8','#14532a'],
+ ['vivid','#0a8a4a','#2ee66b','#d8ffd0','#c8ffd9'],['season','#2e8f6e','#a8e6cf','#e8fff5','#ffffff'],
+ ['police','#14532a','#1e7a34','#cfe8a8','#2456c8'],['night','#1d4e6e','#3a7ca5','#dfe8ff','#ffe9a3'],
+ ['golden','#e8a812','#ffd94a','#fff0b0','#fff7cc'],['cosmic','#4a3df0','#8a6bff','#e6dcff','#ffe9a3'],
+ ['concept','#37d5e8','#bffcff','#dffcff','#ff88e1'],['last','#1e9e4a','#7dff9a','#ffffff','#ffce52']
+],
+wheat:[
+ ['normal','#d9a441','#f2c14e','#b07a2b','#ffe08a'],['thick','#c98f2e','#e8a812','#9a6a24','#ffd94a'],
+ ['thin','#e8c46a','#ffe08a','#c49a4a','#fff3b0'],['bent','#d9a441','#f2c14e','#b07a2b','#ffe08a'],
+ ['vivid','#e8a812','#ffd94a','#b07a2b','#fff7cc'],['season','#f0a81e','#ffce52','#c47f1e','#fff3b0'],
+ ['police','#c98f2e','#e8a812','#9a6a24','#2456c8'],['night','#8a7a4a','#c9b87a','#dfe8ff','#ffe9a3'],
+ ['golden','#e8a812','#ffd94a','#fff0b0','#fff7cc'],['cosmic','#6a3df0','#b388ff','#e6dcff','#ffe9a3'],
+ ['concept','#37d5e8','#bffcff','#dffcff','#ff88e1'],['last','#e8b83a','#ffe08a','#ffffff','#ffce52']
+],
+ranch:[
+ ['normal','#f2a7bb','#f9c9d6','#f7c3d0','#e87f9c'],['thick','#f29bb4','#f9c9d6','#f7c3d0','#e87f9c'],
+ ['thin','#f7b8c8','#fde0e8','#f9d0da','#f2a7bb'],['bent','#f2a7bb','#f9c9d6','#f7c3d0','#e87f9c'],
+ ['vivid','#e86a8a','#ffc2d4','#f7c3d0','#ffffff'],['season','#f7c3d0','#ffffff','#fde8ee','#ffffff'],
+ ['police','#f2a7bb','#f9c9d6','#f7c3d0','#2456c8'],['night','#b87a9c','#d8a8c4','#e8c8da','#ffe9a3'],
+ ['golden','#e8a812','#ffd94a','#fff0b0','#fff7cc'],['cosmic','#9c6bd8','#c9a8f0','#e6dcff','#ffe9a3'],
+ ['concept','#37d5e8','#bffcff','#dffcff','#ff88e1'],['last','#f2a7bb','#ffe0e8','#ffffff','#ffce52']
+]}
 // 状態はネギが a.farm (在庫フィールド negi)、ほうれん草が a.farm2、
 // 小麦が a.farm3、牧場が a.farm4 (いずれも在庫フィールド stock)。
-// 品種図鑑 (vars) はネギ専用なので a.farm にだけ持つ。
+// 品種図鑑 (vars / varsUnread) は全農園が持つ。
 const farmFresh=(key='negi')=>{
  const def=farmDefs[key]
  const f={open:0,[def.stock]:0n,total:0n,gear:def.gear.map(()=>0),research:def.research.map(()=>0),t:Date.now(),golden:0,rem:0,market:100,marketAt:Date.now(),shipped:0,contestAt:0,contestCount:0,contestBest:-1,contestLast:null,contestBuffUntil:0,contestMult:1,contestTaste:0,contestAuto:0}
- if(key==='negi'){f.vars=farmVars.map(()=>0);f.varsUnread=0}
+ f.vars=farmVarsByKey[key].map(()=>0);f.varsUnread=0
  return f
 }
 const farmState=key=>a[farmField[key]]
@@ -263,10 +342,9 @@ function farmNormalizeOne(key){
  f.contestMult=Math.max(1,Math.min(10,Math.floor(f.contestMult)||1))
  f.contestTaste=Math.max(0,Math.min(20,Math.floor(f.contestTaste)||0))
  f.contestAuto=Math.max(0,Math.min(20,Math.floor(f.contestAuto)||0))
- if(key==='negi'){
-  f.vars=farmVars.map((_,i)=>Math.max(0,Math.floor(f.vars?.[i])||0))
-  f.varsUnread=Math.max(0,Math.floor(f.varsUnread)||0)
- }
+ // 品種図鑑（旧セーブの他農園には無いので補完する。ネギの形式は不変）。
+ f.vars=farmVarsByKey[key].map((_,i)=>Math.max(0,Math.floor(f.vars?.[i])||0))
+ f.varsUnread=Math.max(0,Math.floor(f.varsUnread)||0)
 }
 function farmNormalize(){for(const key of farmKeys)farmNormalizeOne(key)}
 const farmSeason=()=>Math.floor(Date.now()/120000)%4
@@ -284,13 +362,15 @@ function farmLevel(key=farmKey){
 }
 // 品種図鑑の効果。発見済み品種の分だけ割合で効く（再発見では増えない）。
 // 起動直後（farmNormalize 前）に旧セーブで呼ばれても落ちないよう ?. で守る。
-const farmVarFound=()=>farmVars.reduce((s,_,i)=>s+(a.farm?.vars?.[i]>0?1:0),0)
-const farmVarSum=col=>farmVars.reduce((s,v,i)=>s+(a.farm?.vars?.[i]>0?v[col]:0),0)
-const farmVarProd=()=>farmVarSum(5)
-const farmVarComplete=()=>farmVarFound()>=farmVars.length
+const farmVarList=key=>farmVarsByKey[key]
+// key 省略時は全農園合計（勲章の集計用）。
+const farmVarFound=key=>key?farmVarList(key).reduce((s,_,i)=>s+(farmState(key)?.vars?.[i]>0?1:0),0):farmKeys.reduce((s,k)=>s+farmVarFound(k),0)
+const farmVarSum=(key,col)=>farmVarList(key).reduce((s,v,i)=>s+(farmState(key)?.vars?.[i]>0?v[col]:0),0)
+const farmVarProd=key=>farmVarSum(key,5)
+const farmVarComplete=key=>farmVarFound(key)>=farmVarList(key).length
 // 本編への還元。味は基礎美味しさへの％、自動提供は％加算 (倍率)。
-// 割合制なので後半でも誤差にならない。全農園分を合算し、品種分
-// (味 最大+12％・提供 最大+11％) はネギ分に含める。
+// 割合制なので後半でも誤差にならない。全農園分を合算し、品種分は
+// その農園の還元に含める（味・提供の配分は農園の性格で違う）。
 // ネギは味・提供とも Lv×(1+研究×0.2)％、ほうれん草は味寄りで
 // 味 Lv×(1.5+研究×0.3)％・提供 Lv×(0.5+研究×0.1)％、小麦は提供寄りで
 // 味 Lv×(0.8+研究×0.15)％・提供 Lv×(1.5+研究×0.3)％、牧場は万能型で
@@ -304,20 +384,20 @@ const farmContestAuto=key=>{const f=farmState(key);return f?.open&&Date.now()<(f
 const farmTasteOf=key=>{
  const f=farmState(key);if(!f?.open)return 0
  const [base,step]=farmDefs[key].taste
- return farmLevel(key)*(base+step*(f.research?.[3]||0))/10+(key==='negi'?farmVarSum(6):0)+farmContestTaste(key)
+ return farmLevel(key)*(base+step*(f.research?.[3]||0))/10+farmVarSum(key,6)+farmContestTaste(key)
 }
 const farmAutoOf=key=>{
  const f=farmState(key);if(!f?.open)return 0
  const [base,step]=farmDefs[key].auto
- return Math.round(farmLevel(key)*(base+step*(f.research?.[4]||0))/10)+(key==='negi'?farmVarSum(7):0)+farmContestAuto(key)
+ return Math.round(farmLevel(key)*(base+step*(f.research?.[4]||0))/10)+farmVarSum(key,7)+farmContestAuto(key)
 }
 const farmTastePercent=()=>farmKeys.reduce((s,key)=>s+farmTasteOf(key),0)
 const farmTastePoints=base=>Math.floor(base*farmTastePercent()/100)
 const farmAutoBonus=()=>farmKeys.reduce((s,key)=>s+farmAutoOf(key),0)
 // 生産量は 1/1000 単位 (本/束/俵/頭) の BigInt で扱う。
-// 品種分はネギのみ (100+全生産％)/100、コンプリートでさらに ×1.5。
-// ほうれん草・小麦・牧場は vars=100×100 として分母を揃える。
-const farmVarMult=key=>key==='negi'?BigInt(100+farmVarProd())*BigInt(farmVarComplete()?150:100):10000n
+// 品種分はその農園分 (100+全生産％)/100、コンプリートでさらに ×1.5。
+// 未発見なら 100×100 となり分母は従来通り揃う。
+const farmVarMult=key=>BigInt(100+farmVarProd(key))*BigInt(farmVarComplete(key)?150:100)
 function farmRateMilli(key=farmKey,at=Date.now()){
  const f=farmState(key);if(!f?.open)return 0n
  let base=0n
@@ -481,8 +561,8 @@ function farmShip(key){
 // 出品には在庫から自動生産30分分（上限）を納品する。一時倍率（黄金の恵み・
 // 品評会バフ）は納品上限と参加賞の在庫ボーナスから外す（季節・品種は含む）。
 // 点数（審査員ごと）= 基礎50 + レベル寄与 min(25, √Lv×5)
-//   + 品種/研究寄与（ネギ: 品種発見 最大10 + 品種改良Lv×0.25、
-//     ほうれん草・小麦・牧場: 品種改良Lv×0.75、いずれも上限15）
+//   + 品種/研究寄与（全農園共通: その農園の品種発見 最大10 +
+//     品種改良Lv×0.25、上限15）
 //   + 季節寄与 clamp((季節倍率-100)/25, -2, +2) + ランダム±15 を 0-100 に丸める。
 // 合計点のランク境界は 185 / 225 / 260 / 285。
 // 報酬バフは黄金の恵みとは別枠で状態に保存し、リロード・周回を越えて
@@ -503,9 +583,7 @@ function farmContestQuote(key=farmKey,now=Date.now()){
 }
 function farmContestScore(key,rand=Math.random){
  const def=farmDefs[key],f=farmState(key)
- const growth=key==='negi'
-  ?Math.min(15,farmVarFound()/farmVars.length*10+(f.research[2]||0)*0.25)
-  :Math.min(15,(f.research[2]||0)*0.75)
+ const growth=Math.min(15,farmVarFound(key)/farmVarList(key).length*10+(f.research[2]||0)*0.25)
  const season=Math.max(-2,Math.min(2,(farmSeasonMult(key)-100)/25))
  const expected=50+Math.min(25,Math.sqrt(farmLevel(key))*5)+growth+season
  const judges=def.contestJudges.map(who=>{
@@ -536,7 +614,7 @@ function farmContestModal(){
   +(q.wait?'<p class="gold">次の出品まで'+farmContestWaitText(q.wait)+'</p>'
     :q.qty>0n?'<p class="mint">今すぐ出品できます</p>'
     :'<p class="gold">出品できる在庫がありません（自動生産を育てるか、収穫しましょう）</p>')
-  +'<small>合計185点で佳作、225点で優秀賞、260点で最優秀賞、285点で'+def.contestRanks[4]+'。入賞すると30分間の生産バフ（優秀賞以上は味・提供にも）が得られます。参加賞は在庫ボーナスです。農園レベル・'+(key==='negi'?'品種発見・':'')+'品種改良・季節で点が伸びます。</small>'
+  +'<small>合計185点で佳作、225点で優秀賞、260点で最優秀賞、285点で'+def.contestRanks[4]+'。入賞すると30分間の生産バフ（優秀賞以上は味・提供にも）が得られます。参加賞は在庫ボーナスです。農園レベル・品種発見・品種改良・季節で点が伸びます。</small>'
   +'<button class="buy" id="farmContestGo"'+(can?'':' disabled')+'>出品する</button>')
  $('farmContestGo').onclick=()=>farmContestEnter(key)
 }
@@ -738,16 +816,14 @@ function farmHeader(list){
  ship.type='button';ship.className='farmShipBtn'
  ship.onclick=farmShipModal
  top.prepend(ship)
- // 品種図鑑はネギ専用。ほうれん草・小麦・牧場モードではボタンを出さない。
- if(farmKey==='negi'){
-  const book=document.createElement('button')
-  book.type='button';book.className='farmVarBtn'
-  const unread=a.farm.varsUnread||0
-  book.innerHTML='📖 品種図鑑 '+farmVarFound()+'/'+farmVars.length+(unread?'<span class="farmVarBadge">'+(unread>99?'99+':unread)+'</span>':'')
-  book.setAttribute('aria-label','ネギ品種図鑑を開く　発見 '+farmVarFound()+'/'+farmVars.length+(unread?'　新着 '+unread+' 件':''))
-  book.onclick=farmVarBook
-  top.prepend(book)
- }
+ // 品種図鑑ボタンは全農園のヘッダーに出し、今いる農園の図鑑を開く。
+ const book=document.createElement('button')
+ book.type='button';book.className='farmVarBtn'
+ const unread=f.varsUnread||0,found=farmVarFound(farmKey),varTotal=farmVarList(farmKey).length
+ book.innerHTML='📖 品種図鑑 '+found+'/'+varTotal+(unread?'<span class="farmVarBadge">'+(unread>99?'99+':unread)+'</span>':'')
+ book.setAttribute('aria-label',def.crop+'品種図鑑を開く　発見 '+found+'/'+varTotal+(unread?'　新着 '+unread+' 件':''))
+ book.onclick=()=>farmVarBook(farmKey)
+ top.prepend(book)
  // 品評会ボタンは相場表示の行に寄せる（ピルが増えてヘッダーが崩れないため）。
  const contest=document.createElement('button')
  contest.type='button';contest.className='farmContestBtn'
@@ -870,7 +946,7 @@ function farmHarvest(e){
  p.style.left=Math.max(4,Math.min(82,px*100-6))+'%'
  p.style.top=Math.max(8,Math.min(76,py*100-6))+'%'
  serve.append(p);setTimeout(()=>p.remove(),900)
- if(farmKey==='negi'&&Math.random()<farmVarChance())farmVarRoll()
+ if(Math.random()<farmVarChance(farmKey))farmVarRoll(farmKey)
  update();save()
 }
 function farmGoldenClick(){
@@ -896,12 +972,15 @@ function farmTick(now){
   if(farmMarketTick(key,now))farmMarketVoice(key,now)
  }
  if(!farmKeys.some(key=>farmOpen(key)))return
- // 品種の自動発見はネギ専用で、画面を開いている間だけ。1分あたりの
- // 期待値はタップ1回分（farmVarChance）と同程度になるよう経過時間で
+ // 品種の自動発見は開放済みの全農園分、画面を開いている間だけ
+ // （本店にいても判定する。従来のネギと同じ）。1分あたりの期待値は
+ // 農園ごとにタップ1回分（farmVarChance）と同程度になるよう経過時間で
  // 割る。間隔が空いても一気に判定しないよう dt は1秒で頭打ちにする。
  const varDt=farmVarAt?Math.min(now-farmVarAt,1000):0
  farmVarAt=now
- if(farmOpen('negi')&&varDt>0&&!document.hidden&&!$('modal')?.open&&Math.random()<1-Math.pow(1-farmVarChance(),varDt/60000))farmVarRoll(now)
+ if(varDt>0&&!document.hidden&&!$('modal')?.open)
+  for(const key of farmKeys)
+   if(farmOpen(key)&&Math.random()<1-Math.pow(1-farmVarChance(key),varDt/60000))farmVarRoll(key,now)
  const season=farmSeason()
  if(season!==farmSeasonSeen){
   const first=farmSeasonSeen<0
@@ -928,56 +1007,60 @@ function farmTick(now){
  if(farmMode)farmUpdate()
 }
 
-// ---- ネギ品種図鑑（変異種コレクション） ----
+// ---- 品種図鑑（変異種コレクション、牧場は血統） ----
 // 発見は画面を開いている間だけ。タップ収穫で基礎2％、品種改良研究
 // （research[2]）1段ごとに+0.2％（最大Lv.20で6％）。自動収穫は
 // farmTick 側で1分あたり同程度の期待値になるよう判定する。
 // 未発見を強く優先するので、コンプリートが現実的に進む。
-const farmVarChance=()=>0.02+0.002*a.farm.research[2]
+const farmVarChance=(key=farmKey)=>0.02+0.002*(farmState(key)?.research?.[2]||0)
 const farmVarEffectText=v=>'農園全生産 +'+v[5]+'%'+(v[6]?'・味 +'+v[6]+'%':'')+(v[7]?'・提供 +'+v[7]+'%':'')
-function farmVarEligible(v,now){
+function farmVarEligible(v,now,key=farmKey){
  if(v[8]==='night')return new Date(now).getHours()<5
- if(v[8]==='golden')return farmBuff('negi')>1
+ if(v[8]==='golden')return farmBuff(key)>1
+ if(v[8]==='winter')return Math.floor(now/120000)%4===3
+ if(v[8]==='summer')return Math.floor(now/120000)%4===1
  return true
 }
-function farmVarRoll(now=Date.now()){
- if(!farmOpen('negi')||fin||document.hidden)return false
- a.farm.vars??=farmVars.map(()=>0)
+function farmVarRoll(key=farmKey,now=Date.now()){
+ if(!farmOpen(key)||fin||document.hidden)return false
+ const def=farmDefs[key],f=farmState(key),list=farmVarList(key)
+ f.vars??=list.map(()=>0)
  const pool=[];let total=0
- farmVars.forEach((v,i)=>{
-  if(!farmVarEligible(v,now))return
+ list.forEach((v,i)=>{
+  if(!farmVarEligible(v,now,key))return
   let w=[0,100,60,35,18,8][v[1]]
-  if(!a.farm.vars[i]){
+  if(!f.vars[i]){
    w*=12
    // 条件付きは狙える時間が限られるので、未発見の間はさらに寄せる。
    if(v[8]==='golden')w*=6
-   if(v[8]==='night')w*=2
+   if(v[8]==='night'||v[8]==='winter'||v[8]==='summer')w*=2
   }
   pool.push([i,w]);total+=w
  })
  if(!total)return false
  let pick=Math.random()*total,i=pool[pool.length-1][0]
  for(const [j,w] of pool){if((pick-=w)<0){i=j;break}}
- const v=farmVars[i],isNew=!a.farm.vars[i]
- const bonus=farmGrant('negi',farmTapMilli('negi')*BigInt(v[1]*5))
- a.farm.vars[i]++
+ const v=list[i],isNew=!f.vars[i]
+ const bonus=farmGrant(key,farmTapMilli(key)*BigInt(v[1]*5))
+ f.vars[i]++
  if(isNew){
-  a.farm.varsUnread=(a.farm.varsUnread||0)+1
+  f.varsUnread=(f.varsUnread||0)+1
   toast('新品種発見！「'+v[0]+'」'+'★'.repeat(v[1])+'　'+farmVarEffectText(v)
-   +(farmVarComplete()?'　図鑑コンプリート！農園生産 ×1.5':''))
+   +(farmVarComplete(key)?'　図鑑コンプリート！'+def.name+'生産 ×1.5':''))
   voice(v[3],v[4])
   beep(990)
   medals.check()
   if(farmMode)farmRender()
   save()
  }else{
-  toast('「'+v[0]+'」をまた見つけた！ ネギ +'+fmt(bonus)+' 本（'+a.farm.vars[i]+'回目）')
+  toast('「'+v[0]+'」をまた見つけた！ '+def.crop+' +'+fmt(bonus)+' '+def.unit+'（'+f.vars[i]+'回目）')
  }
  return true
 }
 // 品種ごとのピクセル絵。art.js のアイコンと同じ16×16の矩形描画で、
 // 形と色だけ品種ごとに変える。未発見はCSSでシルエットにする。
-function farmVarIcon(c,i){
+function farmVarIcon(c,i,key='negi'){
+ if(key!=='negi')return farmVarIconOther(c,i,key)
  const [shape,leaf,light,stalk,accent]=farmVarArt[i]
  c.width=c.height=16
  const x=c.getContext('2d')
@@ -1035,11 +1118,86 @@ function farmVarIcon(c,i){
    r(6,9,3,5,stalk);r(6,9,1,5,light)
  }
 }
-function farmVarBook(){
- a.farm.varsUnread=0
- const found=farmVarFound(),complete=farmVarComplete()
- const cards=farmVars.map((v,i)=>{
-  const n=a.farm.vars?.[i]||0,stars='★'.repeat(v[1])+'☆'.repeat(5-v[1])
+// ほうれん草・小麦・牧場の品種絵。形（太い/細い/曲がり/公認/深夜/
+// 黄金/宇宙/概念/最後など）の意味はネギと揃え、作物・豚の姿で描く。
+function farmVarIconOther(c,i,key){
+ const [shape,main,light,sub,accent]=farmVarArtByKey[key][i]
+ c.width=c.height=16
+ const x=c.getContext('2d')
+ const r=(a,b,w,h,col)=>{x.fillStyle=col;x.fillRect(a,b,w,h)}
+ const sparkle=(sx,sy,col)=>{r(sx,sy,1,1,col);r(sx-1,sy+1,3,1,col);r(sx,sy+2,1,1,col)}
+ if(shape!=='concept'){
+  if(key==='ranch'){r(0,13,16,3,'#3f8f3a');r(2,13,4,1,'#57a047');r(10,14,4,1,'#57a047')}
+  else{r(1,14,14,2,'#5d3a1e');r(3,14,4,1,'#7a4c26');r(10,15,4,1,'#7a4c26')}
+ }
+ const wide=shape==='thick'?1:shape==='thin'?-1:0,bend=shape==='bent'?2:0
+ if(key==='spinach'){
+  // ロゼット状の葉身（中央・左右）と淡緑の茎。葉脈は明部で引く。
+  const leaf=(cx,top,w,tilt)=>{
+   for(let y=top;y<=11;y++){
+    const t=(y-top)/(11-top),half=Math.max(0,Math.round(w*Math.sin(Math.PI*Math.min(1,.15+t*.85))))
+    const px=Math.round(cx+tilt*t+bend*t)
+    r(px-half,y,half*2+1,1,main);r(px,y,1,1,light)
+   }
+  }
+  leaf(3-wide,5,2+wide,-1);leaf(12+wide,5,2+wide,1);leaf(8,2,2+wide,0)
+  r(7,11,2,3,sub);r(5,12,1,2,sub);r(10,12,1,2,sub)
+ }else if(key==='wheat'){
+  // 金色の穂（粒の塊）と茎、芒は明るい粒で表す。
+  for(const d of[-1,0,1]){
+   const sx=8+d*(4+wide),ex=sx+(d===0?bend:0)
+   r(sx,8,1,6,sub)
+   ;[1,3,3,3,3,3,1].forEach((w,g)=>{
+    r(ex-Math.floor(w/2),1+g,w,1,main)
+    if(w===3)r(ex-1,1+g,1,1,light)
+   })
+   r(ex-2,0,1,1,light);r(ex,0,1,1,light);r(ex+2,0,1,1,light)
+  }
+ }else{
+  // 豚の横顔。太い血統は体が大きく、細身は小さく、曲がりは頭が下がる。
+  const bw=9+wide*2,bh=6+(shape==='thick'?1:shape==='thin'?-1:0)
+  const hx=bw-1,hy=5+(shape==='bent'?1:0)
+  r(0,7,1,2,sub);r(0,7,2,1,sub) // 巻き尻尾
+  r(1,12-bh,bw,bh,main);r(2,12-bh,bw-3,1,light) // 体
+  r(hx,hy,6,6,main);r(hx,hy-2,2,2,sub) // 頭と耳
+  r(hx+4,hy+2,2,3,sub);r(hx+5,hy+3,1,1,main) // 鼻
+  r(hx+2,hy+2,1,1,'#24172a') // 目
+  r(3,12,2,2,sub);r(bw-2,12,2,2,sub) // 脚
+ }
+ // 形ごとの飾り（意味はネギ品種と共通）。
+ if(shape==='vivid'||shape==='golden'){
+  sparkle(2,4,accent);sparkle(13,3,accent)
+  if(shape==='golden')sparkle(12,10,accent)
+ }
+ if(shape==='night'){
+  r(13,1,2,1,accent);r(12,2,1,3,accent);r(13,5,2,1,accent)
+  r(3,1,1,1,accent);r(5,5,1,1,accent)
+ }
+ if(shape==='cosmic'){
+  r(2,1,1,1,accent);r(13,2,1,1,'#6dfaec');r(4,6,1,1,'#6dfaec')
+  r(12,8,1,1,accent);r(8,5,1,1,accent)
+ }
+ if(shape==='concept'){
+  r(5,0,6,1,accent);r(3,2,1,1,accent);r(12,2,1,1,accent)
+  r(3,6,1,1,accent);r(12,6,1,1,accent)
+ }
+ if(shape==='last'){r(5,0,6,1,accent);r(4,1,1,1,accent);r(11,1,1,1,accent)}
+ if(shape==='police'){
+  if(key==='ranch'){r(7,9,2,3,accent);r(7,10,2,1,'#ffce52')} // 公認の首輪
+  else{r(5,11,6,2,accent);r(7,11,2,2,'#ffce52')} // 公認の青い帯
+ }
+ if(shape==='season'){
+  if(key==='wheat'){r(12,0,3,3,'#ffce52');r(11,1,1,1,'#ffce52');r(15,1,1,1,'#ffce52')} // 初夏の太陽
+  else{r(2,2,1,1,'#ffffff');r(6,1,1,1,'#ffffff');r(11,3,1,1,'#ffffff');r(4,6,1,1,'#ffffff');r(13,7,1,1,'#ffffff')} // 霜・雪
+ }
+}
+
+function farmVarBook(key=farmKey){
+ const def=farmDefs[key],f=farmState(key),list=farmVarList(key)
+ f.varsUnread=0
+ const found=farmVarFound(key),complete=farmVarComplete(key)
+ const cards=list.map((v,i)=>{
+  const n=f.vars?.[i]||0,stars='★'.repeat(v[1])+'☆'.repeat(5-v[1])
   return n
    ?'<div class="varCard"><canvas></canvas><b>'+v[0]+'</b><span class="varStars">'+stars+'</span>'
     +'<span class="varEffect">'+farmVarEffectText(v)+'</span><small>'+v[2]+'</small>'
@@ -1047,12 +1205,12 @@ function farmVarBook(){
    :'<div class="varCard unknown"><canvas></canvas><b>？？？</b><span class="varStars">'+stars+'</span>'
     +'<small>'+v[9]+'</small><span class="varCount">未発見</span></div>'
  }).join('')
- modal('<div class="bookTop"><h2>ネギ品種図鑑</h2><small>収穫中に見つかる変異種のコレクション。品種改良研究で見つけやすくなります</small>'
-  +'<div class="bookBar"><div style="width:'+Math.round(found/farmVars.length*100)+'%"></div></div>'
-  +'<small class="bookStats">発見 '+found+' / '+farmVars.length+'　農園全生産 +'+farmVarProd()+'%・味 +'+farmVarSum(6)+'%・提供 +'+farmVarSum(7)+'%</small>'
-  +'<small class="mint">'+(complete?'★ コンプリート済み　農園生産 ×1.5':'全品種コンプリートで農園生産 ×1.5')+'</small></div>'
+ modal('<div class="bookTop"><h2>'+def.crop+'品種図鑑</h2><small>'+(key==='ranch'?'収穫中に見つかる血統のコレクション。品種改良研究で見つけやすくなります':'収穫中に見つかる変異種のコレクション。品種改良研究で見つけやすくなります')+'</small>'
+  +'<div class="bookBar"><div style="width:'+Math.round(found/list.length*100)+'%"></div></div>'
+  +'<small class="bookStats">発見 '+found+' / '+list.length+'　農園全生産 +'+farmVarProd(key)+'%・味 +'+farmVarSum(key,6)+'%・提供 +'+farmVarSum(key,7)+'%</small>'
+  +'<small class="mint">'+(complete?'★ コンプリート済み　'+def.name+'生産 ×1.5':'全品種コンプリートで'+def.name+'生産 ×1.5')+'</small></div>'
   +'<div class="varGrid">'+cards+'</div>')
- document.querySelectorAll('.varCard canvas').forEach((c,i)=>farmVarIcon(c,i))
+ document.querySelectorAll('.varCard canvas').forEach((c,i)=>farmVarIcon(c,i,key))
  if(farmMode)farmRender()
  save()
 }
