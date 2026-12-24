@@ -383,8 +383,8 @@ test('medals: ranks for old saves, hidden spoilers, totals and filters',`
  a.medals.expanded=true
  a.medals.won={first:true,master:true}
  medals.init();$('medals').onclick()
- assert.match($('rankTotals').innerHTML,/プラチナ<.span>0 . 21/)
- assert.match($('rankTotals').innerHTML,/金<.span>1 . 43/)
+ assert.match($('rankTotals').innerHTML,/プラチナ<.span>0 . 23/)
+ assert.match($('rankTotals').innerHTML,/金<.span>1 . 44/)
  assert.match($('medalList').innerHTML,/銅<.span><.span><div><strong>暖簾を出す/)
  assert.match($('medalList').innerHTML,/金<.span><.span><div><strong>腕一本で一万杯/)
  const awardRanks=[]
@@ -393,7 +393,7 @@ test('medals: ranks for old saves, hidden spoilers, totals and filters',`
   const html=$('medalList').innerHTML
   awardRanks.push(...html.matchAll(/data-rank="([a-z]+)"/g))
  }
- assert.equal(awardRanks.length,118)
+ assert.equal(awardRanks.length,123)
  awardTabs.children[4].onclick()
  assert.equal(($('medalList').innerHTML.match(/？？？？/g)||[]).length,20)
  assert(!$('medalList').innerHTML.includes('data-rank'))
