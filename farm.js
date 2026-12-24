@@ -556,7 +556,7 @@ function farmMarketSync(root=$('list')){
   idx.classList.toggle('low',q.market<=80)
  }
  if(btn){
-  const label='🚚 出荷 ¥'+fmt(q.yen)
+  const label='🚚 出荷 '+q.market+'%'
   if(btn.textContent!==label)btn.textContent=label
   btn.disabled=q.qty<=0n||q.yen<=0n
   btn.classList.toggle('high',q.market>=200)
@@ -862,29 +862,34 @@ function farmHeader(list){
  const top=document.createElement('div')
  top.className='tip tasting farmHead'
  farmWeatherSeen=farmKey+':'+Math.floor(Date.now()/600000)
- top.innerHTML='<strong>'+def.emoji+' '+def.name+' Lv.'+farmLevel()+'</strong>　'+seasonNames[farmSeason()]+' ×'+(farmSeasonMult()/100)+' · '+farmWeatherText()+(farmBuff()>1?'　<b class="gold">黄金の恵み ×3</b>':'')+'<span class="farmContestBuff"></span>'
-  +'<small>累計収穫 '+fmt(f.total)+' '+def.unit+' · 節目 '+farmMilestones()+'（全生産 +'+farmMilestones()+'%）</small>'
-  +'<small class="mint">本編への還元：この農園 味 +'+farmTasteOf(farmKey)+'% · 提供 +'+farmAutoOf(farmKey)+'%'
-  +(farmKeys.filter(k=>farmOpen(k)).length>1?'（農場合計 味 +'+farmTastePercent()+'% · 提供 +'+farmAutoBonus()+'%'+(link>0?'／連携Lv.'+link+' 生産 +'+(2*link)+'%・味/提供 +'+link+'%込み':'')+'）':'')
-  +'　<span class="farmMarketIdx"></span></small>'
- // 出荷ボタンは品種図鑑ボタンと並ぶ右寄せピル。中身は farmMarketSync。
- const ship=document.createElement('button')
- ship.type='button';ship.className='farmShipBtn'
- ship.onclick=farmShipModal
- top.prepend(ship)
- // 品種図鑑ボタンは全農園のヘッダーに出し、今いる農園の図鑑を開く。
+ const multi=farmKeys.filter(k=>farmOpen(k)).length>1
+ top.innerHTML='<div class="farmTitle"><strong>'+def.emoji+' '+def.name+' Lv.'+farmLevel()+'</strong><span>'+seasonNames[farmSeason()]+' ×'+(farmSeasonMult()/100)+' · '+farmWeatherText()+'</span>'
+  +(farmBuff()>1?'<b class="gold">黄金 ×3</b>':'')+'<span class="farmContestBuff"></span>'
+  +'<button type="button" class="farmInfoBtn" aria-label="'+def.name+'の詳細">ⓘ</button></div>'
+  +'<small class="mint">還元 味 +'+farmTasteOf(farmKey)+'% · 提供 +'+farmAutoOf(farmKey)+'%'
+  +(multi?'（合計 味 +'+farmTastePercent()+'% · 提供 +'+farmAutoBonus()+'%）':'')+'</small>'
+  +'<div class="farmBtns"></div>'
+ const btns=top.querySelector('.farmBtns')
  const book=document.createElement('button')
  book.type='button';book.className='farmVarBtn'
  const unread=f.varsUnread||0,found=farmVarFound(farmKey),varTotal=farmVarList(farmKey).length
- book.innerHTML='📖 品種図鑑 '+found+'/'+varTotal+(unread?'<span class="farmVarBadge">'+(unread>99?'99+':unread)+'</span>':'')
+ book.innerHTML='📖 品種 '+found+'/'+varTotal+(unread?'<span class="farmVarBadge">'+(unread>99?'99+':unread)+'</span>':'')
  book.setAttribute('aria-label',def.crop+'品種図鑑を開く　発見 '+found+'/'+varTotal+(unread?'　新着 '+unread+' 件':''))
  book.onclick=()=>farmVarBook(farmKey)
- top.prepend(book)
- // 品評会ボタンは相場表示の行に寄せる（ピルが増えてヘッダーが崩れないため）。
+ const ship=document.createElement('button')
+ ship.type='button';ship.className='farmShipBtn';ship.onclick=farmShipModal
  const contest=document.createElement('button')
- contest.type='button';contest.className='farmContestBtn'
- contest.onclick=farmContestModal
- top.querySelector('.farmMarketIdx').after(contest)
+ contest.type='button';contest.className='farmContestBtn';contest.onclick=farmContestModal
+ btns.append(book,ship,contest)
+ top.querySelector('.farmInfoBtn').onclick=()=>{
+  const q=farmShipQuote(farmKey)
+  modal('<h2>'+def.emoji+' '+def.name+' Lv.'+farmLevel()+'</h2>'
+   +'<p>累計収穫 '+fmt(f.total)+' '+def.unit+' · 節目 '+farmMilestones()+'（全生産 +'+farmMilestones()+'%）</p>'
+   +'<p>本編への還元：この農園 味 +'+farmTasteOf(farmKey)+'% · 提供 +'+farmAutoOf(farmKey)+'%'
+   +(multi?'<br>農場合計 味 +'+farmTastePercent()+'% · 提供 +'+farmAutoBonus()+'%'
+     +(link>0?'<br>連携Lv.'+link+'（生産 +'+(2*link)+'%・味/提供 +'+link+'%込み）':''):'')+'</p>'
+   +'<p>相場 '+q.market+'% · 出荷見込み ¥'+fmt(q.yen)+'</p>')
+ }
  if(list.firstChild)list.firstChild.replaceWith(top);else list.append(top)
  farmMarketSync(top)
 }
