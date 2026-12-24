@@ -96,8 +96,12 @@ const invasion=(()=>{
    voice(cleared?'参った！ 約束通り、全宇宙で食いに来たぞ。全員ライス付きだ！':a.ranks[5]>=20?'先週まで敵だったのに、今月から店長だよ。':factions[id][7],offset+id)
    beep(880);render()
    toast(cleared?'ボス撃退！ 大繁盛フィーバー突入！':won.map(i=>factions[i][0]).join('・')+'撃退！ 評判＋'+reward()*won.length+(cut?'　全作業 −'+cut/1000+'秒':''))
+   // Save on victory only. Serializing the whole state on every tap made
+   // rapid defending lag with a huge late-game save; hit progress is
+   // covered by the 3s periodic save and the pagehide/visibilitychange
+   // saves in game.js, so at most a few seconds of hits can be lost.
+   save()
   }
-  save()
  }
  function show(){
   if(!$('attack'))return
