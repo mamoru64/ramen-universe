@@ -597,6 +597,18 @@ body.farmMode #farmFloat{display:block}
 .farmMarketIdx{font-weight:800;white-space:nowrap}
 .farmMarketIdx.high{color:var(--gold)}
 .farmMarketIdx.low{color:var(--soft)}
+/* 品評会: 相場表示の行に寄せたピルと、審査結果モーダル。 */
+.farmContestBtn{margin-left:8px;padding:2px 10px;background:var(--well);color:var(--ink);border:1px solid var(--line);border-radius:99px;font:800 12.5px var(--sign);white-space:nowrap;vertical-align:1px}
+.farmContestBtn:hover{filter:brightness(1.07)}
+.farmContestBtn.ready{border-color:var(--gold);color:var(--gold)}
+.farmContestBuff{color:var(--gold);font-weight:800;white-space:nowrap}
+.contestJudge{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--line)}
+.contestJudge canvas{flex:none;width:44px;height:44px;background:var(--well);border:1px solid var(--line);border-radius:var(--radius);image-rendering:pixelated}
+.contestJudge b{font-family:var(--sign)}
+.contestJudge p{margin:2px 0 0}
+.contestScore{margin-left:auto;color:var(--gold);font:900 18px var(--sign);white-space:nowrap}
+.contestRank{text-align:center;color:var(--gold);font:900 24px var(--sign);margin:12px 0 4px}
+.contestRank small{display:block;color:var(--soft);font-size:13px}
 .farmVarBadge{display:inline-block;min-width:18px;margin-left:6px;padding:0 5px;border-radius:99px;background:#b62618;color:#fff;font:800 11px/1.5 system-ui;text-align:center;vertical-align:1px}
 #modal:has(.varGrid){width:min(480px,95%)}
 .varGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:10px}
@@ -615,4 +627,5 @@ body.farmMode #farmFloat{display:block}
  .varCard{padding:8px 6px}
  .varCard canvas{width:44px;height:44px}
  .farmVarBtn,.farmShipBtn{font-size:12px;padding:3px 8px}
+ .farmContestBtn{font-size:12px;padding:2px 8px}
 }

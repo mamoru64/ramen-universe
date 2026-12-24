@@ -19,6 +19,22 @@ const farmDefs={
   // 出荷セリフ [高値, 通常, 安値]。非収集セリフ。
   shipVoices:[['相場が跳ねてる。今売れ。青さは鮮度、鮮度は金だ。',1],['出荷か。刻みたてが店に回るなら、文句はない。',0],['安値で売るのか。……畑は逃げねえ。次の相場を狙え。',4]],
   unlockVoice:['自社農園？ ネギの青さで店の格が決まる。……いい判断だ。',0],
+  // 品評会。審査員は常連ID、コメントは点数帯 [低, 中, 高] × 各2パターン。
+  contestJudges:[0,1,4],
+  contestRanks:['参加賞','佳作','優秀賞','最優秀賞','伝説の青ネギ'],
+  contestLines:{
+   0:[['青さが基準に届いてない。全部普通の丼に乗せる資格を、まず畑で取り直してこい。','刻み幅を想像しただけで分かる。今日のネギは、まだ系譜の入口にも立ってない。'],
+      ['青さは基準内。刻み幅も想像できる。……悪くない。だが公認は、もう一段上だ。','全部普通に乗せて邪魔をしない。それは立派な仕事だ。次は主役を狙え。'],
+      ['青さ、香り、刻み幅。すべて基準内どころか、基準の方がこのネギに寄せてきた。','公認だ。海苔三枚と並べても格が落ちない。……むしろ海苔が緊張してる。']],
+   1:[['海苔で巻いて飯に乗せる前に、青さが負けてる。米は正直だぞ。ごまかしが効かない。','ネギ増しの前に、まず普通の量で勝負できる青さを持ってこい。'],
+      ['海苔巻きライスに乗せたら、ちゃんと青い香りが立つ。飯がもう一口進むやつだ。','刻みたてを飯に散らすと悪くない。豆板醤は少しだけ。主役はネギと米だ。'],
+      ['海苔で巻いて、飯に乗せて、完まくまで青さが残る。これはライスのおかずとして完成してる。','大ライスが足りない。ネギのせいだ。責任取って、もう一杯炊いてくれ。']],
+   4:[['昔の店のネギは、もっと青くて香りが立ってた。……まあ、畑はこれからだよ。','宇宙まで来てこの青さか。横浜の畑に謝りに行こうか。'],
+      ['ああ、この香りだ。何十年通っても、刻みたての青さには弱いんだよ。','直系だの資本系だの言う前に、このネギを全部普通に乗せてみな。話はそれからだ。'],
+      ['地平線までネギ畑を見てきたが、この一本は丼の中で春を始めるね。','最後のネギってやつがいるらしいが、今日のこれも次の宇宙に持っていきたい。']]
+  },
+  // 結果発表の非収集セリフ [セリフ, 話者]。ランク順。
+  contestVoices:[['参加賞か。畑は逃げねえ。青さを磨いて、また出品しろ。',0],['佳作だ。海苔巻きライスで祝おう。大ライス、追加で。',1],['優秀賞。全部普通の格が、今日は一段上がった。',0],['最優秀賞か。横浜の古参として、素直に嬉しいよ。',4],['伝説の青ネギだ。刻むな、まず拝め。……拝んだら刻め。全部普通に乗せろ。',0]],
   unlockText:'<p>自社農場シリーズ第一弾。店の窓の向こうに、ネギ畑を拓きます。</p><p>畝から惑星農園まで育てると、刻みたてのネギで<b class="gold">美味しさ</b>が上がり、配送網で<b class="gold">自動提供</b>も増えます。農園は宇宙崩壊を越えて継承されます。</p>',
   gear:[
    ['畝','rice',15,200,'土を盛って水はけを整えた畝。まずはここから。','畝がまっすぐだ。家系警察が測量に来たぞ。'],
@@ -50,6 +66,20 @@ const farmDefs={
   goldenVoices:[['黄金のほうれん草だと……。茹でるな、まず拝め。',3],['畑が光ってる。青菜が本気出してきたな。',1]],
   shipVoices:[['青菜が高値だ。茹でる前に売れ。鮮度がそのまま値段になる。',2],['出荷か。摘みたてが回るなら、茹で加減も決まる。',0],['安値か。ほうれん草は待てば甘くなる。……売るなら止めねえが。',3]],
   unlockVoice:['ほうれん草か。茹で加減ひとつで店の格が決まる。……いい判断だ。',0],
+  contestJudges:[0,3,4],
+  contestRanks:['参加賞','佳作','優秀賞','最優秀賞','伝説の青菜'],
+  contestLines:{
+   0:[['茹で加減以前の問題だ。葉の張りが基準に届いてない。検品は畑からやり直しだ。','ほうれん草増しを名乗るには、青菜の濃さが足りない。全部普通が泣くぞ。'],
+      ['茹でれば濃さは出る。海苔三枚と並べても、格は落ちない。悪くない。','葉の張り、色、軸の太さ。基準内だ。公認まで、あと一歩踏み込め。'],
+      ['この濃さなら、茹で時間を秒で管理する価値がある。青菜の基準を書き換えよう。','公認だ。スープの脂を吸っても青さが残る。……完まくまで計算に入れてある。']],
+   3:[['鶏油の黄金の膜に浮かべても、青菜が沈んでる。香りで勝負できる葉を持ってきて。','ほうれん草増しで健康を名乗るには、まず濃さが足りない。異論は認める。'],
+      ['鶏油を吸った葉が、いい色になる。唇に残る香りと喧嘩しない青さだね。','油多めの丼でも青菜の甘みが立つ。これなら健康だ。異論は認めない。'],
+      ['黄金の膜の上で青菜が光ってる。鶏油とほうれん草、今日は両方が主役だ。','一口目から完まくまで、青さと鶏の香りが交互に来る。……深呼吸が止まらない。']],
+   4:[['霜に当たった冬のほうれん草は、もっと甘いんだ。季節の読みからやり直そうか。','昔は青菜で店の格が分かったもんだ。今日のは、まだ修行中だね。'],
+      ['ああ、摘みたての甘さだ。スープの脂と喧嘩しない、いい青菜だよ。','海苔で巻いて飯に乗せてみな。青菜の濃さが、昔の店を思い出させる。'],
+      ['地平線まで青菜畑を見てきたが、この一束は丼の中で冬の朝を始めるね。','何周しても、この濃さだけは覚えてる。次の宇宙の最初の丼にも乗せてくれ。']]
+  },
+  contestVoices:[['参加賞か。茹で加減の前に、畑で濃さを磨いてこい。',0],['佳作。鶏油の膜の上で、青菜がちゃんと光ってたよ。',3],['優秀賞だ。青菜の基準、今日はこの束が決めた。',0],['最優秀賞か。冬の朝みたいな甘さだった。素直に嬉しいよ。',4],['伝説の青菜だ。茹でるな、まず拝め。……拝んだら、秒で茹でろ。',3]],
   unlockText:'<p>自社農場シリーズ第二弾。ネギ畑の隣に、ほうれん草畑を拓きます。</p><p>畝から惑星農園まで育てると、摘みたてのほうれん草で<b class="gold">美味しさ</b>が大きく上がります（自動提供への還元は控えめ）。冬が旬で、季節はネギと逆位相。農園は宇宙崩壊を越えて継承されます。</p>',
   gear:[
    ['畝','rice',15,200,'土を盛って水はけを整えた畝。ほうれん草は水はけ命。','畝がまっすぐだ。ほうれん草は茹で加減で化けるぞ。'],
@@ -109,8 +139,8 @@ const farmVarArt=[
 // 状態はネギが a.farm (在庫フィールド negi)、ほうれん草が a.farm2 (stock)。
 // 品種図鑑 (vars) はネギ専用なので a.farm にだけ持つ。
 const farmFresh=(key='negi')=>key==='spinach'
- ?{open:0,stock:0n,total:0n,gear:farmDefs.spinach.gear.map(()=>0),research:farmDefs.spinach.research.map(()=>0),t:Date.now(),golden:0,rem:0,market:100,marketAt:Date.now(),shipped:0}
- :{open:0,negi:0n,total:0n,gear:farmDefs.negi.gear.map(()=>0),research:farmDefs.negi.research.map(()=>0),t:Date.now(),golden:0,rem:0,vars:farmVars.map(()=>0),varsUnread:0,market:100,marketAt:Date.now(),shipped:0}
+ ?{open:0,stock:0n,total:0n,gear:farmDefs.spinach.gear.map(()=>0),research:farmDefs.spinach.research.map(()=>0),t:Date.now(),golden:0,rem:0,market:100,marketAt:Date.now(),shipped:0,contestAt:0,contestCount:0,contestBest:-1,contestLast:null,contestBuffUntil:0,contestMult:1,contestTaste:0,contestAuto:0}
+ :{open:0,negi:0n,total:0n,gear:farmDefs.negi.gear.map(()=>0),research:farmDefs.negi.research.map(()=>0),t:Date.now(),golden:0,rem:0,vars:farmVars.map(()=>0),varsUnread:0,market:100,marketAt:Date.now(),shipped:0,contestAt:0,contestCount:0,contestBest:-1,contestLast:null,contestBuffUntil:0,contestMult:1,contestTaste:0,contestAuto:0}
 const farmState=key=>key==='spinach'?a.farm2:a.farm
 const farmEligible=()=>a.n>=100000000000n||a.loop>=1
 const farmOpen=(key=farmKey)=>!!farmState(key)?.open
@@ -127,6 +157,16 @@ function farmNormalizeOne(key){
  f.market=Math.max(50,Math.min(300,Math.round(f.market)||100))
  f.marketAt=f.marketAt||Date.now()
  f.shipped=Math.max(0,Math.floor(f.shipped)||0)
+ // 品評会（旧セーブには無いので補完する）。contestBest は -1=未出品。
+ f.contestAt=Math.min(Date.now(),Math.max(0,Math.floor(f.contestAt)||0))
+ f.contestCount=Math.max(0,Math.floor(f.contestCount)||0)
+ f.contestBest=Number.isFinite(f.contestBest)?Math.max(-1,Math.min(4,Math.floor(f.contestBest))):-1
+ f.contestLast=Array.isArray(f.contestLast)&&f.contestLast.length>=2
+  ?[Math.max(0,Math.min(4,Math.floor(f.contestLast[0])||0)),Math.max(0,Math.min(300,Math.floor(f.contestLast[1])||0)),Math.max(0,Math.floor(f.contestLast[2])||0)]:null
+ f.contestBuffUntil=Math.max(0,Math.floor(f.contestBuffUntil)||0)
+ f.contestMult=Math.max(1,Math.min(10,Math.floor(f.contestMult)||1))
+ f.contestTaste=Math.max(0,Math.min(20,Math.floor(f.contestTaste)||0))
+ f.contestAuto=Math.max(0,Math.min(20,Math.floor(f.contestAuto)||0))
  if(key==='negi'){
   f.vars=farmVars.map((_,i)=>Math.max(0,Math.floor(f.vars?.[i])||0))
   f.varsUnread=Math.max(0,Math.floor(f.varsUnread)||0)
@@ -158,15 +198,20 @@ const farmVarComplete=()=>farmVarFound()>=farmVars.length
 // ネギは味・提供とも Lv×(1+研究×0.2)％、ほうれん草は味寄りで
 // 味 Lv×(1.5+研究×0.3)％・提供 Lv×(0.5+研究×0.1)％。
 // 起動直後 (farmNormalize 前) に呼ばれても落ちないよう ?. で守る。
+// 品評会バフ（黄金の恵みとは別枠）。期限内だけ生産倍率・味・提供に効く。
+// 起動直後（farmNormalize 前）に呼ばれても落ちないよう ?. で守る。
+const farmContestMult=(key=farmKey,at=Date.now())=>{const f=farmState(key);return f&&at<(f.contestBuffUntil||0)?(f.contestMult||1):1}
+const farmContestTaste=key=>{const f=farmState(key);return f?.open&&Date.now()<(f.contestBuffUntil||0)?(f.contestTaste||0):0}
+const farmContestAuto=key=>{const f=farmState(key);return f?.open&&Date.now()<(f.contestBuffUntil||0)?(f.contestAuto||0):0}
 const farmTasteOf=key=>{
  const f=farmState(key);if(!f?.open)return 0
  const [base,step]=farmDefs[key].taste
- return farmLevel(key)*(base+step*(f.research?.[3]||0))/10+(key==='negi'?farmVarSum(6):0)
+ return farmLevel(key)*(base+step*(f.research?.[3]||0))/10+(key==='negi'?farmVarSum(6):0)+farmContestTaste(key)
 }
 const farmAutoOf=key=>{
  const f=farmState(key);if(!f?.open)return 0
  const [base,step]=farmDefs[key].auto
- return Math.round(farmLevel(key)*(base+step*(f.research?.[4]||0))/10)+(key==='negi'?farmVarSum(7):0)
+ return Math.round(farmLevel(key)*(base+step*(f.research?.[4]||0))/10)+(key==='negi'?farmVarSum(7):0)+farmContestAuto(key)
 }
 const farmTastePercent=()=>farmTasteOf('negi')+farmTasteOf('spinach')
 const farmTastePoints=base=>Math.floor(base*farmTastePercent()/100)
@@ -175,19 +220,19 @@ const farmAutoBonus=()=>farmAutoOf('negi')+farmAutoOf('spinach')
 // 品種分はネギのみ (100+全生産％)/100、コンプリートでさらに ×1.5。
 // ほうれん草は vars=100×100 として分母を揃える。
 const farmVarMult=key=>key==='negi'?BigInt(100+farmVarProd())*BigInt(farmVarComplete()?150:100):10000n
-function farmRateMilli(key=farmKey){
+function farmRateMilli(key=farmKey,at=Date.now()){
  const f=farmState(key);if(!f?.open)return 0n
  let base=0n
  farmDefs[key].gear.forEach((g,i)=>{
   const n=f.gear[i];if(!n)return
   base+=BigInt(g[3])*BigInt(n)*pow(3,ranks(n))/pow(2,ranks(n))
  })
- const mult=BigInt(100+25*f.research[1])*BigInt(100+20*f.research[2])*BigInt(100+farmMilestones(key))*BigInt(Math.round(farmSeasonMult(key)))*BigInt(farmBuff(key))*farmVarMult(key)
+ const mult=BigInt(100+25*f.research[1])*BigInt(100+20*f.research[2])*BigInt(100+farmMilestones(key))*BigInt(Math.round(farmSeasonMult(key)))*BigInt(farmBuff(key))*BigInt(farmContestMult(key,at))*farmVarMult(key)
  return base*mult/1000000000000n
 }
 function farmTapMilli(key=farmKey){
  const f=farmState(key)
- const base=1000n*BigInt(100+50*f.research[0])*BigInt(100+20*f.research[2])*BigInt(Math.round(farmSeasonMult(key)))*BigInt(farmBuff(key))*farmVarMult(key)/10000000000n
+ const base=1000n*BigInt(100+50*f.research[0])*BigInt(100+20*f.research[2])*BigInt(Math.round(farmSeasonMult(key)))*BigInt(farmBuff(key))*BigInt(farmContestMult(key))*farmVarMult(key)/10000000000n
  return base+farmRateMilli(key)*2n/100n
 }
 const farmFmtRate=v=>{
@@ -209,7 +254,12 @@ function farmCollect(key,now,offline=false){
  if(!elapsed)return 0n
  const capped=offline?Math.min(elapsed,hours()*3600000):elapsed
  const eff=offline?50+5*f.research[5]:100
- return farmGrant(key,farmRateMilli(key)*BigInt(capped)*BigInt(eff)/100000n)
+ const start=now-capped,until=f.contestBuffUntil||0
+ // 品評会バフは期限で切れるので、留守中でも期限の前後で分けて計算する
+ // （季節など他の倍率は従来通り現在値で一括。黄金の恵みは保存されない）。
+ if(until>start&&until<now)
+  return farmGrant(key,(farmRateMilli(key,start)*BigInt(until-start)+farmRateMilli(key,now)*BigInt(now-until))*BigInt(eff)/100000n)
+ return farmGrant(key,farmRateMilli(key,now)*BigInt(capped)*BigInt(eff)/100000n)
 }
 // ---- 出荷相場 ----
 // 相場指数は農園ごとに独立し、50〜300％を1分ごとにランダムウォーク
@@ -246,8 +296,8 @@ function farmShipQuote(key=farmKey){
  const def=farmDefs[key],f=farmState(key)
  const zero={qty:0n,yen:0n,cap:0n,stock:0n,market:f?.market||100}
  if(!f?.open)return zero
- // 黄金の恵み（生産×3）は一時倍率なので上限量から外す。季節・品種は含む。
- const cap=farmRateMilli(key)/BigInt(farmBuff(key))*3600n/1000n
+ // 黄金の恵み（生産×3）と品評会バフは一時倍率なので上限量から外す。季節・品種は含む。
+ const cap=farmRateMilli(key)/BigInt(farmBuff(key)*farmContestMult(key))*3600n/1000n
  const stock=f[def.stock]
  const qty=stock<cap?stock:cap
  if(qty<=0n)return {...zero,cap,stock}
@@ -263,7 +313,8 @@ const farmShipVoice=(key,market)=>farmDefs[key].shipVoices[market>=200?0:market<
 function farmMarketSync(root=$('list')){
  if(!farmMode||!root)return
  const idx=root.querySelector('.farmMarketIdx'),btn=root.querySelector('.farmShipBtn')
- if(!idx&&!btn)return
+ const contest=root.querySelector('.farmContestBtn'),buff=root.querySelector('.farmContestBuff')
+ if(!idx&&!btn&&!contest)return
  const def=farmDefs[farmKey],q=farmShipQuote(farmKey)
  if(idx){
   const label='相場 '+q.market+'%'+(q.market>=200?'（高値）':q.market<=80?'（安値）':'')
@@ -278,6 +329,22 @@ function farmMarketSync(root=$('list')){
   btn.classList.toggle('high',q.market>=200)
   const aria=def.crop+'を出荷　相場 '+q.market+'%　見込み ¥'+fmt(q.yen)+(btn.disabled?'　出荷できる在庫がありません':'')
   if(btn.getAttribute('aria-label')!==aria)btn.setAttribute('aria-label',aria)
+ }
+ const now=Date.now(),f=farmState(farmKey)
+ if(contest){
+  const wait=Math.max(0,(f?.contestAt||0)+farmContestCooldown-now)
+  const label=wait?'🏆 品評会 '+farmContestWaitText(wait):'🏆 品評会'
+  if(contest.textContent!==label)contest.textContent=label
+  contest.classList.toggle('ready',!wait)
+  const aria=def.crop+'品評会を開く'+(wait?'　次の出品まで'+farmContestWaitText(wait):'　出品できます')
+  if(contest.getAttribute('aria-label')!==aria)contest.setAttribute('aria-label',aria)
+ }
+ if(buff){
+  const active=f&&now<(f.contestBuffUntil||0)
+  const label=active?'　品評会バフ 生産 ×'+(f.contestMult||1)
+   +((f.contestTaste||0)?'・味 +'+f.contestTaste+'%':'')+((f.contestAuto||0)?'・提供 +'+f.contestAuto+'%':'')
+   +'（'+farmContestWaitText(f.contestBuffUntil-now)+'）':''
+  if(buff.textContent!==label)buff.textContent=label
  }
 }
 function farmShipModal(){
@@ -311,6 +378,107 @@ function farmShip(key){
  if(farmMode)farmRender()
  update();save()
 }
+// ---- 品評会 ----
+// 常連3人が審査員になる任意の定期コンテスト。農園ごとに30分クールダウン。
+// 出品には在庫から自動生産30分分（上限）を納品する。一時倍率（黄金の恵み・
+// 品評会バフ）は納品上限と参加賞の在庫ボーナスから外す（季節・品種は含む）。
+// 点数（審査員ごと）= 基礎50 + レベル寄与 min(25, √Lv×5)
+//   + 品種/研究寄与（ネギ: 品種発見 最大10 + 品種改良Lv×0.25、
+//     ほうれん草: 品種改良Lv×0.75、いずれも上限15）
+//   + 季節寄与 clamp((季節倍率-100)/25, -2, +2) + ランダム±15 を 0-100 に丸める。
+// 合計点のランク境界は 185 / 225 / 260 / 285。
+// 報酬バフは黄金の恵みとは別枠で状態に保存し、リロード・周回を越えて
+// 期限まで有効。同じ農園で重なったら生産倍率・味・提供はそれぞれ強い方を
+// 残し、期限は長い方に延ばす（合算はしない）。味・提供は両農園分を合算する。
+const farmContestCooldown=1800000,farmContestBuffMs=1800000
+const farmContestThresholds=[185,225,260,285]
+// ランク順 [生産倍率, 味+%, 提供+%, 在庫ボーナス分(自動生産の分)]
+const farmContestRewards=[[1,0,0,15],[2,0,0,0],[3,5,0,0],[5,10,10,0],[10,20,20,0]]
+const farmContestWaitText=ms=>ms>=60000?'あと'+Math.ceil(ms/60000)+'分':'あと'+Math.ceil(ms/1000)+'秒'
+function farmContestQuote(key=farmKey,now=Date.now()){
+ const def=farmDefs[key],f=farmState(key)
+ const zero={qty:0n,cap:0n,stock:0n,wait:0}
+ if(!f?.open)return zero
+ const cap=farmRateMilli(key,now)/BigInt(farmBuff(key)*farmContestMult(key,now))*1800n/1000n
+ const stock=f[def.stock]
+ return {qty:stock<cap?stock:cap,cap,stock,wait:Math.max(0,(f.contestAt||0)+farmContestCooldown-now)}
+}
+function farmContestScore(key,rand=Math.random){
+ const def=farmDefs[key],f=farmState(key)
+ const growth=key==='negi'
+  ?Math.min(15,farmVarFound()/farmVars.length*10+(f.research[2]||0)*0.25)
+  :Math.min(15,(f.research[2]||0)*0.75)
+ const season=Math.max(-2,Math.min(2,(farmSeasonMult(key)-100)/25))
+ const expected=50+Math.min(25,Math.sqrt(farmLevel(key))*5)+growth+season
+ const judges=def.contestJudges.map(who=>{
+  const score=Math.max(0,Math.min(100,Math.round(expected+(rand()*2-1)*15)))
+  const lines=def.contestLines[who][score<60?0:score<80?1:2]
+  return {who,score,line:lines[Math.floor(rand()*lines.length)]}
+ })
+ const total=judges.reduce((sum,j)=>sum+j.score,0)
+ const rank=farmContestThresholds.filter(t=>total>=t).length
+ return {judges,total,rank,expected}
+}
+const farmContestRewardText=(key,rank)=>{
+ const def=farmDefs[key],[mult,taste,auto,stockMin]=farmContestRewards[rank]
+ if(stockMin)return '在庫ボーナス（自動生産'+stockMin+'分分）'
+ return def.name+'の生産 ×'+mult+'（30分）'+(taste?'・味 +'+taste+'%（30分）':'')+(auto?'・提供 +'+auto+'%（30分）':'')
+}
+function farmContestModal(){
+ const key=farmKey,def=farmDefs[key],f=farmState(key),now=Date.now()
+ farmCollect(key,now)
+ const q=farmContestQuote(key,now)
+ const last=f.contestLast
+ const can=!q.wait&&q.qty>0n
+ modal('<h2>🏆 '+def.crop+'品評会</h2>'
+  +'<p>審査員は常連の'+def.contestJudges.map(who=>regulars[who].name).join('・')+'。在庫から自動生産30分分（上限）を納品して出品します。クールダウンは30分です。</p>'
+  +'<p>出品 '+f.contestCount+' 回 · 最高ランク '+(f.contestBest>=0?def.contestRanks[f.contestBest]:'—')
+  +(last?' · 前回 '+def.contestRanks[last[0]]+'（'+last[1]+'点）':'')+'</p>'
+  +'<p>納品 <b>'+fmt(q.qty)+' '+def.unit+'</b>（在庫 '+fmt(q.stock)+' '+def.unit+'）</p>'
+  +(q.wait?'<p class="gold">次の出品まで'+farmContestWaitText(q.wait)+'</p>'
+    :q.qty>0n?'<p class="mint">今すぐ出品できます</p>'
+    :'<p class="gold">出品できる在庫がありません（自動生産を育てるか、収穫しましょう）</p>')
+  +'<small>合計185点で佳作、225点で優秀賞、260点で最優秀賞、285点で'+def.contestRanks[4]+'。入賞すると30分間の生産バフ（優秀賞以上は味・提供にも）が得られます。参加賞は在庫ボーナスです。農園レベル・'+(key==='negi'?'品種発見・':'')+'品種改良・季節で点が伸びます。</small>'
+  +'<button class="buy" id="farmContestGo"'+(can?'':' disabled')+'>出品する</button>')
+ $('farmContestGo').onclick=()=>farmContestEnter(key)
+}
+function farmContestEnter(key){
+ const def=farmDefs[key],f=farmState(key),now=Date.now()
+ farmCollect(key,now)
+ const q=farmContestQuote(key,now)
+ if(q.wait||q.qty<=0n){farmContestModal();return}
+ f[def.stock]-=q.qty
+ f.contestAt=now;f.contestCount++
+ const {judges,total,rank}=farmContestScore(key)
+ f.contestBest=Math.max(f.contestBest,rank)
+ f.contestLast=[rank,total,now]
+ const [mult,taste,auto,stockMin]=farmContestRewards[rank]
+ let bonus=0n
+ if(stockMin){
+  const base=farmRateMilli(key,now)/BigInt(farmBuff(key)*farmContestMult(key,now))
+  bonus=farmGrant(key,base*BigInt(stockMin*60))
+ }else{
+  const active=now<(f.contestBuffUntil||0)
+  f.contestMult=active?Math.max(f.contestMult||1,mult):mult
+  f.contestTaste=active?Math.max(f.contestTaste||0,taste):taste
+  f.contestAuto=active?Math.max(f.contestAuto||0,auto):auto
+  f.contestBuffUntil=Math.max(active?f.contestBuffUntil:0,now+farmContestBuffMs)
+ }
+ beep(rank>=4?990:880)
+ const [line,who]=def.contestVoices[rank]
+ voice(line,who)
+ medals.check()
+ if(farmMode)farmRender()
+ update();save()
+ modal('<h2>🏆 '+def.crop+'品評会・審査結果</h2>'
+  +judges.map(j=>'<div class="contestJudge"><canvas></canvas><div><b>'+regulars[j.who].name+'</b><p>'+j.line+'</p></div><span class="contestScore">'+j.score+'点</span></div>').join('')
+  +'<p class="contestRank">'+def.contestRanks[rank]+'<small>合計 '+total+' / 300点</small></p>'
+  +'<p>報酬：<b class="gold">'+farmContestRewardText(key,rank)+(bonus?'（'+def.crop+' +'+fmt(bonus)+' '+def.unit+'）':'')+'</b></p>'
+  +(rank>=4?'<p class="mint">「'+line+'」</p>':'')
+  +'<small>次の出品は30分後から。記録：出品 '+f.contestCount+' 回 · 最高ランク '+def.contestRanks[f.contestBest]+'</small>')
+ document.querySelectorAll('.contestJudge canvas').forEach((c,i)=>portrait(c,judges[i].who))
+}
+
 const farmCost=(base,n)=>{const d=pow(50,n);return (BigInt(base)*pow(59,n)+d-1n)/d}
 const farmResearchCost=i=>BigInt(farmDefs[farmKey].research[i][2])*BigInt(farmDefs[farmKey].research[i][3])**BigInt(farmState(farmKey).research[i])
 function farmQtyCost(i,qty){
@@ -457,7 +625,7 @@ function farmHeader(list){
  const def=farmDefs[farmKey],f=farmState(farmKey)
  const top=document.createElement('div')
  top.className='tip tasting farmHead'
- top.innerHTML='<strong>'+def.emoji+' '+def.name+' Lv.'+farmLevel()+'</strong>　'+seasonNames[farmSeason()]+'（生産 ×'+(farmSeasonMult()/100)+'）'+(farmBuff()>1?'　<b class="gold">黄金の恵み ×3</b>':'')
+ top.innerHTML='<strong>'+def.emoji+' '+def.name+' Lv.'+farmLevel()+'</strong>　'+seasonNames[farmSeason()]+'（生産 ×'+(farmSeasonMult()/100)+'）'+(farmBuff()>1?'　<b class="gold">黄金の恵み ×3</b>':'')+'<span class="farmContestBuff"></span>'
   +'<small>累計収穫 '+fmt(f.total)+' '+def.unit+' · 節目 '+farmMilestones()+'（全生産 +'+farmMilestones()+'%）</small>'
   +'<small class="mint">本編への還元：この農園 味 +'+farmTasteOf(farmKey)+'% · 提供 +'+farmAutoOf(farmKey)+'%'
   +(farmOpen('negi')&&farmOpen('spinach')?'（農場合計 味 +'+farmTastePercent()+'% · 提供 +'+farmAutoBonus()+'%）':'')
@@ -477,6 +645,11 @@ function farmHeader(list){
   book.onclick=farmVarBook
   top.prepend(book)
  }
+ // 品評会ボタンは相場表示の行に寄せる（ピルが増えてヘッダーが崩れないため）。
+ const contest=document.createElement('button')
+ contest.type='button';contest.className='farmContestBtn'
+ contest.onclick=farmContestModal
+ top.querySelector('.farmMarketIdx').after(contest)
  if(list.firstChild)list.firstChild.replaceWith(top);else list.append(top)
  farmMarketSync(top)
 }
