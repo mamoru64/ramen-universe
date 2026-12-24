@@ -360,6 +360,15 @@ function farmLevel(key=farmKey){
  const digits=f.total>0n?String(f.total).length-1:0
  return digits+farmMilestones(key)
 }
+// 農場ネットワーク連携。牧場の堆肥が畑へ、畑の残渣が飼料へ、
+// 小麦わらが敷料へ回る循環で、開放済み農園が2つ以上あるとき、
+// 最も育っていない農園のレベルが連携Lvになる（1つ以下なら0）。
+// セーブには持たず既存データから導出する。farmLevel が ?. で
+// 守られているので、起動直後（farmNormalize 前）でも落ちない。
+function farmLinkLevel(){
+ const levels=farmKeys.filter(key=>farmOpen(key)).map(key=>farmLevel(key))
+ return levels.length>1?Math.min(...levels):0
+}
 // 品種図鑑の効果。発見済み品種の分だけ割合で効く（再発見では増えない）。
 // 起動直後（farmNormalize 前）に旧セーブで呼ばれても落ちないよう ?. で守る。
 const farmVarList=key=>farmVarsByKey[key]
@@ -391,12 +400,15 @@ const farmAutoOf=key=>{
  const [base,step]=farmDefs[key].auto
  return Math.round(farmLevel(key)*(base+step*(f.research?.[4]||0))/10)+farmVarSum(key,7)+farmContestAuto(key)
 }
-const farmTastePercent=()=>farmKeys.reduce((s,key)=>s+farmTasteOf(key),0)
+// 連携分（味・提供とも +連携Lv％ポイント）も合計に含める。
+// 査察「農園なし」中は game.js 側で合計自体が0扱いになる。
+const farmTastePercent=()=>farmKeys.reduce((s,key)=>s+farmTasteOf(key),0)+farmLinkLevel()
 const farmTastePoints=base=>Math.floor(base*farmTastePercent()/100)
-const farmAutoBonus=()=>farmKeys.reduce((s,key)=>s+farmAutoOf(key),0)
+const farmAutoBonus=()=>farmKeys.reduce((s,key)=>s+farmAutoOf(key),0)+farmLinkLevel()
 // 生産量は 1/1000 単位 (本/束/俵/頭) の BigInt で扱う。
 // 品種分はその農園分 (100+全生産％)/100、コンプリートでさらに ×1.5。
 // 未発見なら 100×100 となり分母は従来通り揃う。
+// 連携分は全農園共通で ×(100+2×連携Lv)/100（分母も100倍）。
 const farmVarMult=key=>BigInt(100+farmVarProd(key))*BigInt(farmVarComplete(key)?150:100)
 function farmRateMilli(key=farmKey,at=Date.now()){
  const f=farmState(key);if(!f?.open)return 0n
@@ -405,12 +417,12 @@ function farmRateMilli(key=farmKey,at=Date.now()){
   const n=f.gear[i];if(!n)return
   base+=BigInt(g[3])*BigInt(n)*pow(3,ranks(n))/pow(2,ranks(n))
  })
- const mult=BigInt(100+25*f.research[1])*BigInt(100+20*f.research[2])*BigInt(100+farmMilestones(key))*BigInt(Math.round(farmSeasonMult(key)))*BigInt(farmBuff(key))*BigInt(farmContestMult(key,at))*farmVarMult(key)*BigInt(100+allyFarmPct())
- return base*mult/100000000000000n
+ const mult=BigInt(100+25*f.research[1])*BigInt(100+20*f.research[2])*BigInt(100+farmMilestones(key))*BigInt(Math.round(farmSeasonMult(key)))*BigInt(farmBuff(key))*BigInt(farmContestMult(key,at))*farmVarMult(key)*BigInt(100+allyFarmPct())*BigInt(100+2*farmLinkLevel())
+ return base*mult/10000000000000000n
 }
 function farmTapMilli(key=farmKey){
  const f=farmState(key)
- const base=1000n*BigInt(100+50*f.research[0])*BigInt(100+20*f.research[2])*BigInt(Math.round(farmSeasonMult(key)))*BigInt(farmBuff(key))*BigInt(farmContestMult(key))*farmVarMult(key)*BigInt(100+allyFarmPct())/1000000000000n
+ const base=1000n*BigInt(100+50*f.research[0])*BigInt(100+20*f.research[2])*BigInt(Math.round(farmSeasonMult(key)))*BigInt(farmBuff(key))*BigInt(farmContestMult(key))*farmVarMult(key)*BigInt(100+allyFarmPct())*BigInt(100+2*farmLinkLevel())/100000000000000n
  return base+farmRateMilli(key)*2n/100n
 }
 const farmFmtRate=v=>{
@@ -803,13 +815,13 @@ function farmUnlockModal(key='negi'){
  }
 }
 function farmHeader(list){
- const def=farmDefs[farmKey],f=farmState(farmKey)
+ const def=farmDefs[farmKey],f=farmState(farmKey),link=farmLinkLevel()
  const top=document.createElement('div')
  top.className='tip tasting farmHead'
  top.innerHTML='<strong>'+def.emoji+' '+def.name+' Lv.'+farmLevel()+'</strong>　'+seasonNames[farmSeason()]+'（生産 ×'+(farmSeasonMult()/100)+'）'+(farmBuff()>1?'　<b class="gold">黄金の恵み ×3</b>':'')+'<span class="farmContestBuff"></span>'
   +'<small>累計収穫 '+fmt(f.total)+' '+def.unit+' · 節目 '+farmMilestones()+'（全生産 +'+farmMilestones()+'%）</small>'
   +'<small class="mint">本編への還元：この農園 味 +'+farmTasteOf(farmKey)+'% · 提供 +'+farmAutoOf(farmKey)+'%'
-  +(farmKeys.filter(k=>farmOpen(k)).length>1?'（農場合計 味 +'+farmTastePercent()+'% · 提供 +'+farmAutoBonus()+'%）':'')
+  +(farmKeys.filter(k=>farmOpen(k)).length>1?'（農場合計 味 +'+farmTastePercent()+'% · 提供 +'+farmAutoBonus()+'%'+(link>0?'／連携Lv.'+link+' 生産 +'+(2*link)+'%・味/提供 +'+link+'%込み':'')+'）':'')
   +'　<span class="farmMarketIdx"></span></small>'
  // 出荷ボタンは品種図鑑ボタンと並ぶ右寄せピル。中身は farmMarketSync。
  const ship=document.createElement('button')
