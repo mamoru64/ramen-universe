@@ -1,6 +1,6 @@
 // Each record is a lifetime best. Decimal strings keep even late universes exact.
 const medals=(()=>{
- const sections=['営業','厨房','宇宙','撃退','隠し','農場']
+ const sections=['営業','厨房','宇宙','撃退','隠し','農場','挑戦']
  const rows=[
   ['first',0,'暖簾を出す','ひとつの宇宙で提供','bowls',1,'杯'],
   ['street',0,'路地裏の行列','ひとつの宇宙で提供','bowls',100,'杯'],
@@ -86,6 +86,16 @@ const medals=(()=>{
  secret('rainbow','七色の師範代','全スペシャルスキルをR3以上にする')
  secret('spacePot','宇宙で店炊き','宇宙複製釜を100台保有する')
  secret('legion','機械の大行列','湯切りロボを1万台保有する','robot',10000)
+ // 挑戦（査察・熟成・同盟・マネージャー・常連図鑑・農場連携）。
+ // 新部門は末尾（index 6）に追加し、既存部門の index と rows の
+ // 並びは変えない。熟成時間は消費で減る現在値だが、best が
+ // 最高記録として保持するので勲章は取り消されない。
+ series(6,'auditDone','家系警察の査察に合格（段階合計）','段階',[1,6,12,18],['査察初合格','家系警察のお墨付き','査察の常連','完全無欠の全部普通'])
+ series(6,'soupHours','呼び戻しスープの熟成分を溜める','時間',[10,100,1000],['呼び戻しの始まり','百時間の寸胴','千時間継ぎ足し'])
+ rows.push(['ally',6,'昨日の敵は今日の同盟','いずれかの勢力と同盟を結ぶ','ally',1,''])
+ rows.push(['manager',6,'任せた、マネージャー','自動購入マネージャーを雇用','manager',1,''])
+ series(6,'bookDone','常連図鑑のセリフを集め切る','人',[1,5,11,22],['最初の常連を極める','常連五人衆','宇宙の常連制覇','全常連コンプリート'])
+ series(6,'farmLink','農場ネットワーク連携レベル','Lv',[5,15,30],['循環の始まり','農場ネットワーク','完全循環農場'])
  // Display and rewards share the same rank, independent of save order.
  const metals=['bronze','silver','gold','platinum']
  const rankNames=['銅','銀','金','プラチナ']
@@ -97,14 +107,16 @@ const medals=(()=>{
   loops:[3,10,50],rank:[5,20,50],rep:[100,500,2000],wins:[50,100,1000],
   counter:[1000,10000],foe:[10,100],
   negiTotal:[100000000,10n**12n],farmVars:[12],farmShips:[20],farmGolden:[50],
-  farmContest:[10,50,100],farmContestBest:[2,3,4]
+  farmContest:[10,50,100],farmContestBest:[2,3,4],
+  auditDone:[6,12,18],soupHours:[10,100,1000],bookDone:[5,11,22],farmLink:[5,15,30]
  }
  const individual={
   pot:0,robot:0,factory:0,peace:1,album:1,types_4:1,streak_30:2,
   bare:0,seven:0,balance:1,army:2,clone:1,all:2,lastSecond:1,one:1,
   invite:0,pairs:2,even:2,rice:0,seats:0,crew:1,recipeBook:3,overnight:2,
   mirror:1,rainbow:3,spacePot:2,legion:2,
-  negiFarm:0,spinachFarm:1,wheatFarm:2,ranchFarm:3,farmVars_12:2,farmVars_24:2,farmVars_48:3
+  negiFarm:0,spinachFarm:1,wheatFarm:2,ranchFarm:3,farmVars_12:2,farmVars_24:2,farmVars_48:3,
+  ally:0,manager:1
  }
  function rankOf([id,,,,key,goal]){
   if(individual[id]!==undefined)return individual[id]
@@ -114,7 +126,7 @@ const medals=(()=>{
  const byRank=metals.map((_,rank)=>rows.filter(row=>rankOf(row)===rank))
  // Each medal gives one permanent, additive bonus within its category.
  const labels={hand:'手作業',auto:'自動提供',sale:'売上',pot:'仕込み報酬',build:'新規建設速度',train:'新規修行速度',guard:'侵略時の減収を軽減',strike:'迎撃力'}
- const kinds={taps:'hand',bowls:'sale',auto:'auto',pots:'auto',robot:'auto',factory:'auto',taste:'sale',food:'train',ops:'hand',batch:'pot',built:'build',rep:'sale',factions:'guard',album:'build',loops:'auto',rank:'train',types:'train',wins:'guard',counter:'hand',streak:'strike',negiFarm:'auto',spinachFarm:'auto',wheatFarm:'auto',ranchFarm:'auto',negiTotal:'sale',farmVars:'auto',farmShips:'sale',farmGolden:'auto',farmContest:'auto',farmContestBest:'sale'}
+ const kinds={taps:'hand',bowls:'sale',auto:'auto',pots:'auto',robot:'auto',factory:'auto',taste:'sale',food:'train',ops:'hand',batch:'pot',built:'build',rep:'sale',factions:'guard',album:'build',loops:'auto',rank:'train',types:'train',wins:'guard',counter:'hand',streak:'strike',negiFarm:'auto',spinachFarm:'auto',wheatFarm:'auto',ranchFarm:'auto',negiTotal:'sale',farmVars:'auto',farmShips:'sale',farmGolden:'auto',farmContest:'auto',farmContestBest:'sale',auditDone:'auto',soupHours:'sale',ally:'sale',manager:'build',bookDone:'auto',farmLink:'auto'}
  const special={bare:'hand',seven:'hand',balance:'train',army:'strike',clone:'auto',all:'sale',lastSecond:'guard',one:'strike',invite:'guard',pairs:'strike',even:'sale',rice:'auto',seats:'build',crew:'build',recipeBook:'pot',overnight:'pot',mirror:'build',rainbow:'train',spacePot:'auto',legion:'auto'}
  const bonusText=(key,n)=>key==='guard'?'侵略時の減収を'+n+'ポイント軽減':labels[key]+' ＋'+n+(key==='strike'?'':'％')
  // Guard totals 14 points, leaving 1% loss even with the full 20-point perk.
@@ -198,7 +210,19 @@ const medals=(()=>{
    farmShips:(a.farm?.shipped||0)+(a.farm2?.shipped||0)+(a.farm3?.shipped||0)+(a.farm4?.shipped||0),
    farmGolden:(a.farm?.golden||0)+(a.farm2?.golden||0)+(a.farm3?.golden||0)+(a.farm4?.golden||0),
    farmContest:(a.farm?.contestCount||0)+(a.farm2?.contestCount||0)+(a.farm3?.contestCount||0)+(a.farm4?.contestCount||0),
-   farmContestBest:Math.max(-1,a.farm?.contestBest??-1,a.farm2?.contestBest??-1,a.farm3?.contestBest??-1,a.farm4?.contestBest??-1)
+   farmContestBest:Math.max(-1,a.farm?.contestBest??-1,a.farm2?.contestBest??-1,a.farm3?.contestBest??-1,a.farm4?.contestBest??-1),
+   // 挑戦。medals.js は farm/audit/soup/manager/ally より前に読み込まれ、
+   // medals.init() の check() は各 Normalize より前に走るため、未初期化・
+   // 旧セーブ・壊れた型でも ?. と typeof ガードで落ちないようにする。
+   // 査察は a.audit.done の値合計（6種×3段階で最大18に丸める）。
+   auditDone:Math.min(18,Object.values(a.audit?.done||{}).reduce((s,v)=>s+Math.max(0,Number(v)||0),0)),
+   // 熟成は分単位の現在値。best が最高記録を保持する。
+   soupHours:Math.floor(Math.max(0,Number(a.soup?.age)||0)/60),
+   ally:Number(Number.isInteger(a.ally)&&a.ally>=0),
+   manager:Number(!!a.manager?.hired),
+   // 侵略勢力は bookLines が空で bookComplete が偽になるため数に入らない。
+   bookDone:typeof bookComplete==='function'&&typeof regulars!=='undefined'?regulars.filter((_,i)=>bookComplete(i)).length:0,
+   farmLink:typeof farmLinkLevel==='function'?farmLinkLevel():0
   }
   if(a.n>stats.bowls)stats.bowls=a.n
   let dirty=false
