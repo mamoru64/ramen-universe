@@ -848,12 +848,29 @@ function farmForceExit(){
 }
 function farmUnlockModal(key='negi'){
  const def=farmDefs[key],price=def.unlockYen,prev=def.unlockFrom
- const levelOk=!prev||farmLevel(prev)>=8
+ const prevOpen=!prev||farmOpen(prev),prevLevel=prev?farmLevel(prev):0
+ const levelOk=!prev||(prevOpen&&prevLevel>=8)
  const afford=a.yen>=price&&levelOk
+ const short=a.yen<price?price-a.yen:0n
+ // 未達理由を分けて示す: 前段未開放 / 前段Lv不足 / 費用不足。
+ // 農園Lvは累計収穫の桁数＋設備の節目数 (farmLevel) で上がる。
+ let condition=''
+ if(prev&&!prevOpen)condition='<p>開放条件 まず'+farmDefs[prev].name+'を開放してください（その後、'+farmDefs[prev].name+' Lv.8 以上）</p>'
+ else if(prev&&prevLevel<8)condition='<p>開放条件 '+farmDefs[prev].name+' Lv.8 以上（現在 Lv.'+prevLevel+'、あと '+(8-prevLevel)+' Lv）</p>'
+  +'<p><small>農園Lvは累計収穫の桁数＋設備の節目で上がります。収穫を重ね、設備を節目まで買い足しましょう。</small></p>'
+ else if(prev)condition='<p>開放条件 '+farmDefs[prev].name+' Lv.8 以上（現在 Lv.'+prevLevel+'）</p>'
+ const nav=prev&&!prevOpen?'<button class="small" id="farmUnlockPrev" aria-label="'+farmDefs[prev].name+'の開放画面へ">'+farmDefs[prev].name+'の開放画面へ</button>'
+  :prev&&prevLevel<8?'<button class="small" id="farmUnlockPrev" aria-label="'+farmDefs[prev].name+'へ移動して育てる">'+farmDefs[prev].name+'へ移動して育てる</button>':''
  modal('<h2>'+def.emoji+' '+def.name+'</h2>'+def.unlockText
-  +(prev?'<p>開放条件 '+farmDefs[prev].name+' Lv.8 以上（現在 Lv.'+farmLevel(prev)+'）</p>':'')
-  +'<p>開放費用 <b class="gold">¥'+fmt(price)+'</b>（所持金 ¥'+fmt(a.yen)+'）</p>'
+  +condition
+  +'<p>開放費用 <b class="gold">¥'+fmt(price)+'</b>（所持金 ¥'+fmt(a.yen)+(short?'、あと ¥'+fmt(short)+' 不足':'')+'）</p>'
+  +nav
   +'<button class="buy" id="farmUnlock"'+(afford?'':' disabled')+'>'+def.name+'を開放する</button>')
+ if(nav)$('farmUnlockPrev').onclick=()=>{
+  // modal() は showModal() するので、開いたまま次を開かず一度閉じる。
+  $('modal').close()
+  if(!farmOpen(prev))farmUnlockModal(prev);else farmEnter(prev)
+ }
  $('farmUnlock').onclick=()=>{
   if(a.yen<price||farmOpen(key))return
   if(prev&&farmLevel(prev)<8)return
