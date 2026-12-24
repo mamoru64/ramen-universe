@@ -116,7 +116,19 @@ const regulars=[
  {name:'極太麺次元の留学生',order:'麺やわめ・味薄め・野菜は普通',sprite:'exchangeStudent',prefs:[1,2,2,4,5,6],axis:'異文化理解',hint:'同盟を結び、評判が集まると…',
  profile:'極太麺次元（二郎系）から家系を学びに来た留学生。野菜マシの概念を持ち込もうとして、海苔三枚の完成度に衝撃を受けた。実は麺やわめ・味薄めが好きで、母次元では言えない。',
  lines:['野菜、マシマシで……あ、ここは家系でした。ほうれん草、普通で。すみません、癖で','麺が短い！　すすり切れる！　母次元では麺と格闘していたのに、ここでは会話ができる','海苔が三枚立っている。飾りじゃないんですね。ライスを巻くための設計なんですね','実は……やわめ・薄めが好きなんです。母次元には内緒にしてください。破門されます'],
- cond:[['good','この完成度、母次元にレポートします。「全部普通」が一番難しい、と'],['fever','この熱気、コールみたいです。……ニンニク入れますか？　あ、卓上でした']]}
+ cond:[['good','この完成度、母次元にレポートします。「全部普通」が一番難しい、と'],['fever','この熱気、コールみたいです。……ニンニク入れますか？　あ、卓上でした']]},
+ {name:'出荷相場師',order:'並・味薄め・油少なめ',sprite:'marketTrader',prefs:[3,2,1,3,3,6],axis:'相場の読み',hint:'相場の波を嗅ぎ分ける男が、畑の値動きを見ている',
+ profile:'ネギ相場で一財産を築いたが、全部ラーメンに消えた男。出荷相場の波は読めても、臨休だけは読めない。意外にも注文は味薄め・油少なめで、素材そのものの値段を当てる舌を持つ。',
+ lines:['完まくは損切りできない。丼の底が見えるまで、持ち続けるのが俺の投資哲学だ','ネギの相場が跳ねた日は、丼の上の刻みネギ一粒まで有り難く見える。……食うけどな','行列は需給のグラフだ。並びが伸びる店は買い、臨休の貼り紙は暴落の合図だ','海苔三枚は安定資産、ライスは配当だ。鶏油の膜に浮かぶ泡まで、値動きに見えてくる'],
+ cond:[['fever','この熱気、相場みたいに跳ねてる。買い時だ。並をもう一杯、薄め少なめで'],['midnight','深夜の相場は静かだ。寸胴の音だけが、明日の値動きを教えてくれる']]},
+ {name:'品評会審査員長',order:'全部普通',sprite:'chiefJudge',prefs:[3,3,3,4,5,6],axis:'審査の目',hint:'審査席の真ん中が、まだ空いている',
+ profile:'ほうれん草の青さの格付けに命を懸ける品評会の審査員長。審査席の真ん中が定位置だが、自分の注文は毎回全部普通。海苔への評価だけ、少し甘い。',
+ lines:['海苔三枚の格付けは一枚目で決まる。立っているか、しなっているか、審査はそこからだ','ほうれん草の青さは色だけじゃない。絞りの甘さまで含めて、青さと呼ぶんだ','審査員は三人いる。だが最終審査は自分の舌だ。格付けも、完まくも、譲れない','品評会で満点を付けた日も、自分の注文は全部普通。基準を持たない審査員は、審査員じゃない'],
+ cond:[['good','今日の青さは格付け最高級だ。審査席の真ん中から、太鼓判を押そう'],['fever','熱気まで審査対象だ。行列の熱が丼を育てる。……この一杯、満点に近い']]},
+ {name:'注文票の配達員',order:'硬め・大ライス・海苔増し',sprite:'courier',prefs:[4,3,3,5,4,6],axis:'配達速度',hint:'注文票を束ねて運ぶ足音がする',
+ profile:'常連たちの注文票を束ねて、銀河中に配達する配達員。配達先が三光年先でも麺が伸びる前に届けるが、自分の注文はいつも後回し。行列の最後尾が一番の休憩場所。',
+ lines:['臨休の店への配達が一番つらい。注文票の束を抱えて、貼り紙の前で立ち尽くすんだ','注文票は束ねて運ぶ。家系警察の全部普通と迷惑客の全部多めを混ぜたら、銀河が揉める','配達先は三光年先でも、麺が伸びる前に届けるのが仕事だ。自分の分は、いつも最後でいい','行列の最後尾に並ぶ時間が一番の休憩だ。赤提灯を見ながら、海苔巻きライスの順番を考える'],
+ cond:[['away','留守の間も注文票は届いてたよ。束ねて、ここに置いといた。配達完了だ'],['midnight','深夜便は静かで速い。赤提灯だけが、宛先を教えてくれる']]}
 ]
 // Pixel sprites in the same string-grid style as art.js (palette letters
 // w/y/o/k/g/r/b/m/s/t/p; r shifts colour with the regular's ID).
@@ -142,7 +154,10 @@ Object.assign(sprites,{
  susuru:'..kkkkkkk../.kkkkkkkkk./.ppppppppp./kkkkkkkkkkk/kkkkkkkkkkk/.ppppppppp./..ppwwwpp../...ppppp.../.rrrrrrrrr./rrwwwwwwwrr/rrwkkkkkwrr/.rrrrrrrrr.',
  soupSpirit:'...m...m.../..m.m.m.m../...mmmmm.../..mmmmmmm../.mmkmmmkmm./.mmmmmmmmm./..mmwwwmm../...mmmmm.../.sssssssss./ssywywywyss/.sttttttts./..ttttttt..',
  scarecrow:'...yyyyy.../..yyyyyyy../.yyyyyyyyy./...ppppp.../...pkpkp.../...ppppp.../y.ttttttt.y/yytttgtttyy/..ttttttt../...ttttt.../....ttt..../....ttt....',
- exchangeStudent:'..ooooooo../.oyoyoyoyo./.oyoyoyoyo./..ppppppp../..pkpppkp../..ppppppp../...pwwwp.../.bbbbbbbbb./bbwwbwbwwbb/.bbbbbbbbb./..bb...bb..'
+ exchangeStudent:'..ooooooo../.oyoyoyoyo./.oyoyoyoyo./..ppppppp../..pkpppkp../..ppppppp../...pwwwp.../.bbbbbbbbb./bbwwbwbwwbb/.bbbbbbbbb./..bb...bb..',
+ marketTrader:'...kkkkk.../..kkkkkkk../.ppppppppp./.pkpppkppp./.ppppppppp./..ppwwwpp../...ppppp.../.ooooooooo./.oyoyoyoyo./.ooooooooo./.oyoyoyoyo./.ooooooooo.',
+ chiefJudge:'...wwwww.../..wwwwwww../.wpppppppw./.wpkpppkpw./.wpppppppw./..ppwwwpp../...ppppp.../.kkrrwrrkk./kk.yyyyy.kk/.k.ywywy.k./....yyy..../...yyyyy...',
+ courier:'..bbbbbbb../.bbbbbbbbb./bbbbbbbbbbb/.ppppppppp./.pkpppkppp./.ppppppppp./..ppwwwpp../...ppppp.../.ggggggggg./ggooooooogg/gowwwwwwwog/ggooooooogg'
 })
 function portrait(c,i){icon(c,regulars[i].sprite||'face',i)}
 function greetRegular(stage){
@@ -205,6 +220,11 @@ function bookUnlocked(i){
   // farm.js loads after this file, so farmKeys/farmOpen are runtime-only refs.
   case 20:return typeof farmKeys!=='undefined'&&farmKeys.every(k=>farmOpen(k))
   case 21:return a.ally>=0&&(a.rep||[]).reduce((s,v)=>s+(v||0),0)>=50
+  // farm.js / order.js load after this file; the counters live on the save
+  // object, so read them defensively like medals.js farmShips does.
+  case 22:return (a.farm?.shipped||0)+(a.farm2?.shipped||0)+(a.farm3?.shipped||0)+(a.farm4?.shipped||0)>=10
+  case 23:return (a.farm?.contestCount||0)+(a.farm2?.contestCount||0)+(a.farm3?.contestCount||0)+(a.farm4?.contestCount||0)>=10
+  case 24:return (a.order?.done||0)>=10
  }
  return false
 }
@@ -300,7 +320,7 @@ function radarSVG(g){
  })
  return s+'</svg>'
 }
-const bookSections=[['最初の常連',0,5],['宇宙の常連',5,11],['条件付き常連',11,22]]
+const bookSections=[['最初の常連',0,5],['宇宙の常連',5,11],['条件付き常連',11,25]]
 function bookCard(g,i){
  const met=bookMet(i),seen=bookSeen(i).length,total=bookLines(i).length
  const card=document.createElement(met?'button':'div')
