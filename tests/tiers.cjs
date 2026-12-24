@@ -18,6 +18,9 @@ function test(name,body,loop=30,overrides={}){
  const soupTastePct=()=>0,soupBuff=()=>false,soupTick=()=>{},soupInit=()=>{},soupSection=()=>'',soupBind=()=>{}
  // manager.js is not concatenated either: no auto-purchase in balance tests.
  const managerInit=()=>{},managerTick=()=>{}
+ // ally.js is not concatenated either: no alliance bonus, and summary()'s
+ // ally line/button/bind are no-ops (summary is called in a raid test).
+ const allyTastePct=()=>0,allySalePct=()=>0,allyFarmPct=()=>0,allyAutoPct=()=>0,allyInit=()=>{},allySummaryLine=()=>'',allyButton=()=>'',allyBind=()=>{}
  `+src+`
  render=update=toast=voice=()=>{};finish=()=>{fin=true}
  a.medals={best:{},won:{},unread:[],queue:[]};$('medals').setAttribute=()=>{};const now=Date.now(),r=a.ranks

@@ -132,14 +132,15 @@ const invasion=(()=>{
  }
  function summary(container){
   const r=a.ranks[5],[lo,hi,baseCut]=evolution.raids(r),cut=baseCut+raidCut()/1000
-  container.innerHTML='<h2>宇宙別の評判</h2><b class="gold">恒久売上ボーナス ＋'+score()+'％</b>'+(r?'<small class="mint">のれん分け　自動提供 ＋'+branchTotal()+'％</small>':'')+(r>=3?'<button class="buy" id="callRaid">宣戦布告</button>':'')+'<div id="armies"></div><p>丼をタップして1勢力撃退で評判＋'+reward()+'・売上＋'+famePercent(reward())+'％。周回後も有効。</p><small>100杯から襲来。通常45秒、ボス60秒。売上−'+penalty()+'％。次は'+lo+'〜'+hi+'秒後。閉店中の新規襲来なし。フィーバー中を除き15％でボス襲来。開始時の必要タップ数の10倍で全勢力を撃退すると、100秒間は提供数と売上総額が10倍。'+(cut?'1勢力撃退で全作業を'+cut+'秒短縮。':'')+(r>=10?'2勢力を同時迎撃。':'')+(r>=20?'撃退後30秒間は自動提供2倍。':'')+'</small>'
+  container.innerHTML='<h2>宇宙別の評判</h2><b class="gold">恒久売上ボーナス ＋'+score()+'％</b>'+(r?'<small class="mint">のれん分け　自動提供 ＋'+branchTotal()+'％</small>':'')+allySummaryLine()+(r>=3?'<button class="buy" id="callRaid">宣戦布告</button>':'')+'<div id="armies"></div><p>丼をタップして1勢力撃退で評判＋'+reward()+'・売上＋'+famePercent(reward())+'％。周回後も有効。</p><small>100杯から襲来。通常45秒、ボス60秒。売上−'+penalty()+'％。次は'+lo+'〜'+hi+'秒後。閉店中の新規襲来なし。フィーバー中を除き15％でボス襲来。開始時の必要タップ数の10倍で全勢力を撃退すると、100秒間は提供数と売上総額が10倍。'+(cut?'1勢力撃退で全作業を'+cut+'秒短縮。':'')+(r>=10?'2勢力を同時迎撃。':'')+(r>=20?'撃退後30秒間は自動提供2倍。':'')+'</small>'
   if($('callRaid')){$('callRaid').onclick=declare;refresh()}
   factions.forEach((f,i)=>{
    const row=document.createElement('div'),c=document.createElement('canvas')
    row.className='army';icon(c,f[2])
-   row.innerHTML='<div><b>'+f[0]+'軍</b><small>要 '+Math.ceil(f[3]/defense())+'回</small></div><div>評判 '+a.rep[i]+'<small class="mint">売上 +'+famePercent(a.rep[i])+'%</small></div>'
+   row.innerHTML='<div><b>'+f[0]+'軍</b><small>要 '+Math.ceil(f[3]/defense())+'回</small></div><div>評判 '+a.rep[i]+'<small class="mint">売上 +'+famePercent(a.rep[i])+'%</small></div>'+allyButton(i)
    row.prepend(c);$('armies').append(row)
   })
+  allyBind(container)
  }
- return {refresh,adjust,init,unit,active,show,defend,check,expire,guest,summary}
+ return {refresh,adjust,init,unit,active,show,defend,check,expire,guest,summary,offset}
 })()

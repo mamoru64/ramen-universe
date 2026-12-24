@@ -405,12 +405,12 @@ function farmRateMilli(key=farmKey,at=Date.now()){
   const n=f.gear[i];if(!n)return
   base+=BigInt(g[3])*BigInt(n)*pow(3,ranks(n))/pow(2,ranks(n))
  })
- const mult=BigInt(100+25*f.research[1])*BigInt(100+20*f.research[2])*BigInt(100+farmMilestones(key))*BigInt(Math.round(farmSeasonMult(key)))*BigInt(farmBuff(key))*BigInt(farmContestMult(key,at))*farmVarMult(key)
- return base*mult/1000000000000n
+ const mult=BigInt(100+25*f.research[1])*BigInt(100+20*f.research[2])*BigInt(100+farmMilestones(key))*BigInt(Math.round(farmSeasonMult(key)))*BigInt(farmBuff(key))*BigInt(farmContestMult(key,at))*farmVarMult(key)*BigInt(100+allyFarmPct())
+ return base*mult/100000000000000n
 }
 function farmTapMilli(key=farmKey){
  const f=farmState(key)
- const base=1000n*BigInt(100+50*f.research[0])*BigInt(100+20*f.research[2])*BigInt(Math.round(farmSeasonMult(key)))*BigInt(farmBuff(key))*BigInt(farmContestMult(key))*farmVarMult(key)/10000000000n
+ const base=1000n*BigInt(100+50*f.research[0])*BigInt(100+20*f.research[2])*BigInt(Math.round(farmSeasonMult(key)))*BigInt(farmBuff(key))*BigInt(farmContestMult(key))*farmVarMult(key)*BigInt(100+allyFarmPct())/1000000000000n
  return base+farmRateMilli(key)*2n/100n
 }
 const farmFmtRate=v=>{

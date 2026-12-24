@@ -168,6 +168,12 @@ body[data-era=void]{
 .army{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding:9px 0}
 .army canvas{width:45px;height:45px}
 .army div:last-child{margin-left:auto;text-align:right}
+.allyNow{margin:6px 0}
+.army .allyBtn{margin-left:auto;padding:6px 8px;background:var(--pad);color:var(--ink);border:1px solid var(--edge);border-radius:var(--radius);box-shadow:0 2px 0 var(--edge);font:700 13px var(--sign);line-height:1.3;text-align:center}
+.army .allyBtn small{display:block;font-size:11px;color:var(--soft)}
+.army .allyBtn.allyOn{background:var(--call);color:var(--lit)}
+.army .allyBtn.allyOn small{color:var(--lit);opacity:.85}
+.army .allyBtn:disabled{background:var(--well);border-color:var(--line);box-shadow:none;color:var(--soft);cursor:default}
 .fight,.underAttack .normalServe{display:none}
 .underAttack .fight{display:inline}
 #attack:not([hidden]){position:absolute;top:8px;left:50%;transform:translateX(-50%);background:#29101af2;border:2px solid #ff9956;color:#fff6dc;border-radius:7px;display:flex;align-items:center;gap:12px;padding:8px 16px;z-index:4;width:min(390px,95%);pointer-events:none;box-shadow:0 2px 9px #26081288}
