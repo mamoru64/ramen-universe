@@ -9,20 +9,29 @@
 #limitedForm .limitedTops label{display:flex;align-items:center;min-height:32px;overflow-wrap:anywhere}
 .limitedActions{display:flex;flex-wrap:wrap;gap:6px}.limitedActions button{min-height:40px}
 .limitedBowl{width:min(100%,190px);display:block;margin:0 auto}
-.limitedSaved{display:block;text-align:left;width:100%;margin:5px 0}.limitedSaved small{display:block}
+#limitedSavedChips{display:flex;align-items:center;gap:6px;min-width:0}
+#limitedSavedChips:empty{display:none}
+.limitedChipsHead{flex:none;font-size:12px;font-weight:800;color:var(--gold)}
+.limitedChipsRow{display:flex;gap:6px;min-width:0;overflow-x:auto;padding:2px;scrollbar-width:none}
+.limitedChipsRow::-webkit-scrollbar{display:none}
+.limitedChip{flex:none;max-width:190px;min-height:40px;padding:6px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.limitedChip.on{outline:2px solid var(--gold);outline-offset:-2px;font-weight:800}
+.limitedUnknown{opacity:.72}
 #limitedPreview{text-align:center;padding:7px;border:1px solid #a68658;border-radius:8px}
 #limitedPreview p{margin:3px 0;font-size:13px}
 .limitedPlot{position:relative;isolation:isolate;min-height:0;border-radius:8px;overflow:hidden;background:var(--well);border:1px solid var(--line)}
 .limitedPlot .radar{position:relative;width:min(100%,198px);height:auto;margin:auto;overflow:visible}
-.limitedPlot .radar text{font-size:13px;paint-order:stroke;stroke:var(--well);stroke-width:2.5px;stroke-linejoin:round}
+.limitedPlot .radar text{font-size:13px;font-weight:800;paint-order:stroke;stroke:var(--well);stroke-width:4.5px;stroke-linejoin:round}
 .limitedPlot .radarRing{stroke:color-mix(in srgb,var(--ink) 32%,transparent)}
 .limitedPlot .radarFill{fill-opacity:.23}
 .limitedPlot .radarComparison{fill:none;stroke:var(--mint);stroke-width:2.3;stroke-dasharray:5 3;stroke-linecap:round;stroke-linejoin:round}
 .limitedPlot .limitedBowl,.limitedMystery{position:absolute;top:52%;left:50%;width:min(100%,330px);transform:translate(-50%,-50%);pointer-events:none}
-.limitedPlot .limitedBowl{height:auto;opacity:.58}
+.limitedPlot .limitedBowl{height:auto;opacity:.5}
 .limitedPlot .limitedMystery{left:0;right:0;top:0;bottom:0;display:grid;align-items:center;margin-inline:auto;transform:none}
-.limitedMystery svg{display:block;width:100%;height:auto;fill:color-mix(in srgb,var(--ink) 18%,var(--well));stroke:color-mix(in srgb,var(--ink) 30%,var(--well));stroke-width:2}
-.limitedMystery span{position:absolute;z-index:1;left:50%;top:66%;transform:translate(-50%,-50%);color:var(--ink);font-size:12px;font-weight:900;white-space:nowrap;background:var(--well);border:1px solid var(--line);border-radius:99px;padding:2px 7px}
+.limitedMystery svg{display:block;width:100%;height:auto;fill:color-mix(in srgb,var(--ink) 15%,var(--well));stroke:color-mix(in srgb,var(--ink) 30%,var(--well));stroke-width:2}
+/* Dead centre: the axis labels all sit on the radar's rim, so the badge
+   clears every label instead of covering the lower-left one. */
+.limitedMystery span{position:absolute;z-index:1;left:50%;top:54%;transform:translate(-50%,-50%);color:var(--ink);font-size:12px;font-weight:900;white-space:nowrap;background:var(--well);border:1px solid var(--line);border-radius:99px;padding:2px 7px}
 @media (min-height:650px){
  #limitedPlot{position:sticky;top:-12px;z-index:2}
 }

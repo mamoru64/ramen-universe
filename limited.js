@@ -285,13 +285,13 @@ const limited=(()=>{
   s.unread=false
   const report=s.report
   const result=report?'<details open><summary>前回の営業結果</summary><p>'+escape(label(report.recipe))+'：'+fmt(BigInt(report.sold||0))+'杯 ／ 上乗せ ¥'+fmt(BigInt(report.bonus||0))+'</p>'+(report.discovered?'<p class="gold">限定銘柄「'+escape(report.discovered)+'」を発見！</p>':'')+(report.visits?.length?'<p>来店 '+report.visits.length+'件</p>'+visitsHTML(report.visits,8,false):'')+'</details>':''
-  let r={...defaults,...s.draft};let mins=s.minutes||5,compare=null
+  let r={...defaults,...s.draft};let mins=s.minutes||5,compare=null,compareTouched=false
   const known=regulars.map((g,i)=>({g,i})).filter(({g,i})=>g.prefs&&bookMet(i))
   modal('<h2>限定営業</h2>'+result+'<p class="mint">本店は通常通り。提供の最大1割が限定杯になります。</p><form id="limitedForm"></form><details><summary>限定レシピ帳 · 発見 '+found().length+' / '+combos.length+'</summary><div id="limitedBook"></div></details>'+guestSection())
   const form=$('limitedForm')
   const render=()=>{
-   const compareField=known.length?'<label>常連の好みを重ねる<select id="limitedCompare"><option value="">比較しない</option>'+known.map(({g,i})=>'<option value="'+i+'"'+(i===compare?' selected':'')+'>'+escape(g.name)+'</option>').join('')+'</select></label><small>点線は図鑑の好み。常連ごとに異なる6つ目の軸は比較しません。</small>':''
-   form.innerHTML='<div id="limitedPlot"></div><div class="limitedFields">'+
+   const compareField=known.length?'<label>常連の好みを重ねる<select id="limitedCompare"><option value="">比較しない</option>'+known.map(({g,i})=>'<option value="'+i+'"'+(i===compare?' selected':'')+'>'+escape(g.name)+'</option>').join('')+'</select></label><small>点線は図鑑の好み（相性◎の常連を自動選択・変更可）。6つ目の軸は比較しません。</small>':''
+   form.innerHTML='<div id="limitedSavedChips"></div><div id="limitedPlot"></div><div class="limitedFields">'+
     select('ls','提供スタイル',styles,r.style)+select('ln','麺',noodles,r.noodle)+(r.style===1?'':select('lb','スープ',broths,r.broth))+select('lt',r.style===1?'タレ':'味付け',sauces,r.sauce)+select('lo','香味油',oils,r.oil)+select('ld','味の濃さ',['薄め','普通','濃いめ'],(r.strength-1)/2)+select('lf','油の量',['少なめ','普通','多め'],(r.fat-1)/2)+select('lh','麺の硬さ',['やわめ','普通','硬め'],(r.hard-1)/2)+(r.sauce===3?select('lc','辛さ',['控えめ','普通','辛め'],(r.heat-1)/2):'')+'</div>'+
     '<fieldset><legend>トッピング（最大3つ）</legend><div class="limitedTops">'+toppings.map((t,i)=>'<label><input type="checkbox" value="'+i+'"'+(r.tops.includes(i)?' checked':'')+'> '+t+'</label>').join('')+'</div></fieldset>'+
     '<label>黒板のメニュー名<input type="text" id="limitedName" maxlength="40" placeholder="空欄なら自動命名" value="'+escape(r.name)+'"></label><div id="limitedPreview"></div>'+compareField+
@@ -302,6 +302,9 @@ const limited=(()=>{
     if(id==='ls'||id==='lt')render();else preview()
    }}
    if($('limitedCompare'))$('limitedCompare').onchange=ev=>{
+    // A manual choice (including 比較しない) wins for the rest of this
+    // form session; reopening the form re-enables the auto-suggestion.
+    compareTouched=true
     compare=ev.target.value===''?null:Number(ev.target.value);preview()
    }
    // Name and duration do not change the visitor forecast, so those
@@ -320,9 +323,26 @@ const limited=(()=>{
     s.saved??=[]
     const copy={...r,tops:[...r.tops]}
     s.saved=[copy,...s.saved.filter(x=>JSON.stringify(x)!==JSON.stringify(copy))].slice(0,12)
-    s.draft=copy;save();book();toast('限定レシピを保存した')
+    s.draft=copy;save();savedChips();toast('限定レシピを保存した')
    }
+   savedChips()
    preview()
+  }
+  // Saved recipes live as one chip row at the top of the form (the only
+  // recall route; the recipe book below lists signature dishes only).
+  function savedChips(){
+   const box=$('limitedSavedChips');if(!box)return
+   const saved=s.saved||[]
+   box.innerHTML=saved.length?'<span class="limitedChipsHead">保存</span><div class="limitedChipsRow">'+saved.map((recipe,i)=>'<button class="small limitedChip" type="button" data-recipe="'+i+'" title="'+escape(summary(recipe))+'" aria-label="保存レシピ「'+escape(label(recipe))+'」を呼び出す（'+escape(summary(recipe))+'）">🍜 '+escape(label(recipe))+'</button>').join('')+'</div>':''
+   box.querySelectorAll('[data-recipe]').forEach(b=>b.onclick=()=>{const x=s.saved[Number(b.dataset.recipe)];r={...x,tops:[...x.tops]};render()})
+   markChips()
+  }
+  function markChips(){
+   const box=$('limitedSavedChips');if(!box)return
+   box.querySelectorAll('[data-recipe]').forEach(b=>{
+    const on=JSON.stringify(s.saved[Number(b.dataset.recipe)])===JSON.stringify(r)
+    b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))
+   })
   }
   let forecast=null
   function preview(reuse=false){
@@ -333,7 +353,16 @@ const limited=(()=>{
    if(!reuse||!forecast){
     const list=eligible(r,false)
     forecast={good:list.filter(x=>x.score<=2).length,
+     // First selectable ◎ regular (met, so present in the compare
+     // select) from the same scan: no extra eligible() call.
+     top:list.find(x=>x.score<=2&&bookMet(x.i))?.i??null,
      names:list.slice(0,4).map(x=>(x.score<=2?'◎ ':'○ ')+(bookMet(x.i)?regulars[x.i].name:'まだ会っていない常連'))}
+   }
+   // Auto-suggest the forecast's top ◎ regular for the radar overlay
+   // until the user picks someone (or 比較しない) themselves.
+   if(!compareTouched&&compare!==forecast.top){
+    compare=forecast.top
+    const sel=$('limitedCompare');if(sel)sel.value=compare===null?'':String(compare)
    }
    const {good,names}=forecast
    // Mirrors uplift(): combo +5%, otherwise +0.5% per ◎ regular up to
@@ -350,10 +379,13 @@ const limited=(()=>{
    $('limitedPlot').innerHTML=plot(r,compare===null?null:regulars[compare])
    $('limitedPreview').innerHTML='<b>'+escape(label(r))+'</b><p>'+hint+'</p>'+returns+'<p>来店予想：'+(names.join(' ／ ')||'様子見')+'</p><small>'+(revealed(r)?'図鑑と同じ目盛りで、今の一杯を比べられます。':'初めてのレシピは、最初の一杯を出すと姿が見えます。')+'</small>'
    form.querySelectorAll('input[type=checkbox]').forEach(b=>b.disabled=!b.checked&&r.tops.length===3)
+   markChips()
   }
   function book(){
-   $('limitedBook').innerHTML=(s.saved||[]).map((recipe,i)=>'<button class="small limitedSaved" type="button" data-recipe="'+i+'">'+escape(label(recipe))+'<small>'+summary(recipe)+'</small></button>').join('')+'<ul>'+combos.map(([id,name])=>'<li>'+(s.found?.[id]?escape(name):'？？？')+'</li>').join('')+'</ul>'
-   $('limitedBook').querySelectorAll('[data-recipe]').forEach(b=>b.onclick=()=>{const x=s.saved[Number(b.dataset.recipe)];r={...x,tops:[...x.tops]};render()})
+   // Signature dishes only (saved recipes are recalled from the chip
+   // row at the top). Undiscovered dishes hint at their style alone:
+   // name and ingredients stay hidden.
+   $('limitedBook').innerHTML='<ul>'+combos.map(([id,name,style])=>'<li>'+(s.found?.[id]?escape(name):'<span class="limitedUnknown">？？？（'+styles[style]+'）</span>')+'</li>').join('')+'</ul>'
   }
   form.onsubmit=ev=>{
    ev.preventDefault()
