@@ -108,10 +108,14 @@ const medals=(()=>{
  // 追加し、既存勲章のID・並びは変えない。単位は rank 等と同じく空。
  series(6,'farmSoil','農園の土づくり度合計','',[100,250,400],['土と向き合う','豊かな土壌','完全循環の土'])
  // Display and rewards share the same rank, independent of save order.
+ series(6,'limitedCombos','限定銘柄を発見','種',[3,6,10,14],['限定はじめました','黒板が足りない','何屋か分からない名店','多元宇宙の麺博覧会'])
+ secret('limitedTour','一軒だけのラーメン博物館','札幌味噌・燕三条風・博多豚骨を発見','limitedTour',1)
+ secret('limitedDry','レンゲ、今日は休みです','汁なしを3銘柄発見','limitedDry',3)
  const metals=['bronze','silver','gold','platinum']
  const rankNames=['銅','銀','金','プラチナ']
  // Minimum goals for silver, gold and platinum, in the metric's own units.
  const thresholds={
+  limitedCombos:[6,10,14],
   taps:[1000,10000,100000],bowls:[200000000,10n**18n,10n**100n],
   auto:[10n**8n,10n**16n,10n**40n],batch:[50,100,1000],built:[10000,50000],
   ops:[50,250,1000],food:[500,2000],taste:[1000,10000],
@@ -122,6 +126,7 @@ const medals=(()=>{
   auditDone:[6,12,18],soupHours:[10,100,1000],bookDone:[5,11,22],farmLink:[5,15,30],orderDone:[10,50,100]
  }
  const individual={
+  limitedTour:2,limitedDry:1,
   pot:0,robot:0,factory:0,peace:1,album:1,types_4:1,streak_30:2,
   bare:0,seven:0,balance:1,army:2,clone:1,all:2,lastSecond:1,one:1,
   invite:0,pairs:2,even:2,rice:0,seats:0,crew:1,recipeBook:3,overnight:2,
@@ -136,8 +141,8 @@ const medals=(()=>{
  }
  const byRank=metals.map((_,rank)=>rows.filter(row=>rankOf(row)===rank))
  // Each medal gives one permanent, additive bonus within its category.
- const labels={hand:'手作業',auto:'自動提供',sale:'売上',pot:'仕込み報酬',build:'新規建設速度',train:'新規修行速度',guard:'侵略時の減収を軽減',strike:'迎撃力'}
- const kinds={taps:'hand',bowls:'sale',auto:'auto',pots:'auto',robot:'auto',factory:'auto',taste:'sale',food:'train',ops:'hand',batch:'pot',built:'build',rep:'sale',factions:'guard',album:'build',loops:'auto',rank:'train',types:'train',wins:'guard',counter:'hand',streak:'strike',negiFarm:'auto',spinachFarm:'auto',wheatFarm:'auto',ranchFarm:'auto',negiTotal:'sale',farmVars:'auto',farmShips:'sale',farmGolden:'auto',farmContest:'auto',farmContestBest:'sale',auditDone:'auto',soupHours:'sale',ally:'sale',manager:'build',bookDone:'auto',farmLink:'auto',orderDone:'auto',farmSoil:'auto'}
+ const labels={limited:'限定営業の上乗せ',hand:'手作業',auto:'自動提供',sale:'売上',pot:'仕込み報酬',build:'新規建設速度',train:'新規修行速度',guard:'侵略時の減収を軽減',strike:'迎撃力'}
+ const kinds={limitedCombos:'limited',limitedTour:'limited',limitedDry:'limited',taps:'hand',bowls:'sale',auto:'auto',pots:'auto',robot:'auto',factory:'auto',taste:'sale',food:'train',ops:'hand',batch:'pot',built:'build',rep:'sale',factions:'guard',album:'build',loops:'auto',rank:'train',types:'train',wins:'guard',counter:'hand',streak:'strike',negiFarm:'auto',spinachFarm:'auto',wheatFarm:'auto',ranchFarm:'auto',negiTotal:'sale',farmVars:'auto',farmShips:'sale',farmGolden:'auto',farmContest:'auto',farmContestBest:'sale',auditDone:'auto',soupHours:'sale',ally:'sale',manager:'build',bookDone:'auto',farmLink:'auto',orderDone:'auto',farmSoil:'auto'}
  const special={bare:'hand',seven:'hand',balance:'train',army:'strike',clone:'auto',all:'sale',lastSecond:'guard',one:'strike',invite:'guard',pairs:'strike',even:'sale',rice:'auto',seats:'build',crew:'build',recipeBook:'pot',overnight:'pot',mirror:'build',rainbow:'train',spacePot:'auto',legion:'auto'}
  const bonusText=(key,n)=>key==='guard'?'侵略時の減収を'+n+'ポイント軽減':labels[key]+' ＋'+n+(key==='strike'?'':'％')
  // Guard totals 14 points, leaving 1% loss even with the full 20-point perk.
@@ -234,6 +239,7 @@ const medals=(()=>{
  function check(legacy=false){
   const b=book()
   const stats={
+   ...((typeof limited!=='undefined')?limited.metric():{}),
    bowls:previousEnd,auto:rate()/scale,
    pots:a.g[0],robot:a.g[4],factory:a.g[5],taste:taste(),food:sum(a.food),ops:sum(a.ops),
    rep:sum(a.rep),factions:a.rep.filter(Boolean).length,album:(a.album||0)+1,

@@ -1,0 +1,14 @@
+#limitedBtn{margin:0 0 5px;min-height:34px;color:var(--gold,#efb861);font-weight:800}
+.limitedSign{width:max-content;margin:4px auto;color:#f7cf86;background:#633329;border:1px solid #b1774d;padding:2px 10px;border-radius:12px;font-size:12px}
+#limitedForm{display:grid;gap:10px;margin:10px 0 16px}
+#limitedForm label{display:grid;gap:4px;min-width:0;font-size:13px}
+#limitedForm select,#limitedForm input:not([type=checkbox]){width:100%;box-sizing:border-box;min-height:40px;padding:6px;border:1px solid #a68658;border-radius:6px;color:inherit;background:var(--panel,#302821);font:inherit;font-size:16px}
+#limitedForm option{color:#241a10;background:#fff2d9}
+#limitedForm fieldset{padding:8px;margin:0;min-width:0;border:1px solid #a68658;border-radius:8px}
+.limitedFields,.limitedTops{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#limitedForm .limitedTops label{display:flex;align-items:center;min-height:32px;overflow-wrap:anywhere}
+.limitedActions{display:flex;flex-wrap:wrap;gap:6px}.limitedActions button{min-height:40px}
+.limitedBowl{width:min(100%,190px);display:block;margin:0 auto}
+.limitedSaved{display:block;text-align:left;width:100%;margin:5px 0}.limitedSaved small{display:block}
+#limitedPreview{text-align:center;padding:7px;border:1px solid #a68658;border-radius:8px}
+#limitedPreview p{margin:3px 0;font-size:13px}

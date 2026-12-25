@@ -1,5 +1,5 @@
 const fs=require('fs'),assert=require('node:assert/strict')
-const src=['evolution.js','fever.js','invasion.js','medals.js','game.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n').split('evolution.init(last);')[0]
+const src=['evolution.js','fever.js','invasion.js','medals.js','limited.js','game.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n').split('evolution.init(last);')[0]
 const failures=[]
 function test(name,body,loop=30,overrides={}){
  const data={n:'0',yen:'0',loop,g:[],log:[],t:1000000,...overrides}
@@ -383,8 +383,8 @@ test('medals: ranks for old saves, hidden spoilers, totals and filters',`
  a.medals.expanded=true
  a.medals.won={first:true,master:true}
  medals.init();$('medals').onclick()
- assert.match($('rankTotals').innerHTML,/プラチナ<.span>0 . 25/)
- assert.match($('rankTotals').innerHTML,/金<.span>1 . 45/)
+ assert.match($('rankTotals').innerHTML,/プラチナ<.span>0 . 26/)
+ assert.match($('rankTotals').innerHTML,/金<.span>1 . 47/)
  assert.match($('medalList').innerHTML,/銅<.span><.span><div><strong>暖簾を出す/)
  assert.match($('medalList').innerHTML,/金<.span><.span><div><strong>腕一本で一万杯/)
  const awardRanks=[]
@@ -393,9 +393,9 @@ test('medals: ranks for old saves, hidden spoilers, totals and filters',`
   const html=$('medalList').innerHTML
   awardRanks.push(...html.matchAll(/data-rank="([a-z]+)"/g))
  }
- assert.equal(awardRanks.length,127)
+ assert.equal(awardRanks.length,131)
  awardTabs.children[4].onclick()
- assert.equal(($('medalList').innerHTML.match(/？？？？/g)||[]).length,20)
+ assert.equal(($('medalList').innerHTML.match(/？？？？/g)||[]).length,22)
  assert(!$('medalList').innerHTML.includes('data-rank'))
  a.medals.won.rainbow=true;awardTabs.children[4].onclick()
  assert.match($('medalList').innerHTML,/プラチナ<.span><.span><div><strong>七色の師範代/)
@@ -432,4 +432,29 @@ test('rank rewards: existing medals use the new rates once, including fractional
  assert.deepEqual(a.medals.queue,[])
 `,0)
 // Run every test even if one fails, but keep the exit code honest.
+test('limited: recipes, first sale, deadline, medal ranks and persistence',`
+ const recipe={style:1,noodle:2,broth:0,sauce:4,oil:1,strength:3,fat:3,hard:3,heat:3,tops:[9,10],name:'自由名'}
+ assert.equal(limited.combos.length,16)
+ assert.equal(limited.matched(recipe)[0],'drykaro')
+ assert.equal(limited.matched({...recipe,style:0}),undefined)
+ assert.equal(limited.matched({...recipe,tops:[9]}),undefined)
+ assert.equal(limited.unlocked(),false)
+ complete('g',15,1,true)
+ assert.equal(limited.unlocked(),true)
+ a.limited.active={recipe,start:now,until:now+5000,sold:'0',bonus:'0'}
+ limited.sale(9n,now,false);assert.equal(a.limited.active.sold,'0')
+ limited.sale(1n,now,false);assert.equal(a.limited.active.sold,'1')
+ assert.equal(a.limited.active.bonus,String(price(false)/20n))
+ assert.equal(a.limited.active.discovered,'汁なし家郎')
+ assert.equal(limited.metric().limitedDry,1)
+ limited.sale(100n,now+5001,false);assert.equal(a.limited.active.sold,'1')
+ settle(now,now+6000,true);assert.equal(a.limited.active,undefined)
+ assert.equal(a.limited.report.closed,now+5000)
+ assert.equal(limited.preserve(a).found.drykaro,true)
+ a.limited.found=Object.fromEntries(limited.combos.map(([id])=>[id,true]))
+ medals.check()
+ assert.equal(a.medals.won.limitedCombos_14,true)
+ assert.equal(a.medals.won.limitedTour,true)
+ assert.equal(a.medals.won.limitedDry,true)
+`,0)
 if(failures.length){console.error(failures.length+' test(s) failed: '+failures.join(', '));process.exitCode=1}

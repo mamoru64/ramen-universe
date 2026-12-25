@@ -367,10 +367,11 @@ if(idx%2===0&&(a.shop.some(Boolean)||a.g[4])){
 }
 if(a.n>=first&&n%2===0)return voice(['上限突破？ こっちはまだ一杯目の海苔が届いてねえよ。','前の宇宙はもっと醤油が立ってた。レシピ変えた？','何周しても普通で頼むのが一番だな。'][n/2],n)
 voice(chatter[a.n>=2e8?3:a.g[5]?2:a.n>=100?1:0][n],n)}
-function gain(v,under=invasion.active()){
+function gain(v,under=invasion.active(),at=Date.now()){
  if(fin||!v)return
  let old=a.n;a.n+=v;if(a.n>end)a.n=end
  a.yen+=(a.n-old)*price(under)
+ limited.sale(a.n-old,at,under)
  auditGain(a.n-old)
  orderGain(a.n-old)
  if(a.n>=end)return finish()
@@ -385,7 +386,7 @@ function gain(v,under=invasion.active()){
 // save. Once a second is soon enough for the award notice and the bonus,
 // and direct callers (finish, farm events) still check immediately.
 let lastMedalCheck=0
-function update(){if(farmMode){farmUpdate();return}farmSyncButton();auditSync();fever.sync();invasion.show();showPrep();let l=level(),name=stages[l][1]
+function update(){limited.sync();if(farmMode){farmUpdate();return}farmSyncButton();auditSync();fever.sync();invasion.show();showPrep();let l=level(),name=stages[l][1]
 setText($('total'),fmt(a.n));setText($('money'),fmt(a.yen));setText($('rate'),showRate(rate()));if($('power'))setText($('power'),auditNoTap()?'+0 杯（査察中）':'+'+showRate(hit())+' 杯')
 meters.update();if(typeof infoNote!=='undefined')infoNote.update()
 if(bulk===MAX&&refreshAt!==null&&a.yen>=refreshAt)return render()
@@ -813,6 +814,7 @@ function complete(k,i,qty,silent=false){
  const t=taste(),count=a[k][i]
  if(evolution.split(k,i))evolution.grant(k,i,1)
  a[k][i]+=qty
+ if(k==='g'&&i===15){const fresh=!a.limited?.unlocked;(a.limited??={}).unlocked=true;if(fresh&&!silent)toast('限定営業 解放！')}
  if(k==='g')medals.add('built',qty)
  if(silent)return
  const delta=taste()-t,row=groups[k][i]
@@ -859,7 +861,7 @@ function reset(n,choice){
  const old=a
  a=fresh(n)
  if(n)Object.assign(a,{previousEnd:String(end),motion:old.motion,audio:old.audio,album:old.album,rep:old.rep,medals:old.medals,
-  ops:old.ops,food:old.food,perks:old.perks,audit:old.audit,soup:old.soup,manager:old.manager,ally:old.ally,eventSeen:old.eventSeen,order:old.order,farm:old.farm,farm2:old.farm2,farm3:old.farm3,farm4:old.farm4,book:old.book,bookUnread:old.bookUnread,bookNew:old.bookNew,awayLong:old.awayLong,shop:shop.map(()=>0),ranks:old.ranks.map((r,i)=>r+Number(i===choice)),jobs:[]})
+  ops:old.ops,food:old.food,perks:old.perks,audit:old.audit,soup:old.soup,manager:old.manager,ally:old.ally,eventSeen:old.eventSeen,order:old.order,limited:limited.preserve(old),farm:old.farm,farm2:old.farm2,farm3:old.farm3,farm4:old.farm4,book:old.book,bookUnread:old.bookUnread,bookNew:old.bookNew,awayLong:old.awayLong,shop:shop.map(()=>0),ranks:old.ranks.map((r,i)=>r+Number(i===choice)),jobs:[]})
  save();location.reload()
 }
 function rankImpact(i,r){
@@ -911,7 +913,7 @@ $('config').onclick=()=>{modal('<h2>営業の手引き</h2><p>丼をタップし
 const label=()=>{$('motion').textContent='厨房の動き '+(kitchen.moving()?'ON':'OFF');$('motion').setAttribute('aria-pressed',kitchen.moving())}
 label();$('motion').onclick=()=>{a.motion=!kitchen.moving();kitchen.refresh();label();save()}
 $('erase').onclick=()=>{modal('<h2>記録を消しますか？</h2><p>周回を含む全記録が消えます。</p><button id="yes" class="buy">記録を消す</button>');$('yes').onclick=()=>reset(0)}}
-function finish(){if(fin)return;fin=true;farmForceExit();fever.sync();showKitchen();medals.check();save();$('modal').close();let el=$('serve');el.classList.add('doom');let sky=document.createElement('div');sky.style='position:absolute;inset:0;display:grid;grid-template-columns:repeat(12,1fr);align-content:center';el.append(sky)
+function finish(){if(fin)return;fin=true;limited.close();farmForceExit();fever.sync();showKitchen();medals.check();save();$('modal').close();let el=$('serve');el.classList.add('doom');let sky=document.createElement('div');sky.style='position:absolute;inset:0;display:grid;grid-template-columns:repeat(12,1fr);align-content:center';el.append(sky)
 let j=0,id=setInterval(()=>{let c=document.createElement('canvas');icon(c,'bowl');c.style='width:100%;height:auto';sky.append(c);if(++j===96){clearInterval(id);sky.animate([{transform:'scale(1)'},{transform:'rotate(400deg) scale(0)'}],{duration:1600,fill:'forwards'});beep(90)}},12)
 setTimeout(()=>{el.innerHTML='<strong style="font-size:28px">宇宙崩壊</strong><br>営業記録を見る';el.onclick=ending;ending()},3100)}
 function ending(){
@@ -994,18 +996,19 @@ function settle(from,now,offline=false,awayBonus=offline){
   const to=Math.min(stop,until)
   if(to<=cursor||fin)return
   const cut=a.raid?Math.max(cursor,Math.min(to,a.raid.until)):cursor
-  if(cut>cursor){const v=produce(cut-cursor,awayBonus);total+=v;gain(v,true)}
-  if(to>cut&&!fin){const v=produce(to-cut,awayBonus);total+=v;gain(v,false)}
+  if(cut>cursor){const v=produce(cut-cursor,awayBonus);total+=v;gain(v,true,cut)}
+  if(to>cut&&!fin){const v=produce(to-cut,awayBonus);total+=v;gain(v,false,to)}
   cursor=to
  }
  let born=0,completed=false
  while(!fin){
   const j=a.jobs.reduce((x,y)=>!x||y.until<x.until?y:x,null)
   const pulse=a.ranks[3]&&a.nextCopy<=stop?a.nextCopy:Infinity
-  const at=Math.min(j?.until??Infinity,pulse,a.supportUntil||Infinity,a.feverUntil||Infinity,a.soup?.buffUntil||Infinity,a.order?.buffUntil||Infinity)
+  const at=Math.min(j?.until??Infinity,pulse,a.supportUntil||Infinity,a.feverUntil||Infinity,a.soup?.buffUntil||Infinity,a.order?.buffUntil||Infinity,limited.end())
   if(at>now)break
   credit(at)
   if(fin)break
+  if(at===limited.end()){limited.close(at);changed=true;continue}
   if(at===a.feverUntil){delete a.feverUntil;changed=true;continue}
   if(at===a.supportUntil){delete a.supportUntil;changed=true;continue}
   if(a.soup?.buffUntil&&at===a.soup.buffUntil){a.soup.buffUntil=0;changed=true;continue}
@@ -1038,7 +1041,7 @@ function tick(){
  last=now
  invasion.check(now)
  kitchen.feed(cooked)
- if(!fin&&!a.raid&&now-lastTalk>13000&&a.n>0)talk()
+ if(!fin&&!a.raid&&now-lastTalk>13000&&a.n>0&&!limited.talk(now))talk()
  farmTick(now)
  soupTick(now)
  managerTick(now)
@@ -1049,4 +1052,4 @@ function tick(){
 evolution.init(last);invasion.adjust(last);meters.init();medals.init()
 if(Date.now()-a.t>=6*3600000)a.awayLong=true
 if(a.log.length)voice();else talk();sound();let bonus=settle(a.t,last,true);if(a.n>=end)finish();else if(bonus>=1)toast('留守中に '+fmt(bonus)+' 杯提供！')
-farmInit();auditInit();soupInit();managerInit();allyInit();eventInit();orderInit();bookBadge();render();save();setInterval(tick,150);setInterval(save,3000);addEventListener('pagehide',()=>{fever.stop();save()});document.addEventListener('visibilitychange',()=>{tick();away=document.hidden;save()})
+farmInit();auditInit();soupInit();managerInit();allyInit();eventInit();orderInit();limited.init();bookBadge();render();save();setInterval(tick,150);setInterval(save,3000);addEventListener('pagehide',()=>{fever.stop();save()});document.addEventListener('visibilitychange',()=>{tick();away=document.hidden;save()})
