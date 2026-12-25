@@ -24,7 +24,13 @@ const auditDefs=[
   '買い足しなしで回し切ったな。設備は数じゃない、使い切り方だ。合格'],
  ['味半分査察','美味しさの加算分（基本40点を除く）が半分になります。',
   '美味しさの上乗せは半分までだ。基本40点の土台が本物かどうか、舌で確かめる',
-  '味を半分にされても客が来る。土台が太い証拠だ。……合格。海苔三枚、ちょうどいい']
+  '味を半分にされても客が来る。土台が太い証拠だ。……合格。海苔三枚、ちょうどいい'],
+ ['図鑑なし査察','常連図鑑のコンプリートボーナス（自動提供への上乗せ）が無効になります。',
+  '常連の顔色で味は決まらん。図鑑は閉じろ。寸胴と向き合って、目の前の一杯で勝負しろ',
+  '図鑑なしでも客が並ぶ。常連は結果であって原因じゃない。……合格だ。図鑑は、開いていい'],
+ ['同盟なし査察','派閥との同盟による自動提供・美味しさへの還元が無効になります。',
+  '他人の艦隊の力を借りるな。同盟の還元は数えない。自店の寸胴で勝負しろ',
+  '同盟なしでも骨が立つ。だからこそ同盟に意味がある。……合格だ。艦隊に、礼を言っておけ']
 ]
 const auditSeconds=[1800,14400,115200]
 const auditTimeText=['約30分','約4時間','約32時間']
@@ -40,7 +46,7 @@ function auditDoneCount(){
  }
  return s
 }
-// 合格1段階ごとに自動提供+4%・味+2%（最大18段階で+72%・+36%）。
+// 合格1段階ごとに自動提供+4%・味+2%（8種×3段階で最大24段階、+96%・+48%）。
 const auditAuto=()=>4*auditDoneCount()
 const auditTastePct=()=>2*auditDoneCount()
 function auditActive(){
@@ -59,6 +65,8 @@ const auditFarmOff=()=>auditIs(2)
 const auditNoFever=()=>auditIs(3)
 const auditNoBuild=()=>auditIs(4)
 const auditHalfTaste=()=>auditIs(5)
+const auditNoBook=()=>auditIs(6)
+const auditNoAlly=()=>auditIs(7)
 function auditBig(v){
  if(typeof v==='bigint')return v
  if(typeof v==='string'&&/^-?\d+$/.test(v.trim()))return BigInt(v.trim())
@@ -192,7 +200,7 @@ function auditOpen(){
  if(!auditUnlocked())return toast('家系警察の査察は、銀河の総本山（累計100兆杯）か2周目以降に解放されます')
  const stages=auditDoneCount(),active=a.audit.active,r=baseRate()/(a.supportUntil?2n:1n)
  let html='<h2>家系警察の査察</h2>'+
-  '<p class="auditBonus">合格 <b>'+stages+'/18段階</b>　恒常ボーナス 自動提供 +'+auditAuto()+'%・美味しさ +'+auditTastePct()+'%</p>'+
+  '<p class="auditBonus">合格 <b>'+stages+'/'+auditDefs.length*3+'段階</b>　恒常ボーナス 自動提供 +'+auditAuto()+'%・美味しさ +'+auditTastePct()+'%</p>'+
   '<p><small>制約下で目標杯数を提供すると合格。いつでも中止でき、ペナルティはありません。留守中の提供も数えます。'+
   (r?'':'<br>自動提供が0のため、今は開始できません。')+'</small></p>'
  if(active){
@@ -220,7 +228,7 @@ function auditOpen(){
    '<span class="auditStars" aria-label="'+done+'/3段階合格">'+stars+'</span>'+
    '<small>'+desc+'</small><small>'+next+'</small></div>'+button+'</div>'
  })
- html+='</div><small>合格1段階ごとに自動提供+4%・美味しさ+2%（最大18段階で自動+72%・味+36%）。'+
+ html+='</div><small>合格1段階ごとに自動提供+4%・美味しさ+2%（最大'+auditDefs.length*3+'段階で自動+'+auditDefs.length*12+'%・味+'+auditDefs.length*6+'%）。'+
   '制約は倍率を削るだけで、進行の門にはなりません。</small>'
  const m=$('modal')
  if(m&&m.open&&m.querySelector('.auditList')){
