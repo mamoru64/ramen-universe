@@ -26,3 +26,10 @@
 @media (min-height:650px){
  #limitedPlot{position:sticky;top:-12px;z-index:2}
 }
+.limitedStats{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0;overflow-wrap:anywhere}
+#limitedCombo{margin:4px 0;font-size:14px;overflow-wrap:anywhere}
+.limitedVisitsHead{margin:10px 0 4px;font-size:14px}
+.limitedVisits{margin:4px 0 8px;padding:0;list-style:none;display:grid;gap:4px}
+.limitedVisits li{font-size:13px;line-height:1.45;overflow-wrap:anywhere;border-left:3px solid var(--line);padding-left:8px}
+.limitedVisits b{color:var(--gold)}
+#limitedPreview .gold,#limitedPreview .mint{font-weight:700}
