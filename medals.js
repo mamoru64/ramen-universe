@@ -246,15 +246,33 @@ const medals=(()=>{
   }
   if(won.length){
    tally()
-   b.queue.push(...(legacy&&won.length>1?['+'+won.length]:won))
+   // 短時間に多数獲得しても通知が延々と流れないよう、4件以上は
+   // 先頭2件だけ個別に知らせ、残りを '+N' 1件に集約する。
+   // legacy（旧セーブ反映）は従来通り全件を '+N' に集約する。
+   // won/unread の記録は集約しても全件分残る。
+   b.queue.push(...(legacy&&won.length>1?['+'+won.length]
+    :won.length>=4?[won[0],won[1],'+'+(won.length-2)]:won))
    mark();pump()
   }
   if($('medalList')&&$('modal').open&&(dirty||won.length||shown!==b.best.taps+'/'+b.best.batch))refresh()
   return won.length>0
  }
+ // 既存セーブ等でキューがすでに長い場合の集約。個別IDが5件以上
+ // 残っていたら、先頭（これから表示する1件）の次以降を '+N' 1件に
+ // 畳む。途中の '+N' も件数に合算する。表示中の通知（timerId が
+ // 立っている間）には触れず、queue の形式も変えない。
+ function foldQueue(){
+  const b=book(),q=b.queue
+  const singles=q.filter(x=>!String(x).startsWith('+')).length
+  if(singles<5||q.length<2)return
+  let n=0
+  for(const x of q.slice(1))n+=String(x).startsWith('+')?(parseInt(x.slice(1),10)||0):1
+  if(n>1)b.queue=[q[0],'+'+n]
+ }
  function pump(){
   const b=book()
   if(timerId||document.hidden||!b.queue.length)return
+  foldQueue()
   const snack=$('medalSnack'),id=b.queue[0]
   const row=rows.find(r=>r[0]===id)
   const rank=row?rankOf(row):null
