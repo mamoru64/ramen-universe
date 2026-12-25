@@ -159,7 +159,8 @@ Object.assign(sprites,{
  chiefJudge:'...wwwww.../..wwwwwww../.wpppppppw./.wpkpppkpw./.wpppppppw./..ppwwwpp../...ppppp.../.kkrrwrrkk./kk.yyyyy.kk/.k.ywywy.k./....yyy..../...yyyyy...',
  courier:'..bbbbbbb../.bbbbbbbbb./bbbbbbbbbbb/.ppppppppp./.pkpppkppp./.ppppppppp./..ppwwwpp../...ppppp.../.ggggggggg./ggooooooogg/gowwwwwwwog/ggooooooogg'
 })
-function portrait(c,i){icon(c,regulars[i].sprite||'face',i)}
+const reviewSpeaker=i=>regulars[i]||limited.speaker(i)
+function portrait(c,i){const person=reviewSpeaker(i);icon(c,person?.sprite||'face',person?.color??(Number(i)||0))}
 function greetRegular(stage){
  if(!stage||stage<=a.greeted)return
  for(let j=a.greeted+1;j<=stage;j++)voice(regulars[4+j].intro,4+j)
@@ -415,7 +416,8 @@ function reviewHistory(fromBook=false){
  modal('<h2>口コミ履歴</h2><small>最新60件 ・ 顔の横にあるのは常連のいつもの注文です</small><div id="reviews"></div>'+(fromBook?'<button class="small" id="toBook">図鑑に戻る</button>':''))
  if(fromBook)$('toBook').onclick=regularBook
  for(const [q,id,t] of a.log){
-  const person=regulars[id],row=document.createElement('div'),face=document.createElement('canvas'),body=document.createElement('div')
+  const person=reviewSpeaker(id);if(!person)continue
+  const row=document.createElement('div'),face=document.createElement('canvas'),body=document.createElement('div')
   row.className='review'
   portrait(face,id)
   for(const [tag,str] of [['b',person.name],['small',person.order+'　｜　'+t+'杯時点'],['p',q]]){

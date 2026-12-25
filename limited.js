@@ -3,7 +3,7 @@ const limited=(()=>{
  const styles=['汁あり','汁なし','つけ麺','冷やし']
  const noodles=['細ストレート','中太手もみ','極太','酒◯製麺の家系麺','極細ストレート','太ちぢれ']
  const broths=['鶏清湯','煮干し','豚骨','家系豚骨鶏油','トリプル','鶏白湯','魚介豚骨','貝だし']
- const sauces=['醤油','塩','味噌','担々','豚骨醤油']
+ const sauces=['醤油','塩','味噌','担々']
  const oils=['鶏油','背脂','花椒辣油','煮干し油','なし']
  const toppings=['海苔','ほうれん草','味玉','燻製チャーシュー','メンマ','玉ねぎ','辛肉味噌','ワンタン','辛ネギ','もやし','厚切りチャーシュー','きくらげ','卵黄','刻みチャーシュー','柚子','大葉']
  // Stable IDs are used by the recipe book, guests and medals. Extra toppings
@@ -12,7 +12,7 @@ const limited=(()=>{
   ['shoyu','家系の本気の特製醤油らぁ麺',0,1,4,0,null,[3]],
   ['shio','家系の本気の特製淡麗らぁ麺',0,0,0,1,null,[7]],
   ['sapporo','札幌味噌・暖簾破り',0,1,2,2,null,[8,9]],
-  ['karo','家郎',0,2,2,4,null,[9,10]],
+  ['karo','家郎',0,2,2,0,null,[9,10]],
   ['shop','ネギで目が覚める朝ラーショ',0,3,2,0,null,[8]],
   ['niboshi','煮干し会議、異議なし',0,0,1,1,null,[5]],
   ['paitan','雪どけ鶏白湯',0,0,5,1,null,[5]],
@@ -24,7 +24,7 @@ const limited=(()=>{
   ['kai','貝だし、潮の向こう',0,0,7,1,null,[7]],
   ['cold','夏の冷やし煮干し',3,0,1,1,null,[15]],
   ['drytan','胡麻より先に醤油が来る汁なし担々',1,1,null,3,2,[6,1]],
-  ['drykaro','汁なし家郎',1,2,null,4,1,[9,10]]
+  ['drykaro','汁なし家郎',1,2,null,0,1,[9,10]]
  ]
  const guests=[
   ['限定初日の人','家系以外の限定を一杯売る','告知を見て来た。普段は家系の店で、今日は何を炊いたんですか？'],
@@ -32,6 +32,20 @@ const limited=(()=>{
  ]
  const defaults={style:0,noodle:0,broth:0,sauce:1,oil:4,strength:3,fat:3,hard:3,heat:3,tops:[],name:''}
  const db=()=>a.limited??={}
+ // Legacy recipes used a separate 豚骨醤油 tare (index 4). Keep every
+ // selected broth and convert only the redundant tare to 醤油 (index 0).
+ function migrate(){
+  const s=a.limited
+  if(!s)return
+  for(const r of [s.draft,s.active?.recipe,s.report?.recipe,...(s.saved||[])]){
+   if(r?.sauce===4)r.sauce=0
+  }
+  if(s.genres)s.genres=Object.fromEntries(Object.keys(s.genres).map(id=>[id.replace(/\/4$/,'/0'),true]))
+ }
+ const speaker=id=>{
+  const k=['limited-first','limited-pilgrim'].indexOf(id)
+  return k<0?undefined:{name:guests[k][0],order:'本日の限定',sprite:'face',color:k===0?1:4}
+ }
  const matched=r=>combos.find(([, ,s,n,b,t,o,x])=>r.style===s&&r.noodle===n&&(b===null||r.broth===b)&&r.sauce===t&&(o===null||r.oil===o)&&x.every(i=>r.tops.includes(i)))
  const signature=r=>[r.style,r.style===1?'dry':r.broth,r.sauce].join('/')
  const unlocked=()=>!!a.limited?.unlocked||a.g?.[15]>0
@@ -67,15 +81,20 @@ const limited=(()=>{
   const chosen=guaranteed?options[0]:options[Math.floor(Math.random()*options.length)]
   // Unlike ambient chatter, the first matching guest can be recorded offline.
   bookRegister(chosen.line.text,chosen.i)
-  ;(event.visits??=[]).push([regulars[chosen.i].name,chosen.line.text])
-  if(!document.hidden)voice(chosen.line.text,chosen.i)
+  queueVisit(event,regulars[chosen.i].name,chosen.line.text,chosen.i)
   return true
+ }
+ function queueVisit(event,name,line,id){
+  ;(event.visits??=[]).push([name,line])
+  const s=db(),queue=s.pendingQuotes??=[]
+  queue.push([line,id])
+  if(queue.length>60)queue.shift()
  }
  function guest(event,k){
   const s=db();s.guests??={}
   if(s.guests[k])return
   s.guests[k]=true
-  ;(event.visits??=[]).push([guests[k][0],guests[k][2]])
+  queueVisit(event,guests[k][0],guests[k][2],k===0?'limited-first':'limited-pilgrim')
  }
  function sale(v,at,under){
   const s=a.limited,e=s?.active
@@ -101,15 +120,23 @@ const limited=(()=>{
   }
   s.genres??={}
   s.genres[signature(e.recipe)]=true
-  if(e.recipe.style!==0||e.recipe.broth!==3||![0,4].includes(e.recipe.sauce))guest(e,0)
+  if(e.recipe.style!==0||e.recipe.broth!==3||e.recipe.sauce!==0)guest(e,0)
   if(Object.keys(s.genres).length>=3)guest(e,1)
   visit(e,true,at)
  }
  function talk(now=Date.now()){
-  const e=a.limited?.active
-  if(!e||!BigInt(e.sold||0)||now>e.until||document.hidden||now-(e.lastVisit||e.start)<18000||(e.visits?.length||0)>=8)return false
-  e.lastVisit=now
-  return Math.random()<.45&&visit(e,false)
+  if(document.hidden)return false
+  const s=a.limited
+  const e=s?.active
+  if(!s?.pendingQuotes?.length&&e&&BigInt(e.sold||0)&&now<=e.until&&now-(e.lastVisit||e.start)>=18000&&(e.visits?.length||0)<8){
+   e.lastVisit=now
+   if(Math.random()<.45)visit(e,false)
+  }
+  // Sales and offline settlement can bring several guests at once. Use the
+  // normal chatter cadence so every visit gets a turn on the shop's counter.
+  if(!s?.pendingQuotes?.length)return false
+  voice(...s.pendingQuotes.shift())
+  return true
  }
  function close(now=Date.now()){
   const s=a.limited
@@ -157,12 +184,12 @@ const limited=(()=>{
   const s=db();s.unlocked=true
   if(s.active){
    const e=s.active
-   modal('<h2>限定営業中</h2>'+artwork(e.recipe)+'<h3>'+escape(label(e.recipe))+'</h3><p>'+summary(e.recipe)+'</p><p>残り <b id="limitedTimer"></b> ／ 提供 <b id="limitedSold"></b></p><p>'+((e.visits||[]).map(([n,l])=>'<small>'+escape(n)+'：'+escape(l)+'</small><br>').join('')||'常連の到着を待っています。')+'</p><button class="small" id="limitedStop">営業を終了</button>')
+   modal('<h2>限定営業中</h2>'+artwork(e.recipe)+'<h3>'+escape(label(e.recipe))+'</h3><p>'+summary(e.recipe)+'</p><p>残り <b id="limitedTimer"></b> ／ 提供 <b id="limitedSold"></b></p><button class="small" id="limitedStop">営業を終了</button>')
    $('limitedStop').onclick=()=>{close();save();show()};sync();return
   }
   s.unread=false
   const report=s.report
-  const result=report?'<details open><summary>前回の営業結果</summary><p>'+escape(label(report.recipe))+'：'+fmt(BigInt(report.sold||0))+'杯 ／ 上乗せ ¥'+fmt(BigInt(report.bonus||0))+'</p>'+(report.discovered?'<p class="gold">限定銘柄「'+escape(report.discovered)+'」を発見！</p>':'')+(report.visits||[]).map(([n,l])=>'<p><b>'+escape(n)+'</b><br><small>'+escape(l)+'</small></p>').join('')+'</details>':''
+  const result=report?'<details open><summary>前回の営業結果</summary><p>'+escape(label(report.recipe))+'：'+fmt(BigInt(report.sold||0))+'杯 ／ 上乗せ ¥'+fmt(BigInt(report.bonus||0))+'</p>'+(report.discovered?'<p class="gold">限定銘柄「'+escape(report.discovered)+'」を発見！</p>':'')+(report.visits?.length?'<p>来店：'+[...new Set(report.visits.map(([n])=>n))].map(escape).join('、')+'</p>':'')+'</details>':''
   let r={...defaults,...s.draft};let mins=s.minutes||5
   modal('<h2>限定営業</h2>'+result+'<p class="mint">本店は通常通り。提供の最大1割が限定杯になります。</p><form id="limitedForm"></form><details><summary>限定レシピ帳 · 発見 '+found().length+' / '+combos.length+'</summary><div id="limitedBook"></div></details>'+guestSection())
   const form=$('limitedForm')
@@ -218,5 +245,5 @@ const limited=(()=>{
   save();render();book()
  }
  function init(){if(unlocked())db().unlocked=true;$('limitedBtn').onclick=show;sync()}
- return {init,sync,unlocked,end,sale,talk,close,preserve,metric,guestSection,matched,combos}
+ return {init,migrate,speaker,sync,unlocked,end,sale,talk,close,preserve,metric,guestSection,matched,combos}
 })()
