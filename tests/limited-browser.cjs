@@ -25,6 +25,7 @@ try {
  ok(Object.keys(a.limited.genres).join()==='0/2/0','deduplicate migrated genres');
  $('limitedBtn').click();
  ok([...$('lt').options].map(o=>o.textContent).join('/')==='醤油/塩/味噌/担々','no duplicate tare');
+ ok($('limitedPreview').textContent.includes('還元見込み：上乗せなし'),'preview without combo shows no uplift');
  ok($('limitedPlot').querySelector('.limitedMystery').textContent.includes('？？？？'),'first recipe shows silhouette');
  const outline=$('limitedPlot').querySelector('.radarRing:nth-of-type(5)').getBoundingClientRect().width;
  const shadow=$('limitedPlot').querySelector('.limitedMystery path').getBoundingClientRect().width;
@@ -41,6 +42,7 @@ try {
  $('limitedName').value='<img src=bad>';
  $('limitedName').dispatchEvent(new Event('input'));
  ok(!$('limitedPreview').querySelector('img'),'escape custom name');
+ ok($('limitedPreview').textContent.includes('限定杯の売上に約+5%上乗せ')&&$('limitedPreview').textContent.includes('本店売上の最大+0.5%'),'preview with combo shows numeric return');
  $('limitedSave').click();
  ok($('limitedBook').querySelectorAll('[data-recipe]').length===2,'save draft');
  document.querySelector('[data-time="30"]').click();
@@ -52,7 +54,9 @@ try {
  ok(a.limited.active.sold==='1'&&a.limited.found.drykaro,'combo discovery');
  limited.sync();ok($('limitedServingPlot').querySelector('.limitedBowl')&&!$('limitedServingPlot').querySelector('.limitedMystery'),'first bowl reveals the artwork in place');
  const guestText='告知を見て来た。';
- ok(!$('modal').textContent.includes(guestText),'quote not duplicated in limited panel');
+ ok($('modal').textContent.includes(guestText)&&$('limitedVisits').textContent.includes('限定初日の人'),'visitor name and line in limited panel');
+ ok($('limitedCombo').textContent.includes('新規発見')&&$('limitedCombo').textContent.includes('汁なし家郎'),'discovered combo in limited panel');
+ ok($('limitedSold').textContent==='1杯'&&$('limitedBonus').textContent.startsWith('¥'),'sold and bonus in limited panel');
  $('modal').close();
  Date.now=()=>start+14000;
  tick();
@@ -62,6 +66,7 @@ try {
  $('modal').close();
  settle(start,start+1800001,true);save();$('limitedBtn').click();
  ok($('modal').textContent.includes('汁なし家郎'),'offline result');
+ ok(document.querySelector('details .limitedVisits')?.textContent.includes(guestText),'visitor line in report');
  const saved=JSON.parse(localStorage.getItem('iekei-universe-v1')).limited;
  ok(!a.limited.active&&saved.found.drykaro&&Object.keys(saved.served).length===1,'persistent discovery');
  const bowl=$('limitedPlot').querySelector('.limitedBowl');

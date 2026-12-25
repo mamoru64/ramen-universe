@@ -187,14 +187,43 @@ const limited=(()=>{
   if(badge){badge.hidden=farmMode||!s?.active;const sign=s?.active?'限定営業中':'';if(badge.textContent!==sign)badge.textContent=sign}
   const timer=$('limitedTimer')
   if(timer&&s?.active){
-   timer.textContent=clockText(Math.max(0,s.active.until-Date.now()))
-   $('limitedSold').textContent=fmt(BigInt(s.active.sold||0))+'杯'
-   if($('limitedServingPlot')?.querySelector('.limitedMystery')&&revealed(s.active.recipe)){
-    $('limitedServingPlot').innerHTML=plot(s.active.recipe)
+   const e=s.active
+   setText('limitedTimer',clockText(Math.max(0,e.until-Date.now())))
+   setText('limitedSold',fmt(BigInt(e.sold||0))+'杯')
+   setText('limitedBonus','¥'+fmt(BigInt(e.bonus||0)))
+   const combo=$('limitedCombo')
+   if(combo){
+    const text=comboText(e)
+    if(combo.textContent!==text){combo.textContent=text;combo.classList.toggle('gold',!!e.discovered)}
+   }
+   // Visits only ever append during a service, so the count is a
+   // sufficient change signal; rebuild the list only when it grows.
+   const visits=$('limitedVisits'),count=e.visits?.length||0
+   if(visits&&visits.dataset.count!==String(count)){
+    visits.dataset.count=String(count)
+    visits.innerHTML=count?'<h3 class="limitedVisitsHead">来店者 '+count+'件</h3>'+visitsHTML(e.visits,5,true):'<small>来店者はまだいません</small>'
+   }
+   if($('limitedServingPlot')?.querySelector('.limitedMystery')&&revealed(e.recipe)){
+    $('limitedServingPlot').innerHTML=plot(e.recipe)
    }
   }else if(timer&&s?.report&&$('modal').open){show()}
  }
  const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])
+ const setText=(id,text)=>{const el=$(id);if(el&&el.textContent!==text)el.textContent=text}
+ const comboText=e=>{
+  if(e.discovered)return '✨ 新規発見：限定銘柄「'+e.discovered+'」'
+  const row=combos.find(([id])=>id===e.combo)
+  if(row)return '銘柄「'+row[1]+'」発見済み'
+  if(e.combo==='none')return '銘柄なし（上乗せなし）'
+  return '銘柄は最初の一杯で判明します'
+ }
+ const visitsHTML=(visits,limit,latestFirst)=>{
+  const all=visits||[],shown=latestFirst?all.slice(-limit).reverse():all.slice(-limit)
+  const omitted=all.length-shown.length
+  return (omitted?'<small>他'+omitted+'件（直近'+shown.length+'件を表示）</small>':'')+
+   '<ul class="limitedVisits">'+shown.map(([name,line])=>'<li><b>'+escape(name)+'</b>'+(line?'：'+escape(line):'')+'</li>').join('')+'</ul>'
+ }
+ const pctText=v=>String(Math.round(v*100)/100)
  const label=r=>r.name||[sauces[r.sauce],r.style===1?'まぜそば':r.style===2?'つけ麺':r.style===3?'冷やしらぁ麺':'らぁ麺'].join('')
  const select=(id,title,opts,v)=>'<label>'+title+'<select id="'+id+'">'+opts.map((x,i)=>'<option value="'+i+'"'+(v===i?' selected':'')+'>'+x+'</option>').join('')+'</select></label>'
  const summary=r=>[styles[r.style],noodles[r.noodle],r.style===1?'汁なし':broths[r.broth],sauces[r.sauce],...r.tops.map(x=>toppings[x])].join(' · ')
@@ -218,12 +247,12 @@ const limited=(()=>{
   const s=db();s.unlocked=true
   if(s.active){
    const e=s.active
-   modal('<h2>限定営業中</h2><div id="limitedServingPlot">'+plot(e.recipe)+'</div><h3>'+escape(label(e.recipe))+'</h3><p>'+summary(e.recipe)+'</p><p>残り <b id="limitedTimer"></b> ／ 提供 <b id="limitedSold"></b></p><button class="small" id="limitedStop">営業を終了</button>')
+   modal('<h2>限定営業中</h2><div id="limitedServingPlot">'+plot(e.recipe)+'</div><h3>'+escape(label(e.recipe))+'</h3><p>'+escape(summary(e.recipe))+'</p><p id="limitedCombo" class="mint"></p><p class="limitedStats"><span>残り <b id="limitedTimer"></b></span><span>提供 <b id="limitedSold"></b></span><span>上乗せ <b id="limitedBonus" class="gold"></b></span></p><div id="limitedVisits"></div><button class="small" id="limitedStop">営業を終了</button>')
    $('limitedStop').onclick=()=>{close();save();show()};sync();return
   }
   s.unread=false
   const report=s.report
-  const result=report?'<details open><summary>前回の営業結果</summary><p>'+escape(label(report.recipe))+'：'+fmt(BigInt(report.sold||0))+'杯 ／ 上乗せ ¥'+fmt(BigInt(report.bonus||0))+'</p>'+(report.discovered?'<p class="gold">限定銘柄「'+escape(report.discovered)+'」を発見！</p>':'')+(report.visits?.length?'<p>来店：'+[...new Set(report.visits.map(([n])=>n))].map(escape).join('、')+'</p>':'')+'</details>':''
+  const result=report?'<details open><summary>前回の営業結果</summary><p>'+escape(label(report.recipe))+'：'+fmt(BigInt(report.sold||0))+'杯 ／ 上乗せ ¥'+fmt(BigInt(report.bonus||0))+'</p>'+(report.discovered?'<p class="gold">限定銘柄「'+escape(report.discovered)+'」を発見！</p>':'')+(report.visits?.length?'<p>来店 '+report.visits.length+'件</p>'+visitsHTML(report.visits,8,false):'')+'</details>':''
   let r={...defaults,...s.draft};let mins=s.minutes||5,compare=null
   const known=regulars.map((g,i)=>({g,i})).filter(({g,i})=>g.prefs&&bookMet(i))
   modal('<h2>限定営業</h2>'+result+'<p class="mint">本店は通常通り。提供の最大1割が限定杯になります。</p><form id="limitedForm"></form><details><summary>限定レシピ帳 · 発見 '+found().length+' / '+combos.length+'</summary><div id="limitedBook"></div></details>'+guestSection())
@@ -263,10 +292,15 @@ const limited=(()=>{
   }
   function preview(){
    const row=matched(r),near=combos.filter(([, ,st,n,b,t,o,x])=>st===r.style&&n===r.noodle&&(st===1||b===r.broth)&&t===r.sauce&&(o===null||o===r.oil)).find(z=>z[7].some(i=>!r.tops.includes(i)))
-   const hint=row?(s.found?.[row[0]]?'銘柄：'+row[1]:'新しい銘柄になりそう。まずは一杯出してみよう。'):near?'「'+toppings[near[7].find(i=>!r.tops.includes(i))]+'」を合わせると、一杯の個性が立ちそう。':'組み合わせ自由。コンボがなくても、相性の良い常連は来ます。'
+   const hint=row?(s.found?.[row[0]]?'銘柄：'+escape(row[1]):'新しい銘柄になりそう。まずは一杯出してみよう。'):near?'「'+escape(toppings[near[7].find(i=>!r.tops.includes(i))])+'」を合わせると、一杯の個性が立ちそう。':'組み合わせ自由。コンボがなくても、相性の良い常連は来ます。'
+   // sale() adds sold*price*(100+medal)/2000: that is (100+medal)/20 %
+   // of the limited bowls' sales, and limited bowls are at most a
+   // tenth of all bowls, so at most (100+medal)/200 % of shop sales.
+   const medal=typeof medals!=='undefined'?medals.bonus('limited'):0
+   const returns=row?'<p class="gold">還元見込み：銘柄成立で限定杯の売上に約+'+pctText((100+medal)/20)+'%上乗せ（'+(medal?'勲章+'+medal+'%込み、':'')+'本店売上の最大+'+pctText((100+medal)/200)+'%）</p>':'<p class="mint">還元見込み：上乗せなし（常連の来店と図鑑集めが中心）</p>'
    const names=eligible(r,false).slice(0,4).map(x=>(x.score<=2?'◎ ':'○ ')+(bookMet(x.i)?regulars[x.i].name:'まだ会っていない常連'))
    $('limitedPlot').innerHTML=plot(r,compare===null?null:regulars[compare])
-   $('limitedPreview').innerHTML='<b>'+escape(label(r))+'</b><p>'+hint+'</p><p>来店予想：'+(names.join(' ／ ')||'様子見')+'</p><small>'+(revealed(r)?'図鑑と同じ目盛りで、今の一杯を比べられます。':'初めてのレシピは、最初の一杯を出すと姿が見えます。')+'</small>'
+   $('limitedPreview').innerHTML='<b>'+escape(label(r))+'</b><p>'+hint+'</p>'+returns+'<p>来店予想：'+(names.join(' ／ ')||'様子見')+'</p><small>'+(revealed(r)?'図鑑と同じ目盛りで、今の一杯を比べられます。':'初めてのレシピは、最初の一杯を出すと姿が見えます。')+'</small>'
    form.querySelectorAll('input[type=checkbox]').forEach(b=>b.disabled=!b.checked&&r.tops.length===3)
   }
   function book(){
