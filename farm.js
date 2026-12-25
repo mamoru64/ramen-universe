@@ -315,7 +315,7 @@ ranch:[
 // 品種図鑑 (vars / varsUnread / varsNew) は全農園が持つ。
 const farmFresh=(key='negi')=>{
  const def=farmDefs[key]
- const f={open:0,[def.stock]:0n,total:0n,gear:def.gear.map(()=>0),research:def.research.map(()=>0),t:Date.now(),golden:0,rem:0,market:100,marketAt:Date.now(),shipped:0,contestAt:0,contestCount:0,contestBest:-1,contestLast:null,contestBuffUntil:0,contestMult:1,contestTaste:0,contestAuto:0}
+ const f={open:0,[def.stock]:0n,total:0n,gear:def.gear.map(()=>0),research:def.research.map(()=>0),t:Date.now(),golden:0,rem:0,market:100,marketAt:Date.now(),shipped:0,contestAt:0,contestCount:0,contestBest:-1,contestLast:null,contestBuffUntil:0,contestMult:1,contestTaste:0,contestAuto:0,soil:0,soilAt:Date.now()}
  f.vars=farmVarsByKey[key].map(()=>0);f.varsUnread=0;f.varsNew={}
  return f
 }
@@ -352,6 +352,15 @@ function farmNormalizeOne(key){
  // varsUnread is only the legacy total from older saves.
  f.varsNew=(f.varsNew&&typeof f.varsNew==='object'&&!Array.isArray(f.varsNew))
   ?Object.fromEntries(Object.entries(f.varsNew).filter(([i,v])=>v&&farmVarsByKey[key][i]).map(([i])=>[Number(i),1])):{}
+ // 土づくり度（旧セーブには無いので補完する）。soil は soilAt 時点の値で、
+ // 現在値は farmSoil() が経過時間から導出する。旧セーブの開放済み農園は
+ // 長く耕してきた扱いで 80 から始め（約40分で満タン）、既存プレイヤーが
+ // 不利にならないようにする。未開放農園は 0 で、開放時に 0 から育てる。
+ // soil があっても soilAt が壊れている場合は値を保ったまま基準時刻だけ
+ // 現在に置き直す（増えも減りもしない）。
+ const soilValid=Number.isFinite(f.soil)
+ f.soil=soilValid?Math.max(0,Math.min(100,Math.floor(f.soil))):(f.open?80:0)
+ f.soilAt=soilValid&&Number.isFinite(f.soilAt)&&f.soilAt>0&&f.soilAt<=Date.now()?Math.floor(f.soilAt):Date.now()
 }
 function farmNormalize(){for(const key of farmKeys)farmNormalizeOne(key)}
 const farmSeason=()=>Math.floor(Date.now()/120000)%4
@@ -398,6 +407,25 @@ const farmWeatherText=(key=farmKey,at=Date.now())=>{
  const w=farmWeather(key,at)
  return w[1]+w[0]+' '+farmMultText(farmWeatherMult(key,at))
 }
+// 土づくり度（牧場は牧草地）。連作障害の前向き版で、ペナルティや
+// 減衰は無く、開放済み農園では実時間で2分ごとに+1、100で頭打ち
+// （0から満タンまで約3時間20分）。留守中も育つ完全受動要素で、
+// 操作は不要、進行の門にもならない。セーブには基準値 f.soil と
+// 基準時刻 f.soilAt を持ち、現在値は経過時間から導出するので、
+// 端数（次の+1までの残り時間）も soilAt を書き換えずに保たれる。
+// 生産倍率は 100+floor(土づくり度/2)％（0で×1.00=従来通り、
+// 100で×1.50）。未開放農園では育たず、倍率も効かない。
+// 起動直後（farmNormalize 前）に旧セーブで呼ばれても落ちないよう守る。
+const farmSoilStep=120000
+function farmSoil(key=farmKey,at=Date.now()){
+ const f=farmState(key);if(!f)return 0
+ const base=Math.max(0,Math.min(100,Math.floor(f.soil)||0))
+ if(!f.open)return base
+ return Math.min(100,base+Math.floor(Math.max(0,at-(f.soilAt||at))/farmSoilStep))
+}
+const farmSoilMult=(key=farmKey,at=Date.now())=>farmOpen(key)?100+Math.floor(farmSoil(key,at)/2):100
+const farmSoilShort=key=>key==='ranch'?'牧草地':'土'
+const farmSoilName=key=>key==='ranch'?'牧草地':'土づくり度'
 const farmBuff=(key=farmKey)=>Date.now()<farmBuffUntil[key]?3:1
 const farmMilestones=(key=farmKey)=>farmState(key)?.gear?.reduce((r,n)=>r+ranks(n),0)||0
 function farmLevel(key=farmKey){
@@ -456,6 +484,9 @@ const farmAutoBonus=()=>farmKeys.reduce((s,key)=>s+farmAutoOf(key),0)+farmLinkLe
 // 未発見なら 100×100 となり分母は従来通り揃う。
 // 連携分は全農園共通で ×(100+2×連携Lv)/100（分母も100倍）。
 // 天候分も ×(相性倍率)/100 で並べる（分母も100倍）。
+// 土づくり分も ×(100+floor(土づくり度/2))/100 で並べる（分母も100倍）。
+// ％因子は自動生産で10個（分母 100^10=10^20）、タップは9個で
+// 先頭に1000倍が付くので 1000×Π％/100^9 として 10^18 で割る。
 const farmVarMult=key=>BigInt(100+farmVarProd(key))*BigInt(farmVarComplete(key)?150:100)
 function farmRateMilli(key=farmKey,at=Date.now()){
  const f=farmState(key);if(!f?.open)return 0n
@@ -464,13 +495,13 @@ function farmRateMilli(key=farmKey,at=Date.now()){
   const n=f.gear[i];if(!n)return
   base+=BigInt(g[3])*BigInt(n)*pow(3,ranks(n))/pow(2,ranks(n))
  })
- const mult=BigInt(100+25*f.research[1])*BigInt(100+20*f.research[2])*BigInt(100+farmMilestones(key))*BigInt(Math.round(farmSeasonMult(key)))*BigInt(farmWeatherMult(key))*BigInt(farmBuff(key))*BigInt(farmContestMult(key,at))*farmVarMult(key)*BigInt(100+allyFarmPct())*BigInt(100+2*farmLinkLevel())
- return base*mult/1000000000000000000n
+ const mult=BigInt(100+25*f.research[1])*BigInt(100+20*f.research[2])*BigInt(100+farmMilestones(key))*BigInt(Math.round(farmSeasonMult(key)))*BigInt(farmWeatherMult(key))*BigInt(farmBuff(key))*BigInt(farmContestMult(key,at))*farmVarMult(key)*BigInt(100+allyFarmPct())*BigInt(100+2*farmLinkLevel())*BigInt(farmSoilMult(key,at))
+ return base*mult/100000000000000000000n
 }
-function farmTapMilli(key=farmKey){
+function farmTapMilli(key=farmKey,at=Date.now()){
  const f=farmState(key)
- const base=1000n*BigInt(100+50*f.research[0])*BigInt(100+20*f.research[2])*BigInt(Math.round(farmSeasonMult(key)))*BigInt(farmWeatherMult(key))*BigInt(farmBuff(key))*BigInt(farmContestMult(key))*farmVarMult(key)*BigInt(100+allyFarmPct())*BigInt(100+2*farmLinkLevel())/10000000000000000n
- return base+farmRateMilli(key)*2n/100n
+ const base=1000n*BigInt(100+50*f.research[0])*BigInt(100+20*f.research[2])*BigInt(Math.round(farmSeasonMult(key)))*BigInt(farmWeatherMult(key))*BigInt(farmBuff(key))*BigInt(farmContestMult(key,at))*farmVarMult(key)*BigInt(100+allyFarmPct())*BigInt(100+2*farmLinkLevel())*BigInt(farmSoilMult(key,at))/1000000000000000000n
+ return base+farmRateMilli(key,at)*2n/100n
 }
 const farmFmtRate=v=>{
  const whole=v/1000n,dec=String(v%1000n).padStart(3,'0').replace(/0+$/,'')
@@ -492,11 +523,26 @@ function farmCollect(key,now,offline=false){
  const capped=offline?Math.min(elapsed,hours()*3600000):elapsed
  const eff=offline?50+5*f.research[5]:100
  const start=now-capped,until=f.contestBuffUntil||0
- // 品評会バフは期限で切れるので、留守中でも期限の前後で分けて計算する
+ // 品評会バフは期限で切れ、土づくり度は留守中も2分ごとに増えるので、
+ // どちらも切り替わる時刻で区切って区間ごとに生産速度を掛ける
  // （季節・天候など他の倍率は従来通り清算時点の値で一括。黄金の恵みは保存されない）。
- if(until>start&&until<now)
-  return farmGrant(key,(farmRateMilli(key,start)*BigInt(until-start)+farmRateMilli(key,now)*BigInt(now-until))*BigInt(eff)/100000n)
- return farmGrant(key,farmRateMilli(key,now)*BigInt(capped)*BigInt(eff)/100000n)
+ // 土づくり度の区切りは最大でも100回分で、通常のtickでは0〜1回。
+ const cuts=[start,now]
+ if(until>start&&until<now)cuts.push(until)
+ if(Number.isFinite(f.soil)&&Number.isFinite(f.soilAt)){
+  const base=Math.max(0,Math.min(100,Math.floor(f.soil)))
+  const first=Math.max(1,Math.floor((start-f.soilAt)/farmSoilStep)+1)
+  for(let k=first;k<=100-base;k++){
+   const at=f.soilAt+k*farmSoilStep
+   if(at>=now)break
+   if(at>start)cuts.push(at)
+  }
+ }
+ cuts.sort((x,y)=>x-y)
+ let milliMs=0n
+ for(let i=0;i+1<cuts.length;i++)
+  if(cuts[i+1]>cuts[i])milliMs+=farmRateMilli(key,cuts[i])*BigInt(cuts[i+1]-cuts[i])
+ return farmGrant(key,milliMs*BigInt(eff)/100000n)
 }
 // ---- 出荷相場 ----
 // 相場指数は農園ごとに独立し、50〜300％を1分ごとにランダムウォーク
@@ -876,7 +922,7 @@ function farmUnlockModal(key='negi'){
   if(a.yen<price||farmOpen(key))return
   if(prev&&farmLevel(prev)<8)return
   a.yen-=price
-  const f=farmState(key);f.open=1;f.t=Date.now();f.market=100;f.marketAt=Date.now()
+  const f=farmState(key);f.open=1;f.t=Date.now();f.market=100;f.marketAt=Date.now();f.soil=0;f.soilAt=Date.now()
   $('modal').close();save()
   voice(def.unlockVoice[0],def.unlockVoice[1])
   medals.check()
@@ -897,7 +943,7 @@ function farmHeader(list){
  const multi=farmKeys.filter(k=>farmOpen(k)).length>1
  // 農園名+Lvは右上パネルに一本化。ここは季節・天候・バフと還元の要約だけ
  // （農場合計などの詳細はⓘモーダル）。
- top.innerHTML='<div class="farmTitle"><span>'+seasonNames[farmSeason()]+' ×'+(farmSeasonMult()/100)+' · '+farmWeatherText()+'</span>'
+ top.innerHTML='<div class="farmTitle"><span>'+seasonNames[farmSeason()]+' ×'+(farmSeasonMult()/100)+' · '+farmWeatherText()+' · 🌱'+farmSoilShort(farmKey)+' '+farmSoil()+'</span>'
   +(farmBuff()>1?'<b class="gold">黄金 ×3</b>':'')+'<span class="farmContestBuff"></span>'
   +'<button type="button" class="farmInfoBtn" aria-label="'+def.name+'の詳細">ⓘ</button></div>'
   +'<small class="mint">還元 味+'+farmTasteOf(farmKey)+'% · 提供+'+farmAutoOf(farmKey)+'%</small>'
@@ -921,6 +967,7 @@ function farmHeader(list){
    +'<p>本編への還元：この農園 味 +'+farmTasteOf(farmKey)+'% · 提供 +'+farmAutoOf(farmKey)+'%'
    +(multi?'<br>農場合計 味 +'+farmTastePercent()+'% · 提供 +'+farmAutoBonus()+'%'
      +(link>0?'<br>連携Lv.'+link+'（生産 +'+(2*link)+'%・味/提供 +'+link+'%込み）':''):'')+'</p>'
+   +'<p>🌱'+farmSoilName(farmKey)+' '+farmSoil()+'/100（生産 ×'+(farmSoilMult()/100).toFixed(2)+'、2分ごとに+1、満タンで×1.50）</p>'
    +'<p>相場 '+q.market+'% · 出荷見込み ¥'+fmt(q.yen)+'</p>')
  }
  if(list.firstChild)list.firstChild.replaceWith(top);else list.append(top)
