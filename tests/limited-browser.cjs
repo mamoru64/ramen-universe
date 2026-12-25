@@ -25,12 +25,29 @@ try {
  ok(Object.keys(a.limited.genres).join()==='0/2/0','deduplicate migrated genres');
  $('limitedBtn').click();
  ok([...$('lt').options].map(o=>o.textContent).join('/')==='醤油/塩/味噌/担々','no duplicate tare');
+ // Form UX (letters 51): saved recipes are chips at the top of the form,
+ // the recipe book lists signature dishes only, undiscovered dishes hint
+ // at their style, and no ◎ regular means no auto compare suggestion.
+ const chips=()=>[...document.querySelectorAll('#limitedSavedChips [data-recipe]')];
+ ok(chips().length===1&&chips()[0].textContent.includes('醤油まぜそば'),'saved recipe chip at form top');
+ ok($('limitedSavedChips').compareDocumentPosition($('limitedPlot'))&Node.DOCUMENT_POSITION_FOLLOWING,'chips sit above the radar');
+ ok(!$('limitedBook').querySelector('[data-recipe]'),'recipe book has no saved-recipe buttons');
+ ok($('limitedBook').textContent.includes('？？？（汁なし）')&&$('limitedBook').textContent.includes('？？？（つけ麺）')&&$('limitedBook').textContent.includes('？？？（冷やし）'),'undiscovered dishes hint at style');
+ ok(!$('limitedBook').textContent.includes('雪どけ鶏白湯'),'undiscovered dish name stays hidden');
+ ok($('limitedCompare').value==='','no auto compare without a ◎ regular');
  ok($('limitedPreview').textContent.includes('還元見込み：上乗せなし')&&$('limitedPreview').textContent.includes('相性◎の常連がいると上乗せ'),'preview without combo or affinity shows no uplift');
  ok($('modal').textContent.includes('短いほど上乗せ率アップ'),'period hint near presets');
  ok($('limitedPlot').querySelector('.limitedMystery').textContent.includes('？？？？'),'first recipe shows silhouette');
  const outline=$('limitedPlot').querySelector('.radarRing:nth-of-type(5)').getBoundingClientRect().width;
  const shadow=$('limitedPlot').querySelector('.limitedMystery path').getBoundingClientRect().width;
  ok(shadow>=outline,'silhouette covers the radar at phone width');
+ // Radar readability (letters 51): strong label halo, and the ？？？？
+ // badge clears every axis label.
+ const axisLabel=$('limitedPlot').querySelector('.radar text');
+ ok(parseFloat(getComputedStyle(axisLabel).strokeWidth)>=4&&Number(getComputedStyle(axisLabel).fontWeight)>=700,'axis labels have a strong halo');
+ const badge=$('limitedPlot').querySelector('.limitedMystery span').getBoundingClientRect();
+ const overlaps=[...$('limitedPlot').querySelectorAll('.radar text')].some(t=>{const r=t.getBoundingClientRect();return badge.left<r.right&&r.left<badge.right&&badge.top<r.bottom&&r.top<badge.bottom});
+ ok(!overlaps,'mystery badge clears the axis labels');
  const fill=()=>$('limitedPlot').querySelector('.radarFill').getAttribute('points');
  const oldPlot=fill();chooseValue('ld',2);ok(fill()!==oldPlot,'richness moves taste plot immediately');
  chooseValue('limitedCompare',0);
@@ -51,7 +68,8 @@ try {
  document.querySelector('[data-time="5"]').click();
  ok($('limitedPreview').textContent.includes('約+7.4%上乗せ'),'preset button updates preview');
  $('limitedSave').click();
- ok($('limitedBook').querySelectorAll('[data-recipe]').length===2,'save draft');
+ ok(chips().length===2&&chips()[0].getAttribute('aria-pressed')==='true','save draft adds a marked chip at the top');
+ ok(!$('limitedBook').querySelector('[data-recipe]'),'saving does not add book buttons');
  document.querySelector('[data-time="30"]').click();
  $('limitedForm').requestSubmit();
  ok($('limitedServingPlot').querySelector('.limitedMystery'),'still hidden before the first bowl');
@@ -134,6 +152,42 @@ try {
  ok($('limitedPreview').textContent.includes('で約+2.96%上乗せ'),'preview affinity at 5min');
  $('limitedMinutes').value='120';$('limitedMinutes').dispatchEvent(new Event('input'));
  ok($('limitedPreview').textContent.includes('で約+2%上乗せ')&&$('limitedPreview').textContent.includes('期間係数×1'),'preview affinity at 120min');
+ // --- Form UX (letters 51): auto compare suggestion + chip recall ---
+ // The affinity recipe has ◎ regulars, so the compare select was
+ // auto-filled with the forecast's first ◎ regular and the dotted
+ // overlay is already drawn.
+ const firstGood=$('limitedPreview').textContent.match(/来店予想：◎ ([^／]+)/)?.[1].trim();
+ ok(firstGood&&$('limitedCompare').selectedOptions[0].textContent===firstGood,'compare auto-suggests the top ◎ regular');
+ ok($('limitedPlot').querySelector('.radarComparison'),'auto-suggested overlay is drawn');
+ // A manual 比較しない is respected across recipe changes...
+ chooseValue('limitedCompare','');
+ chooseValue('lh',2);chooseValue('lh',1);
+ ok($('limitedCompare').value===''&&!$('limitedPlot').querySelector('.radarComparison'),'manual no-compare survives recipe changes');
+ // ...and so is a manual pick of another regular.
+ const other=[...$('limitedCompare').options].find(o=>o.value!==''&&o.textContent!==firstGood).value;
+ chooseValue('limitedCompare',other);chooseValue('lh',0);chooseValue('lh',1);
+ ok($('limitedCompare').value===other,'manual compare pick survives recipe changes');
+ // Reopening the form re-enables the suggestion.
+ $('modal').close();$('limitedBtn').click();
+ chooseValue('ls',0);chooseValue('ln',0);chooseValue('lb',3);chooseValue('lt',0);chooseValue('lo',0);
+ chooseValue('ld',1);chooseValue('lf',1);chooseValue('lh',1);
+ const topBox=x=>document.querySelector('#limitedForm input[type=checkbox][value="'+x+'"]');
+ if(topBox(8).checked)topBox(8).click();
+ for(const x of [9,10,0])if(!topBox(x).checked)topBox(x).click();
+ ok($('limitedCompare').value!==''&&$('limitedCompare').selectedOptions[0].textContent===$('limitedPreview').textContent.match(/来店予想：◎ ([^／]+)/)[1].trim(),'reopening re-suggests the top ◎ regular');
+ // Chip recall applies the whole saved recipe and marks the chip;
+ // editing afterwards unmarks it.
+ ok(chips().length===2,'two saved chips after reopening');
+ chips()[1].click();
+ ok($('ls').value==='1'&&$('ln').value==='2'&&document.querySelector('#limitedForm input[type=checkbox][value="9"]').checked&&document.querySelector('#limitedForm input[type=checkbox][value="10"]').checked,'chip tap recalls the saved recipe');
+ ok(chips()[1].getAttribute('aria-pressed')==='true'&&chips()[1].classList.contains('on'),'recalled chip is marked');
+ chooseValue('ln',0);
+ ok(chips()[1].getAttribute('aria-pressed')==='false','editing unmarks the chip');
+ // Discovered dishes show their name in the book; no saved recipes
+ // means no chip row at all.
+ ok($('limitedBook').textContent.includes('汁なし家郎'),'discovered dish named in the book');
+ a.limited.saved=[];$('modal').close();$('limitedBtn').click();
+ ok(!chips().length&&$('limitedSavedChips').textContent==='','no saved recipes, no chip row');
  $('modal').close();
  ok(!testErrors.length,testErrors.join(';'));
  document.body.insertAdjacentHTML('beforeend','<output>LIMITED_BROWSER_OK</output>');
