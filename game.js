@@ -114,13 +114,35 @@ let tab=0,ctx,timer,fin=false,shopping=false,last=Date.now(),lastTalk=0,idx=0,se
 const persistent=k=>k==='ops'||k==='food'||k==='perks'
 function save(){a.t=fin?Date.now():last;try{localStorage.setItem(key,JSON.stringify(a,(_,v)=>typeof v==='bigint'?String(v):v))}catch{toast('保存できません。ブラウザの設定をご確認ください')}}
 const units=['','万','億','兆','京','垓','秭','穣','溝','澗','正','載','極','恒河沙','阿僧祇','那由他','不可思議','無量大数']
+// Exponent notation only needs the digit count and the first four digits.
+// Converting a thousands-of-digits BigInt to a full decimal string on every
+// tick / list row was a measurable slice of late-game update and render
+// time, so estimate the digit count from the hex length (power-of-two
+// radix conversions are cheap), fix it up against powers of ten, and divide
+// once for the leading digits. The output is identical to the String() path.
+const fmtHugeAt={13:10n**52n,18:10n**72n}
 function fmt(x,unitLimit=units.length){
+ if(typeof x==='bigint'&&fmtHugeAt[unitLimit]!==undefined&&x>=fmtHugeAt[unitLimit]){
+  let d=Math.floor((x.toString(16).length-1)*Math.log10(16))+1
+  while(10n**BigInt(d)<=x)d++
+  while(10n**BigInt(d-1)>x)d--
+  const lead=String(x/10n**BigInt(d-4))
+  return lead[0]+'.'+lead.slice(1,4)+'e'+(d-1)
+ }
  let digits=String(x),u=Math.floor((digits.length-1)/4)
  if(!u)return x.toLocaleString('ja-JP')
  if(u>=unitLimit)return digits[0]+'.'+digits.slice(1,4)+'e'+(digits.length-1)
  let len=digits.length-u*4,dec=digits.slice(len,len+2).replace(/0+$/,'')
  return digits.slice(0,len)+(dec?'.'+dec:'')+units[u]
 }
+// Write to the DOM only when the value actually changed. List rows are
+// reused across renders and page switches, so most fields are unchanged
+// on a repeat render; skipping the write avoids style/layout invalidation
+// for dozens of rows at once.
+const setText=(el,txt)=>{if(el.textContent!==txt)el.textContent=txt}
+const setHTML=(el,html)=>{if(el._html!==html){el._html=html;el.innerHTML=html}}
+const setAttr=(el,name,value)=>{if(el.getAttribute(name)!==value)el.setAttribute(name,value)}
+const setIcon=(canvas,kind)=>{if(canvas.dataset.sprite!==kind){canvas.dataset.sprite=kind;icon(canvas,kind)}}
 const pow=(b,n)=>BigInt(b)**BigInt(n)
 const mult=(loop=a.loop)=>1+loop/2
 const halfUnits=()=>BigInt(mult()*2)
@@ -283,23 +305,35 @@ const stamps=(g=a.g)=>g.reduce((r,n)=>r+ranks(n),0)
 // Apply fever once at each source of bowls. Sales follow the number served.
 const rush=()=>auditNoFever()?1n:a.feverUntil?10n:1n
 const rate=(...args)=>baseRate(...args)*rush()*(soupBuff()?2n:1n)
-function baseRate(g=a.g,t=taste(),store=a.shop){
+// One gear row's contribution to the base sum. Split out so render() can
+// price a hypothetical purchase as an exact delta against the current
+// parts instead of recomputing rate() over every gear row for every row
+// of the equipment list (82 rows in a late save).
+function gearTerm(i,n){
+ if(!n)return 0n
+ const unit=gear[i][3],r=ranks(n)
+ const divisor=i<16?BigInt(ramp[i]):200n*BigInt(i-15)
+ return (unit===0.5?scale/2n:BigInt(unit)*scale)*BigInt(n)*pow(3,r)/(pow(2,r)*divisor)
+}
+function baseRateParts(g=a.g,t=taste(),store=a.shop){
  let base=0n
- for(let i=0;i<g.length;i++){
-  const n=g[i];if(!n)continue
-  const unit=gear[i][3],r=ranks(n)
-  const divisor=i<16?BigInt(ramp[i]):200n*BigInt(i-15)
-  base+=(unit===0.5?scale/2n:BigInt(unit)*scale)*BigInt(n)*pow(3,r)/(pow(2,r)*divisor)
- }
+ for(let i=0;i<g.length;i++)base+=gearTerm(i,g[i])
  const n=store[0]+store[1]
  const bonuses=BigInt(100+medals.bonus("auto"))*BigInt(100+lotBonus(a.ranks[3]))*BigInt(100+branchTotal())*BigInt(100+(auditNoRepeat()?0:repeat(t)))*BigInt(100+stamps(g))*BigInt(100+(auditNoBook()?0:bookBonus()))*BigInt(100+(auditFarmOff()?0:farmAutoBonus()))*BigInt(100+auditAuto())*BigInt(100+(auditNoAlly()?0:allyAutoPct()))*BigInt(100+eventAutoPct())*BigInt(100+orderAutoPct())
- return (a.supportUntil?2n:1n)*base*halfUnits()*bonuses*pow(5,n)/(2n*100n**11n*pow(4,n))
+ return {base,bonuses,n}
+}
+const baseRateFrom=(base,bonuses,n)=>(a.supportUntil?2n:1n)*base*halfUnits()*bonuses*pow(5,n)/(2n*100n**11n*pow(4,n))
+function baseRate(g=a.g,t=taste(),store=a.shop){
+ const p=baseRateParts(g,t,store)
+ return baseRateFrom(p.base,p.bonuses,p.n)
 }
 function showRate(v){
  let b=v/scale,dec=String(v%scale).padStart(6,'0').slice(0,3).replace(/0+$/,'')
  return fmt(b)+(b<10000n&&dec?'.'+dec:'')
 }
-const hit=(ops=a.ops)=>boost(halfUnits()*scale/2n+baseRate()*BigInt(handTenths())/1000n,sum(ops))*BigInt(1+2*a.ranks[2])*BigInt(100+medals.bonus('hand'))/100n*rush()
+const hitTerm=()=>halfUnits()*scale/2n+baseRate()*BigInt(handTenths())/1000n
+const hitFrom=(term,opsSum)=>boost(term,opsSum)*BigInt(1+2*a.ranks[2])*BigInt(100+medals.bonus('hand'))/100n*rush()
+const hit=(ops=a.ops)=>hitFrom(hitTerm(),sum(ops))
 const price=(under=invasion.active(),t=taste())=>invasion.unit(900n+18n*BigInt(t-40),under)*BigInt(100+allySalePct())/100n*BigInt(100+eventSalePct())/100n
 const level=()=>stages.findLastIndex(s=>s[0]<=a.n)
 function produce(ms,offline=false){let z=rate()*BigInt(offline?100+nightBonus(a.perks[11]):100)/100n*BigInt(Math.max(0,Math.min(hours()*3600000,ms)))+BigInt(a.rem||0);a.rem=Number(z%(1000n*scale));return z/(1000n*scale)}
@@ -346,16 +380,31 @@ function gain(v,under=invasion.active()){
   if(seen>=0){render();toast('限界突破！ '+gear[16+i][0]+' 解放')}
  }
 }
+// medals.check() rescans every medal and several derived stats; running it
+// on every 150ms tick (and inside every render) was pure overhead in a late
+// save. Once a second is soon enough for the award notice and the bonus,
+// and direct callers (finish, farm events) still check immediately.
+let lastMedalCheck=0
 function update(){if(farmMode){farmUpdate();return}farmSyncButton();auditSync();fever.sync();invasion.show();showPrep();let l=level(),name=stages[l][1]
-$('total').textContent=fmt(a.n);$('money').textContent=fmt(a.yen);$('rate').textContent=showRate(rate());if($('power'))$('power').textContent=auditNoTap()?'+0 杯（査察中）':'+'+showRate(hit())+' 杯'
+setText($('total'),fmt(a.n));setText($('money'),fmt(a.yen));setText($('rate'),showRate(rate()));if($('power'))setText($('power'),auditNoTap()?'+0 杯（査察中）':'+'+showRate(hit())+' 杯')
 meters.update();if(typeof infoNote!=='undefined')infoNote.update()
 if(bulk===MAX&&refreshAt!==null&&a.yen>=refreshAt)return render()
 if((page()==='food'||page()==='shop')&&previewPrice!==price())return render()
 updateTimers()
 if(l!==seen){if(seen>=0)toast(name+'！');seen=l}
 showKitchen()
-if(medals.check())return render()
-for(let b of $('list').querySelectorAll('button[data-cost]'))b.disabled=a.yen<BigInt(b.dataset.cost)||(fin&&!(shopping&&persistent(b.dataset.k)))||(auditNoBuild()&&!shopping&&isBuild(b.dataset.k))}
+const nowMs=Date.now()
+if(nowMs-lastMedalCheck>=1000){lastMedalCheck=nowMs;if(medals.check())return render()}
+// Purchase costs live in a JS expando (b._cost, a BigInt) instead of
+// dataset.cost: stringifying a thousands-of-digits cost into the DOM on
+// every render and parsing it back on every tick was the single most
+// expensive habit of the late-game list.
+const noBuild=auditNoBuild()&&!shopping
+for(let b of $('list').querySelectorAll('button.purchase')){
+ if(b._cost===undefined)continue
+ const off=a.yen<b._cost||(fin&&!(shopping&&persistent(b.dataset.k)))||(noBuild&&isBuild(b.dataset.k))
+ if(b.disabled!==off)b.disabled=off
+}}
 // Per-tap feedback only: raid remaining hits / HP bar and the headline
 // numbers, so rapid tapping (defending or serving) stays responsive even
 // with a huge late-game state. The heavy parts of update() — rate/power
@@ -367,7 +416,20 @@ for(let b of $('list').querySelectorAll('button[data-cost]'))b.disabled=a.yen<Bi
 function tapUpdate(){
  if(farmMode)return
  invasion.show()
- $('total').textContent=fmt(a.n);$('money').textContent=fmt(a.yen)
+ setText($('total'),fmt(a.n));setText($('money'),fmt(a.yen))
+}
+// Floating +N pops: cap how many exist at once so mashing the tap target
+// does not pile up dozens of animated spans (each with its own timer).
+// Normal tapping stays well under the cap; the headline numbers still
+// update on every tap either way.
+let popCount=0
+function addPop(text,left,top){
+ if(popCount>=16)return
+ popCount++
+ const p=document.createElement('span')
+ p.className='pop';p.textContent=text;p.style.left=left;p.style.top=top
+ $('serve').append(p)
+ setTimeout(()=>{p.remove();popCount--},900)
 }
 const tabs=['equipment','training','quality']
 const pages=[['g','shop'],['ops','food'],['perks']]
@@ -378,13 +440,25 @@ let bulk=1,previewPrice=null
 const MAX='MAX',quotes=new Map()
 let refreshAt=null
 const factorFor=(k,i)=>BigInt(k==='ops'?[3,4,12][i]:k==='shop'?16:k==='food'?10:perks[i][5])
+// Prices depend only on the paid count and the current discount stage, so
+// they cache exactly. Bulk renders price every row several times over.
+const costCache=new Map()
 function cost(k,i,n){
  n=evolution.paid(k,i,n)
- const base=BigInt(groups[k][i][2]),unit=9n*BigInt(100-evolution.discount(k))
- if(k==='g'){const d=pow(50,n);return ((base*pow(59,n)+d-1n)/d)*unit}
- // Preserve all original prices, then steepen costs as further levels open.
- const extra=k==='perks'?Math.max(0,n-10):0
- return base*factorFor(k,i)**BigInt(n)*unit*pow(10,Math.floor(extra*extra/8))
+ const discount=evolution.discount(k),key=k+':'+i+':'+n+':'+discount
+ const hitCache=costCache.get(key)
+ if(hitCache!==undefined)return hitCache
+ const base=BigInt(groups[k][i][2]),unit=9n*BigInt(100-discount)
+ let value
+ if(k==='g'){const d=pow(50,n);value=((base*pow(59,n)+d-1n)/d)*unit}
+ else{
+  // Preserve all original prices, then steepen costs as further levels open.
+  const extra=k==='perks'?Math.max(0,n-10):0
+  value=base*factorFor(k,i)**BigInt(n)*unit*pow(10,Math.floor(extra*extra/8))
+ }
+ if(costCache.size>8192)costCache.clear()
+ costCache.set(key,value)
+ return value
 }
 // A geometric sum of unrounded equipment prices is a lower bound.
 // Rounding each price up adds less than one unit per level. Use the
@@ -450,66 +524,177 @@ function updateTimers(){
   if(e.textContent!==label)e.textContent=label
  }
 }
-function header(list,k,t){
- const top=document.createElement('div')
- top.className='tip tasting'
- const {craft,recipe,harmony,farm,audit,soup,ally,event,order}=breakdown()
+// The list header is built once per view and reused: rebuilding its nav
+// buttons on every render (every purchase, tab switch and bulk toggle)
+// churned DOM for a header whose structure almost never changes. Only the
+// dynamic labels are refreshed, and the element is rebuilt if the
+// structural extras (copy clock / artisan note) appear or change value.
+const headerCache=new Map()
+function header(list,k,t,bd,view){
+ const {craft,recipe,harmony,farm,audit,soup,ally,event,order}=bd
  const stats='<strong>美味しさ '+fmt(t)+'点</strong>　次は'+nextGoal(t)+'点で再来店 +'+repeat(nextGoal(t))+'%<small>基本40 ＋ 設備'+craft+' ＋ 仕込み'+recipe+' ＋ 相性'+harmony+(farm?' ＋ 自社農場'+farm:'')+(audit?' ＋ 査察'+audit:'')+(soup?' ＋ 熟成'+soup:'')+(ally?' ＋ 同盟'+ally:'')+(event?' ＋ イベント'+event:'')+(order?' ＋ 注文票'+order:'')+'</small>'
- if(tab===2){
-  const b=document.createElement('button');b.className='gift'
-  const active=specials.flatMap(([name],i)=>a.ranks[i]?[name+' R'+a.ranks[i]]:[])
-  b.innerHTML='<strong>スペシャルスキル ›</strong><small class="gold">'+(unspent()?'未使用 '+unspent()+'点':a.loop?'習得 '+active.length+'種':'宇宙崩壊で解放')+'</small>'
-  b.onclick=()=>specialMenu(false);top.append(b)
-  const nav=document.createElement('div');nav.className='labTabs perkTabs'
-  perkMenus.forEach(([title],j)=>{
-   const button=document.createElement('button')
-   button.textContent=title;button.setAttribute('aria-pressed',perkGroup===j)
-   button.onclick=()=>{
-    scroll['perks'+perkGroup]=list.scrollTop;perkGroup=j
-    render();list.scrollTop=scroll['perks'+j]||0
+ const sig=(isBuild(k)&&a.ranks[3]?'c':'')+(isBuild(k)&&evolution.stage(6)?'a'+evolution.artisan():'')
+ let top=headerCache.get(view)
+ if(!top||top._sig!==sig){
+  top=document.createElement('div')
+  top.className='tip tasting';top._sig=sig;top._refs={}
+  if(tab===2){
+   const b=document.createElement('button');b.className='gift'
+   b.innerHTML='<strong>スペシャルスキル ›</strong><small class="gold"></small>'
+   b.onclick=()=>specialMenu(false);top.append(b)
+   top._refs.gift=b.lastChild
+   const nav=document.createElement('div');nav.className='labTabs perkTabs'
+   top._refs.nav=perkMenus.map(([title],j)=>{
+    const button=document.createElement('button')
+    button.textContent=title
+    button.onclick=()=>{
+     scroll['perks'+perkGroup]=list.scrollTop;perkGroup=j
+     render();list.scrollTop=scroll['perks'+j]||0
+    }
+    nav.append(button)
+    return button
+   })
+   top.append(nav)
+  }else{
+   const nav=document.createElement('div');nav.className='labTabs'
+   const names=tab?['調理','仕込み研究']:['生産設備','店舗改装']
+   const atTab=tab
+   top._refs.nav=names.map((n,j)=>{
+    const b=document.createElement('button')
+    b.textContent=n
+    b.onclick=()=>choose(atTab,j);nav.append(b)
+    return b
+   })
+   top.append(nav)
+   const note=document.createElement('div')
+   note.className='menuNote'
+   note.append(document.createTextNode(''))
+   top._refs.note=note
+   if(k==='food'||k==='shop'){
+    const b=document.createElement('button')
+    b.className='tasteSum'
+    b.onclick=()=>modal('<h2>美味しさ</h2>'+top._stats)
+    note.append(b)
+    top._refs.taste=b
    }
-   nav.append(button)
-  })
-  top.append(nav)
- }else{
-  const nav=document.createElement('div');nav.className='labTabs'
-  const names=tab?['調理','仕込み研究']:['生産設備','店舗改装']
-  names.forEach((n,j)=>{
-   const b=document.createElement('button')
-   b.textContent=n;b.setAttribute('aria-pressed',selected[tab]===j)
-   b.onclick=()=>choose(tab,j);nav.append(b)
-  })
-  top.append(nav)
-  const note=document.createElement('div')
-  note.className='menuNote'
-  note.textContent=({g:'節目で生産 ×1.5',shop:'改装は今周のみ',ops:'継承 · 手作業 ×1.1 / 段',food:'継承 · 相性 +'+pairPoints()+'点 / 組'})[k]
-  if(k==='food'||k==='shop'){
-   const b=document.createElement('button')
-   b.className='tasteSum';b.textContent='美味しさ '+fmt(t)+'点 ⓘ'
-   b.onclick=()=>modal('<h2>美味しさ</h2>'+stats)
-   note.append(b)
+   if(isBuild(k)&&a.ranks[3])note.insertAdjacentHTML('beforeend','<small class="mint" id="copyClock"></small>')
+   if(isBuild(k)&&evolution.stage(6))note.insertAdjacentHTML('beforeend','<small>新規建設 ×'+evolution.artisan()+'</small>')
+   top.append(note)
   }
-  if(isBuild(k)&&a.ranks[3])note.insertAdjacentHTML('beforeend','<small class="mint" id="copyClock"></small>')
-  if(isBuild(k)&&evolution.stage(6))note.insertAdjacentHTML('beforeend','<small>新規建設 ×'+evolution.artisan()+'</small>')
-  top.append(note)
+  headerCache.set(view,top)
  }
- if(list.firstChild)list.firstChild.replaceWith(top);else list.append(top)
+ top._stats=stats
+ const refs=top._refs
+ if(refs.gift){
+  const active=specials.flatMap(([name],i)=>a.ranks[i]?[name+' R'+a.ranks[i]]:[])
+  setText(refs.gift,unspent()?'未使用 '+unspent()+'点':a.loop?'習得 '+active.length+'種':'宇宙崩壊で解放')
+  refs.nav.forEach((b,j)=>setAttr(b,'aria-pressed',String(perkGroup===j)))
+ }else{
+  refs.nav.forEach((b,j)=>setAttr(b,'aria-pressed',String(selected[tab]===j)))
+  refs.note.firstChild.textContent=({g:'節目で生産 ×1.5',shop:'改装は今周のみ',ops:'継承 · 手作業 ×1.1 / 段',food:'継承 · 相性 +'+pairPoints()+'点 / 組'})[k]
+  if(refs.taste)setText(refs.taste,'美味しさ '+fmt(t)+'点 ⓘ')
+ }
+ if(list.firstChild!==top){
+  if(list.firstChild)list.firstChild.replaceWith(top);else list.append(top)
+ }
+}
+// Stable row handlers: rows are reused across renders and page switches,
+// so the click handlers are attached once when a row is created and read
+// their parameters from expandos that render() refreshes. This avoids
+// allocating dozens of closures (and rewriting onclick) on every render.
+function rowInfo(details){
+ const d=details._info
+ if(!d)return
+ modal('<h2>'+d.label+' '+(d.locked?'':d.badge)+'</h2>'+d.lines.map(line=>'<p>'+line+'</p>').join('')
+  +(d.job?'<small>残り '+d.job.left+'件　あと '+clockText(remainingWork(d.job,Date.now()))+'</small>'
+   :!d.locked&&d.qty?'<small>'+d.quote+'</small>':''))
+}
+function buyItem(b){
+ const d=b._buy
+ if(!d)return
+ let {k,i,count,qty,c,ms,full,max,limit,name}=d
+ if(auditNoBuild()&&!shopping&&isBuild(k))return
+ if(fin&&!(shopping&&persistent(k))||a.yen<c||full||!b.isConnected)return
+ const now=Date.now()
+ settle(last,now);last=now
+ if(fin&&!(shopping&&persistent(k))||!b.isConnected||b.disabled||a[k][i]!==count||!shopping&&a.jobs.some(j=>j.k===k&&j.i===i))return
+ if(max){
+  const q=maxOrder(k,i,count,limit,a.yen)
+  if(!q.qty)return
+  qty=q.qty;c=q.sum
+ }else if(b._cost!==c)return
+ a.yen-=c;beep(660)
+ if(ms){
+  const span=duration(k,i,count);a.jobs.push({k,i,left:qty,span,until:now+span,timing:workTiming})
+  toast(name+' '+(isBuild(k)?'建設':'修行')+'開始！ '+clockText(totalDuration(k,i,count,qty)))
+ }else{
+  const laneId=i===3?1:i
+  const before=k==='perks'&&laneId<2?speed(laneId):0
+  const prepBefore=k==='perks'&&i===9?prepSpeed():0
+  complete(k,i,qty)
+  if(prepBefore&&a.batch?.until>now)a.batch.until=now+Math.ceil((a.batch.until-now)*prepBefore/prepSpeed())
+  if(before)for(const j of a.jobs)if(lane(j.k)===laneId)rescale(j,now,before/speed(laneId))
+ }
+ render();save()
+}
+function rowInfoClick(){rowInfo(this)}
+function buyClick(){buyItem(this)}
+// Detached row pool: switching from the 82-row equipment list to a short
+// page (or a farm) trims rows, and switching back would otherwise create
+// them all again. Trimmed articles go here and makeRow reuses them.
+const rowPool=[]
+function trimRows(list,pos){
+ while(list.children.length>pos){
+  const el=list.lastChild
+  el.remove()
+  if(el.tagName==='ARTICLE'&&rowPool.length<128)rowPool.push(el)
+ }
+}
+function makeRow(){
+ const pooled=rowPool.pop()
+ if(pooled)return pooled
+ const el=document.createElement('article')
+ el.innerHTML='<canvas></canvas><button class="itemInfo" type="button"><strong></strong><span></span><small class="mint"></small></button><button class="purchase" type="button"></button>'
+ const details=el.children[1],b=el.children[2]
+ details.onclick=rowInfoClick
+ b.onclick=buyClick
+ return el
 }
 function render(){
  if(farmMode)return farmRender()
- const list=$('list'),y=list.scrollTop,k=page(),t=taste()
- // Keep purchase targets mounted between pointerdown and click.
+ const list=$('list'),y=list.scrollTop,k=page()
+ const bd=breakdown(),t=bd.total
+ // Keep purchase targets mounted between pointerdown and click, and keep
+ // the row elements themselves across page switches: a late save has 82
+ // equipment rows, and discarding/recreating them on every tab switch was
+ // the main source of switch lag. Rows are generic (canvas + info +
+ // purchase), so any row can serve any page; extras are trimmed below.
  const view=k==='perks'?k+perkGroup:k
- if(list.dataset.page!==view){list.replaceChildren();list.dataset.page=view}
+ list.dataset.page=view
  refreshAt=null;previewPrice=price()
  let pos=1
- header(list,k,t)
+ header(list,k,t,bd,view)
+ // Shared derived values for the per-row previews, computed once instead
+ // of once per row. Gear/shop deltas are exact rate() differences worked
+ // out from the current parts (see gearTerm/baseRateParts); ops deltas
+ // share one hit term. Nothing mutates during render, so these stay valid
+ // for the whole pass.
+ const parts=(k==='g'||k==='shop')?baseRateParts(a.g,t,a.shop):null
+ const curRate=parts?baseRateFrom(parts.base,parts.bonuses,parts.n)*rush()*(soupBuff()?2n:1n):0n
+ const curStamps=k==='g'?stamps(a.g):0
+ const opsTerm=k==='ops'?hitTerm():0n,opsSum=k==='ops'?sum(a.ops):0
+ const curHit=k==='ops'?hitFrom(opsTerm,opsSum):0n
+ const under=invasion.active(),priceNow=price(under,t)
  groups[k].forEach(([name,sprite,base,info],i)=>{
   if(k==='perks'&&!perkMenus[perkGroup].includes(i))return
   if(k==='food'&&i%2===0){
-   const p=list.children[pos++]||document.createElement('div');p.className='pairHeading'
-   p.innerHTML='<span>'+pairNames[i/2]+'</span><span>相性 ＋'+pairTaste(a.food[i],a.food[i+1])+'点</span>'
-   if(!p.parentNode)list.append(p)
+   let p=list.children[pos]
+   if(!p||p.tagName!=='DIV'||p.className!=='pairHeading'){
+    p=document.createElement('div');p.className='pairHeading'
+    if(list.children[pos])list.children[pos].replaceWith(p);else list.append(p)
+   }
+   pos++
+   setHTML(p,'<span>'+pairNames[i/2]+'</span><span>相性 ＋'+pairTaste(a.food[i],a.food[i+1])+'点</span>')
   }
   const locked=k==='shop'?i>=3&&!a.g[i+1]:k==='g'&&(i>=16?a.n<base:i>=3&&!a.g[i-1])
   const count=a[k][i],limit=k==='ops'?limits()[i]:k==='perks'?perkLimit(i):Infinity
@@ -529,35 +714,45 @@ function render(){
   }
   const ms=locked||job||shopping?0:totalDuration(k,i,count,qty)
   let desc='',gainLine='',effect='',summary=''
-  const next=a[k].slice();next[i]+=qty+Number(qty>0&&evolution.split(k,i))
+  const added=qty+Number(qty>0&&evolution.split(k,i))
   if(locked)desc=k==='shop'?gear[i+1][0]+'で解放':i>=16?fmt(base)+'杯で解放':a.g[i-2]||i===3?gear[i-1][0]+'で解放':'前の設備で解放'
   else if(!qty)desc=info+'・上限到達'
   else if(k==='food'||(k==='shop'&&i>=2)){
+   const next=a[k].slice();next[i]+=added
    const after=k==='food'?breakdown(next):breakdown(a.food,next)
-   const extra=after.harmony-breakdown().harmony,under=invasion.active()
+   const extra=after.harmony-bd.harmony
    desc=k==='food'?researchName(i,count):info
-   summary='味 +'+fmt(after.total-t)+' · +'+fmt(price(under,after.total)-price(under,t))+'円'
-   gainLine='味 +'+(after.total-t)+'点'+(extra?'（相性 +'+extra+'込み）':'')+'　1杯 +'+fmt(price(under,after.total)-price(under,t))+'円'
+   summary='味 +'+fmt(after.total-t)+' · +'+fmt(price(under,after.total)-priceNow)+'円'
+   gainLine='味 +'+(after.total-t)+'点'+(extra?'（相性 +'+extra+'込み）':'')+'　1杯 +'+fmt(price(under,after.total)-priceNow)+'円'
    if(repeat(after.total)>repeat(t))effect='再来店 +'+repeat(t)+'% → +'+repeat(after.total)+'%'
   }else if(k==='ops'){
    desc=info+'・手作業 ×1.1 / 段'
-   summary='+'+showRate(hit(next)-hit())+'杯 / タップ'
-   gainLine='1タップ '+showRate(hit())+' → '+showRate(hit(next))+'杯'
+   const nextHit=hitFrom(opsTerm,opsSum+added)
+   summary='+'+showRate(nextHit-curHit)+'杯 / タップ'
+   gainLine='1タップ '+showRate(curHit)+' → '+showRate(nextHit)+'杯'
   }else if(k==='perks'){
    summary=(i===3&&trainingOverflow(count+qty)?'修行 ':info+' ')+perkValue(i,count+qty)
    desc=info+'　'+perkValue(i,count)+' → '+perkValue(i,count+qty)
   }else{
-   const delta=(k==='g'?rate(next):rate(a.g,t,next))-rate()
+   let delta
+   if(k==='g'){
+    const base2=parts.base-gearTerm(i,count)+gearTerm(i,count+added)
+    const stamps2=curStamps-ranks(count)+ranks(count+added)
+    const bonuses2=parts.bonuses/BigInt(100+curStamps)*BigInt(100+stamps2)
+    delta=baseRateFrom(base2,bonuses2,parts.n)*rush()*(soupBuff()?2n:1n)-curRate
+   }else{
+    delta=baseRateFrom(parts.base,parts.bonuses,parts.n+added)*rush()*(soupBuff()?2n:1n)-curRate
+   }
    summary=delta?'+'+showRate(delta)+'杯 / 秒':'自動 ×1.25 / 段'
    desc=k==='shop'&&!delta?'自動 ×1.25 / 段（設備稼働後）':(k==='shop'?'自動 ×1.25 / 段　':'')+'+'+showRate(delta)+' 杯/秒'
    if(k==='g'&&rank)effect='保有'+rank+'で生産 ×1.5'
   }
-  let el=list.children[pos++]
-  if(!el){
-   el=document.createElement('article')
-   el.innerHTML='<canvas></canvas><button class="itemInfo" type="button"><strong></strong><span></span><small class="mint"></small></button><button class="purchase" type="button"></button>'
-   list.append(el)
+  let el=list.children[pos]
+  if(!el||el.tagName!=='ARTICLE'){
+   el=makeRow()
+   if(list.children[pos])list.children[pos].replaceWith(el);else list.append(el)
   }
+  pos++
   const [canvas,details,b]=el.children
   const label=locked&&k==='g'?'？？？':name
   const badge=(k==='g'?'×':'Lv.')+fmt(count)+(limit===Infinity?'':'/'+limit)
@@ -568,61 +763,50 @@ function render(){
    lines.push(perks[i][7],perks[i][6]?'宇宙崩壊ごとに上限 ＋'+perks[i][6]+'段':'')
    if(!qty)summary=perkValue(i,count)+' · '+info
   }
-  details.firstChild.textContent=label
-  details.children[1].innerHTML=locked?'解放条件':'<i>'+badge+'</i> '+hint
-  details.lastChild.textContent=locked?desc:summary||'上限到達'
-  details.setAttribute('aria-label',label+'の詳細 '+(locked?'':badge)+' '+lines.join(' '))
   const amount=fmt(c,13) // 極まで和数。以降は購入欄・詳細・読み上げで同じ指数表記。
   const quantity=qty>1||max&&a.yen>=c?'×'+qty:''
   const quote=(quantity?quantity+'　':'')+amount+'円'+(ms?'　'+clockText(ms):'')
-  details.onclick=()=>modal('<h2>'+label+' '+(locked?'':badge)+'</h2>'+lines.filter(Boolean).map(line=>'<p>'+line+'</p>').join('')+(job?'<small>残り '+job.left+'件　あと '+clockText(remainingWork(job,Date.now()))+'</small>':!locked&&qty?'<small>'+quote+'</small>':''))
-  icon(canvas,locked?'lock':sprite)
+  details.onclick=rowInfoClick
+  // Skip every DOM write when this row would render identically to last
+  // time (the common case when buying one item out of 82, or re-rendering
+  // the same page). The signature covers everything displayed and every
+  // handler parameter; disabled state is maintained by update().
+  const sig=['s',k,i,label,badge,desc,summary,hint,amount,quantity,ms,locked,full,max,limit,count,qty,shopping,auditNoBuild()&&isBuild(k),
+   job?job.left+':'+job.until:'',lines.join('\x1f')].join('\x1f')
+  if(el._rowSig===sig&&el._rowCost===c)return
+  el._rowSig=sig;el._rowCost=c
+  setText(details.firstChild,label)
+  setHTML(details.children[1],locked?'解放条件':'<i>'+badge+'</i> '+hint)
+  setText(details.lastChild,locked?desc:summary||'上限到達')
+  setAttr(details,'aria-label',label+'の詳細 '+(locked?'':badge)+' '+lines.join(' '))
+  details._info={label,badge,lines,job,quote,locked,qty}
+  details._farmInfo=null
+  setIcon(canvas,locked?'lock':sprite)
   el.classList.toggle('locked',locked)
-  b.disabled=true;b.onclick=null;b.title='';b.classList.remove('compactPrice','stackedPrice')
-  delete b.dataset.cost;b.removeAttribute('aria-label')
-  if(locked)b.textContent='未解放'
-  else if(job)b.innerHTML=(isBuild(k)?'建設中':'修行中')+(job.left>1?' ×'+job.left:'')+' <small data-until="'+job.until+'"></small>'
-  else if(!qty)b.textContent='極めた'
+  b.disabled=true;b._buy=null;b._farmBuy=null;b._cost=undefined;b.onclick=buyClick
+  b.classList.remove('compactPrice','stackedPrice')
+  if(b.title)b.title=''
+  if(locked){setHTML(b,'未解放');b.removeAttribute('aria-label')}
+  else if(job){setHTML(b,(isBuild(k)?'建設中':'修行中')+(job.left>1?' ×'+job.left:'')+' <small data-until="'+job.until+'"></small>');b.removeAttribute('aria-label')}
+  else if(!qty){setHTML(b,'極めた');b.removeAttribute('aria-label')}
   else{
    const stacked=quantity.length+amount.length>11
-   b.textContent=(quantity&&!stacked?quantity+' ':'')+'¥'+amount
+   let labelHtml=(quantity&&!stacked?quantity+' ':'')+'¥'+amount
    b.classList.toggle('compactPrice',quantity.length+amount.length>=10)
    b.classList.toggle('stackedPrice',stacked)
    b.title=amount+'円'
-   if(ms||stacked)b.insertAdjacentHTML('beforeend','<small>'+(stacked?quantity+' ':'')+(ms?full?'空き待ち':shortTime(ms):'')+'</small>')
-   if(!full){b.dataset.cost=c;b.dataset.k=k;if(shopping&&persistent(k))b.disabled=a.yen<c}
-   b.setAttribute('aria-label',name+'を'+qty+'回購入 '+b.title+(ms?' 所要 '+clockText(ms):''))
+   if(ms||stacked)labelHtml+='<small>'+(stacked?quantity+' ':'')+(ms?full?'空き待ち':shortTime(ms):'')+'</small>'
+   setHTML(b,labelHtml)
+   if(!full){b._cost=c;b.dataset.k=k;if(shopping&&persistent(k))b.disabled=a.yen<c}
+   setAttr(b,'aria-label',name+'を'+qty+'回購入 '+b.title+(ms?' 所要 '+clockText(ms):''))
    if(auditNoBuild()&&!shopping&&isBuild(k)){
-    b.textContent='査察中';b.disabled=true;b.classList.remove('compactPrice','stackedPrice')
-    b.setAttribute('aria-label',name+'は設備購入禁止査察中は購入できません')
+    setHTML(b,'査察中');b.disabled=true;b.classList.remove('compactPrice','stackedPrice')
+    setAttr(b,'aria-label',name+'は設備購入禁止査察中は購入できません')
    }
-   b.onclick=()=>{
-    if(auditNoBuild()&&!shopping&&isBuild(k))return
-    if(fin&&!(shopping&&persistent(k))||a.yen<c||full||!b.isConnected)return
-    const now=Date.now()
-    settle(last,now);last=now
-    if(fin&&!(shopping&&persistent(k))||!b.isConnected||b.disabled||a[k][i]!==count||!shopping&&a.jobs.some(j=>j.k===k&&j.i===i))return
-    if(max){
-     const q=maxOrder(k,i,count,limit,a.yen)
-     if(!q.qty)return
-     qty=q.qty;c=q.sum
-    }else if(b.dataset.cost!==String(c))return
-    a.yen-=c;beep(660)
-    if(ms){
-     const span=duration(k,i,count);a.jobs.push({k,i,left:qty,span,until:now+span,timing:workTiming})
-     toast(name+' '+(isBuild(k)?'建設':'修行')+'開始！ '+clockText(totalDuration(k,i,count,qty)))
-    }else{
-     const laneId=i===3?1:i
-     const before=k==='perks'&&laneId<2?speed(laneId):0
-     const prepBefore=k==='perks'&&i===9?prepSpeed():0
-     complete(k,i,qty)
-     if(prepBefore&&a.batch?.until>now)a.batch.until=now+Math.ceil((a.batch.until-now)*prepBefore/prepSpeed())
-     if(before)for(const j of a.jobs)if(lane(j.k)===laneId)rescale(j,now,before/speed(laneId))
-    }
-    render();save()
-   }
+   b._buy={k,i,count,qty,c,ms,full,max,limit,name}
   }
  })
+ trimRows(list,pos)
  list.scrollTop=y;update()
 }
 function complete(k,i,qty,silent=false){
@@ -651,8 +835,16 @@ function syncBulk(){
  $('bulk').setAttribute('aria-label','購入数 '+(bulk===-1?'節目まで':label)+'（タップで切替）')
 }
 $('bulk').onclick=()=>{bulk=farmMode?(bulk===1?10:bulk===MAX?1:MAX):bulk===1?10:page()==='g'&&bulk===10?-1:bulk===MAX?1:MAX;syncBulk();render()}
-$('serve').onclick=e=>{if(fin)return;if(farmMode)return farmHarvest(e);beep(300+Math.random()*50);let now=Date.now();settle(last,now);last=now;if(fin)return;const v=tap();evolution.cut(now,tapBuildCut(),true);invasion.defend(now);gain(v);tapUpdate();kitchen.feed(v,true);if(!kitchen.moving()||fin)return
-let p=document.createElement('span');p.className='pop';p.textContent='+'+fmt(v);p.style.left=38+Math.random()*14+'%';p.style.top='52%';$('serve').append(p);setTimeout(()=>p.remove(),900)}
+$('serve').onclick=e=>{if(fin)return;if(farmMode)return farmHarvest(e);beep(300+Math.random()*50);let now=Date.now()
+// The 150ms tick already settles production; settling again on every tap
+// recomputed the full rate for a few milliseconds of credit. Only settle
+// here when the tick is overdue (throttled background timer, long frame),
+// so job completions and expiries still resolve promptly. Production for
+// the skipped interval is credited by the next tick at the then-current
+// rate, exactly as it is between ticks today.
+if(now-last>=150){settle(last,now);last=now;if(fin)return}
+const v=tap();evolution.cut(now,tapBuildCut(),true);invasion.defend(now);gain(v);tapUpdate();kitchen.feed(v,true);if(!kitchen.moving()||fin)return
+addPop('+'+fmt(v),38+Math.random()*14+'%','52%')}
 function sound(){ $('sound').innerHTML='<svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path d="'+(a.audio?'M16 8q4 4 0 8M19 5q7 7 0 14':'M16 9l6 6m0-6-6 6')+'"/></svg>';$('sound').setAttribute('aria-pressed',a.audio)}
 $('sound').onclick=()=>{a.audio=!a.audio;sound();beep(460);fever.sync();save()}
 // Shared top-right × for every modal (audit.js reuses it for its in-place

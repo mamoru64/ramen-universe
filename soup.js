@@ -14,6 +14,11 @@ const soupBuffCapMs=4*3600000 // バフ残り時間の上限4時間
 const soupUnlocked=()=>a.loop>=1||a.n>=10n**7n
 // 旧セーブ（a.soup なし）や壊れた型を補完・初期化する。
 function soupNormalize(){
+ // Fast path for the per-tick call once the shape is known good.
+ const cur=a.soup
+ if(cur&&typeof cur==='object'&&!Array.isArray(cur)
+  &&Number.isFinite(cur.age)&&Number.isFinite(cur.last)&&Number.isFinite(cur.buffUntil)
+  &&cur.age>=0&&cur.last>=0&&cur.buffUntil>=0)return cur
  if(!a.soup||typeof a.soup!=='object'||Array.isArray(a.soup))a.soup={age:0,last:0,buffUntil:0}
  const num=v=>typeof v==='number'&&Number.isFinite(v)&&v>0?v:0
  // オブジェクト自体は差し替えない（保持している参照が古くならないように）。

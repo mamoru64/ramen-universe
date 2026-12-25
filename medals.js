@@ -193,6 +193,19 @@ const medals=(()=>{
    book().streak=(book().streak||0)+1
   }
  }
+ // Best records and goals are non-negative integers, some thousands of
+ // digits long. Compare them as digit strings (length, then lexicographic)
+ // instead of parsing both sides into BigInts on every check.
+ const goalText=row=>row[9]??(row[9]=String(row[5]))
+ const digitGt=(v,best)=>{
+  const s=String(v),b=best||'0'
+  if(s[0]==='-')return false // e.g. farmContestBest is -1 before any contest
+  return s.length!==b.length?s.length>b.length:s>b
+ }
+ const digitGte=(best,goal)=>{
+  const b=best||'0'
+  return b.length!==goal.length?b.length>goal.length:b>=goal
+ }
  function check(legacy=false){
   const b=book()
   const stats={
@@ -236,11 +249,12 @@ const medals=(()=>{
   if(a.n>stats.bowls)stats.bowls=a.n
   let dirty=false
   for(const [k,v] of Object.entries(stats)){
-   if(BigInt(v)>BigInt(b.best[k]||0)){b.best[k]=String(v);dirty=true}
+   if(digitGt(v,b.best[k])){b.best[k]=String(v);dirty=true}
   }
   const won=[]
-  for(const [id,,,,key,goal] of rows){
-   if(!b.won[id]&&BigInt(b.best[key]||0)>=BigInt(goal)){
+  for(const row of rows){
+   const [id,,,,key]=row
+   if(!b.won[id]&&digitGte(b.best[key],goalText(row))){
     b.won[id]=true;b.unread.push(id);won.push(id)
    }
   }

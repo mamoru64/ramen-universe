@@ -803,3 +803,25 @@ body.farmMode #farmFloat{display:block}
  .tabs button>svg,.tabs button>canvas{width:24px;height:24px}
  #batch>canvas{width:20px;height:20px}
 }
+
+/* 操作性・軽快さ (perf pass):
+   - Long late-game lists (82 equipment rows) skip rendering off-screen
+     rows. Row height is fixed (92px, 132px in the narrow container), so
+     scroll geometry does not change; this also roughly halves the cost
+     of opening a modal over the list.
+   - manipulation removes double-tap-zoom delay on buttons while still
+     allowing the list to scroll from a button.
+   - Small pill/info buttons get a taller tap target, and purchase/info
+     rows show a pressed state (they previously relied on the global
+     translateY, which the fixed-height rows barely show). */
+button{touch-action:manipulation}
+#serve{touch-action:none}
+#list article{content-visibility:auto;contain-intrinsic-size:auto 92px}
+@container (max-width:270px){#list article{contain-intrinsic-size:auto 132px}}
+#list article .purchase:enabled:active{filter:brightness(.9)}
+#list article .itemInfo:active{background:var(--well)}
+.farmBtns button{min-height:38px}
+.farmInfoBtn{min-width:38px;min-height:38px;margin-block:-9px;display:grid;place-items:center}
+#list .tasteSum{min-height:36px}
+#bulk,#manager{min-height:38px}
+@media(max-width:740px){#list .labTabs button{min-height:36px}}

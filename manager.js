@@ -132,7 +132,10 @@ function managerTick(now=Date.now()){
  const span=duration('g',best,count)
  if(span>0)(a.jobs??=[]).push({k:'g',i:best,left:qty,span,until:now+span,timing:workTiming})
  else complete('g',best,qty,true)
- if(!farmMode)render()
+ // Only the equipment list shows what changed (counts/prices); on other
+ // pages a plain update() refreshes money and button states without a
+ // full list rebuild every two seconds.
+ if(!farmMode){if(page()==='g')render();else update()}
  save()
  return true
 }

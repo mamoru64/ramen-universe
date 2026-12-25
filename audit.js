@@ -87,8 +87,11 @@ function auditNormalize(){
  if(x&&typeof x==='object'&&Number.isInteger(x.id)&&x.id>=0&&x.id<auditDefs.length&&
     Number.isInteger(x.tier)&&x.tier>=0&&x.tier<3&&x.tier===(done[x.id]||0)){
   const goal=auditBig(x.goal),progress=auditBig(x.progress)
+  // goal/progress stay BigInt in memory; save() stringifies them, so the
+  // saved format is unchanged. Converting thousands of digits back and
+  // forth on every gain() was measurable late-game tap/tick overhead.
   if(goal!==null&&goal>0n&&progress!==null&&progress>=0n)
-   active={id:x.id,tier:x.tier,goal:String(goal),progress:String(progress)}
+   active={id:x.id,tier:x.tier,goal,progress}
  }
  a.audit={done,active}
  return a.audit
@@ -145,7 +148,7 @@ function auditGain(delta){
  if(goal===null||goal<=0n||progress===null||progress<0n)return false
  const next=progress+delta
  if(next<goal){
-  x.progress=String(next)
+  x.progress=next
   return false
  }
  const {id,tier}=x
@@ -170,12 +173,12 @@ function auditStart(id){
  if(!baseRate())return toast('自動提供が0のため、査察を開始できません')
  // 目標は制約を適用した状態の自動提供速度 × 秒数。フィーバーや
  // 応援の倍率は含めないので、目安時間どおりに合格できる。
- a.audit.active={id,tier,goal:'1',progress:'0'}
+ a.audit.active={id,tier,goal:1n,progress:0n}
  let r=baseRate()
  if(a.supportUntil)r/=2n
  let goal=r*BigInt(auditSeconds[tier])/scale
  if(goal<1n)goal=1n
- a.audit.active.goal=String(goal)
+ a.audit.active.goal=goal
  voice(auditDefs[id][2],0)
  toast('査察開始：'+auditDefs[id][0]+' 第'+(tier+1)+'段階　目標 '+fmt(goal)+'杯')
  save()

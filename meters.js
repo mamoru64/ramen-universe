@@ -8,7 +8,7 @@ const meters=(()=>{
   ['build','建設','M3 19l9-10 3 3-9 10zM8 5l3-3 6 3 5 5-4 4-4-5z'],
   ['practice','修行','M4 9l8 3 4-5 5-5M4 9q-1 9 7 11l5-13M4 9l4-4 8 2M7 11l4 9M8 5l4 7']
  ]
- let open=null,lastText='',lastInfo=''
+ let open=null,lastText='',lastInfo='',lastUpdate=0
  const label=(button,text)=>{if(button.getAttribute('aria-label')!==text)button.setAttribute('aria-label',text)}
  function init(){
   dock.classList.toggle('hasWork',!!a.loop)
@@ -55,7 +55,14 @@ const meters=(()=>{
    lastText=value;body.innerHTML=value;place()
   }
  }
- function update(){
+ function update(force=false){
+  // The gauges move slowly; refreshing them on every 150ms tick meant a
+  // taste breakdown, a price breakdown and giant-number formatting for
+  // aria labels several times a second. Twice a second is plenty for the
+  // bars, and an open popover (or an explicit toggle) still updates live.
+  const nowMs=Date.now()
+  if(!force&&!open&&nowMs-lastUpdate<450)return
+  lastUpdate=nowMs
   const t=taste(),goal=nextGoal(t),l=level(),[start,name]=stages[l],next=stages[l+1],target=next?.[0]||end
   fill('taste',[t/goal]);fill('world',[next?Number((a.n-start)*10000n/(target-start))/10000:1])
   fill('factions',a.rep.map(v=>v?1:0))
@@ -97,7 +104,7 @@ const meters=(()=>{
   buttons[id].setAttribute('aria-expanded','true')
   bubble.hidden=false
   $('toStudy').hidden=id!=='taste'
-  update();bubble.scrollTop=0;body.scrollTop=0;place()
+  update(true);bubble.scrollTop=0;body.scrollTop=0;place()
  }
  $('toStudy').onclick=()=>{close();choose(1,1)}
  $('hideNote').onclick=()=>{if(open)buttons[open].focus();close()}
