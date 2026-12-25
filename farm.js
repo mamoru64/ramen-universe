@@ -669,7 +669,9 @@ function farmShip(key){
 // 点数（審査員ごと）= 基礎50 + レベル寄与 min(25, √Lv×5)
 //   + 品種/研究寄与（全農園共通: その農園の品種発見 最大10 +
 //     品種改良Lv×0.25、上限15）
-//   + 季節寄与 clamp((季節倍率-100)/25, -2, +2) + ランダム±15 を 0-100 に丸める。
+//   + 季節寄与 clamp((季節倍率-100)/25, -2, +2)
+//   + 土づくり度寄与 土づくり度/10（0で+0、100で審査員1人あたり+10、
+//     合計最大+30）+ ランダム±15 を 0-100 に丸める。
 // 合計点のランク境界は 185 / 225 / 260 / 285。
 // 報酬バフは黄金の恵みとは別枠で状態に保存し、リロード・周回を越えて
 // 期限まで有効。同じ農園で重なったら生産倍率・味・提供はそれぞれ強い方を
@@ -691,7 +693,7 @@ function farmContestScore(key,rand=Math.random){
  const def=farmDefs[key],f=farmState(key)
  const growth=Math.min(15,farmVarFound(key)/farmVarList(key).length*10+(f.research[2]||0)*0.25)
  const season=Math.max(-2,Math.min(2,(farmSeasonMult(key)-100)/25))
- const expected=50+Math.min(25,Math.sqrt(farmLevel(key))*5)+growth+season
+ const expected=50+Math.min(25,Math.sqrt(farmLevel(key))*5)+growth+season+farmSoil(key)/10
  const judges=def.contestJudges.map(who=>{
   const score=Math.max(0,Math.min(100,Math.round(expected+(rand()*2-1)*15)))
   const lines=def.contestLines[who][score<60?0:score<80?1:2]
@@ -709,7 +711,7 @@ const farmContestRewardText=(key,rank)=>{
 function farmContestModal(){
  const key=farmKey,def=farmDefs[key],f=farmState(key),now=Date.now()
  farmCollect(key,now)
- const q=farmContestQuote(key,now)
+ const q=farmContestQuote(key,now),soil=farmSoil(key,now)
  const last=f.contestLast
  const can=!q.wait&&q.qty>0n
  modal('<h2>🏆 '+def.crop+'品評会</h2>'
@@ -720,7 +722,7 @@ function farmContestModal(){
   +(q.wait?'<p class="gold">次の出品まで'+farmContestWaitText(q.wait)+'</p>'
     :q.qty>0n?'<p class="mint">今すぐ出品できます</p>'
     :'<p class="gold">出品できる在庫がありません（自動生産を育てるか、収穫しましょう）</p>')
-  +'<small>合計185点で佳作、225点で優秀賞、260点で最優秀賞、285点で'+def.contestRanks[4]+'。入賞すると30分間の生産バフ（優秀賞以上は味・提供にも）が得られます。参加賞は在庫ボーナスです。農園レベル・品種発見・品種改良・季節で点が伸びます。</small>'
+  +'<small>合計185点で佳作、225点で優秀賞、260点で最優秀賞、285点で'+def.contestRanks[4]+'。入賞すると30分間の生産バフ（優秀賞以上は味・提供にも）が得られます。参加賞は在庫ボーナスです。農園レベル・品種発見・品種改良・季節・'+farmSoilName(key)+'で点が伸びます（'+farmSoilName(key)+soil+'で審査員1人あたり約+'+Math.round(soil/10)+'点）。</small>'
   +'<button class="buy" id="farmContestGo"'+(can?'':' disabled')+'>出品する</button>')
  $('farmContestGo').onclick=()=>farmContestEnter(key)
 }
@@ -981,7 +983,7 @@ function farmHeader(list){
     +'<p>本編への還元：この農園 味 +'+farmTasteOf(farmKey)+'% · 提供 +'+farmAutoOf(farmKey)+'%'
     +(multi?'<br>農場合計 味 +'+farmTastePercent()+'% · 提供 +'+farmAutoBonus()+'%'
       +(link>0?'<br>連携Lv.'+link+'（生産 +'+(2*link)+'%・味/提供 +'+link+'%込み）':''):'')+'</p>'
-    +'<p>🌱'+farmSoilName(farmKey)+' '+farmSoil()+'/100（生産 ×'+(farmSoilMult()/100).toFixed(2)+'、2分ごとに+1、満タンで×1.50）</p>'
+    +'<p>🌱'+farmSoilName(farmKey)+' '+farmSoil()+'/100（生産 ×'+(farmSoilMult()/100).toFixed(2)+'、2分ごとに+1、満タンで×1.50、品評会は審査員1人あたり約+'+Math.round(farmSoil()/10)+'点）</p>'
     +'<p>相場 '+q.market+'% · 出荷見込み ¥'+fmt(q.yen)+'</p>')
   }
   farmHeaderCache.set(farmKey,top)
