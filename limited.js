@@ -119,6 +119,34 @@ const limited=(()=>{
   s.guests[k]=true
   queueVisit(event,guests[k][0],guests[k][2],k===0?'limited-first':'limited-pilgrim')
  }
+ // Uplift rate, as an integer numerator kept on the active service (e.rate).
+ // A signature combo earns +5% of the limited bowls' sales; without one,
+ // each ◎ regular in the forecast (eligible score<=2) earns +0.5%, capped
+ // at four people (+2%). Both are scaled by a period coefficient
+ // 1.5-minutes/240 (5min≈×1.48, 30min ×1.375, 60min ×1.25, 120min ×1.0),
+ // so a short, focused service pays a higher rate while a long one stays
+ // the idle-friendly choice and never drops below the old rate. The medal
+ // factor (100+bonus)/100 is applied per sale, as before.
+ // With duration d ms clamped to 5..120 minutes, the coefficient is
+ // (21600000-d)/14400000, so bonus = sold*price*e.rate*(100+medal) /
+ // 288000000000 with e.rate = k*(21600000-d), k=10 for a combo and
+ // k=min(◎ count,4) otherwise. Integer BigInt math throughout: no float
+ // ever touches the (potentially huge) sales figure.
+ const periodMs=e=>{
+  const d=(e.until||0)-(e.start||0)
+  return Number.isFinite(d)&&d>0?Math.min(7200000,Math.max(300000,d)):7200000
+ }
+ const rateFor=(r,e)=> (matched(r)?10:Math.min(4,eligible(r,false).filter(x=>x.score<=2).length))*(21600000-periodMs(e))
+ const ratePct=rate=>rate*(100+(typeof medals!=='undefined'?medals.bonus('limited'):0))/2880000000
+ function uplift(e,sold,under){
+  // Computed once, on the first sale under this code. eligible() is too
+  // heavy to run per sale, and a legacy in-progress save (no e.rate,
+  // sold>0) simply gets its rate fixed on its next sale.
+  if(e.rate==null)e.rate=rateFor(e.recipe,e)
+  if(!e.rate)return 0n
+  // Use the post-invasion price so events cannot bypass that loss.
+  return sold*price(under)*BigInt(e.rate)*BigInt(100+medals.bonus('limited'))/288000000000n
+ }
  function sale(v,at,under){
   const s=a.limited,e=s?.active
   if(!e||at<e.start||at>e.until)return
@@ -127,9 +155,8 @@ const limited=(()=>{
   if(!sold)return
   const previous=BigInt(e.sold||0)
   e.sold=String(previous+sold)
-  // +5% of the matched bowls' actual price, at most +0.5% of the shop
-  // turnover. Use the post-invasion price so events cannot bypass that loss.
-  if(e.combo&&e.combo!=='none'){const bonus=sold*price(under)*BigInt(100+medals.bonus('limited'))/2000n;a.yen+=bonus;e.bonus=String(BigInt(e.bonus||0)+bonus)}
+  const bonus=uplift(e,sold,under)
+  if(bonus){a.yen+=bonus;e.bonus=String(BigInt(e.bonus||0)+bonus)}
   if(previous)return
   s.legacyCombos??={...s.found}
   ;(s.served??={})[recipeKey(e.recipe)]=true
@@ -141,7 +168,6 @@ const limited=(()=>{
     s.found[row[0]]=true;e.discovered=row[1]
     if(!document.hidden&&at>=Date.now()-1000)toast('限定銘柄「'+row[1]+'」を発見！')
    }
-   const bonus=sold*price(under)*BigInt(100+medals.bonus('limited'))/2000n;a.yen+=bonus;e.bonus=String(bonus)
   }
   s.genres??={}
   s.genres[signature(e.recipe)]=true
@@ -211,10 +237,16 @@ const limited=(()=>{
  const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])
  const setText=(id,text)=>{const el=$(id);if(el&&el.textContent!==text)el.textContent=text}
  const comboText=e=>{
-  if(e.discovered)return '✨ 新規発見：限定銘柄「'+e.discovered+'」'
+  const rate=e.rate?'（上乗せ約+'+pctText(ratePct(e.rate))+'%）':''
+  if(e.discovered)return '✨ 新規発見：限定銘柄「'+e.discovered+'」'+rate
   const row=combos.find(([id])=>id===e.combo)
-  if(row)return '銘柄「'+row[1]+'」発見済み'
-  if(e.combo==='none')return '銘柄なし（上乗せなし）'
+  if(row)return '銘柄「'+row[1]+'」発見済み'+rate
+  if(e.combo==='none'){
+   // e.rate is fixed on the first sale; a legacy service that has not
+   // sold under this code yet has no rate to show.
+   if(e.rate==null)return '銘柄なし'
+   return e.rate?'銘柄なし（相性上乗せ約+'+pctText(ratePct(e.rate))+'%）':'銘柄なし（上乗せなし）'
+  }
   return '銘柄は最初の一杯で判明します'
  }
  const visitsHTML=(visits,limit,latestFirst)=>{
@@ -263,7 +295,7 @@ const limited=(()=>{
     select('ls','提供スタイル',styles,r.style)+select('ln','麺',noodles,r.noodle)+(r.style===1?'':select('lb','スープ',broths,r.broth))+select('lt',r.style===1?'タレ':'味付け',sauces,r.sauce)+select('lo','香味油',oils,r.oil)+select('ld','味の濃さ',['薄め','普通','濃いめ'],(r.strength-1)/2)+select('lf','油の量',['少なめ','普通','多め'],(r.fat-1)/2)+select('lh','麺の硬さ',['やわめ','普通','硬め'],(r.hard-1)/2)+(r.sauce===3?select('lc','辛さ',['控えめ','普通','辛め'],(r.heat-1)/2):'')+'</div>'+
     '<fieldset><legend>トッピング（最大3つ）</legend><div class="limitedTops">'+toppings.map((t,i)=>'<label><input type="checkbox" value="'+i+'"'+(r.tops.includes(i)?' checked':'')+'> '+t+'</label>').join('')+'</div></fieldset>'+
     '<label>黒板のメニュー名<input type="text" id="limitedName" maxlength="40" placeholder="空欄なら自動命名" value="'+escape(r.name)+'"></label><div id="limitedPreview"></div>'+compareField+
-    '<label>期間（5〜120分）<input required type="number" id="limitedMinutes" min="5" max="120" step="1" value="'+mins+'"></label><div class="limitedActions">'+[5,30,120].map(n=>'<button class="small" type="button" data-time="'+n+'">'+(n===120?'2時間':n+'分')+'</button>').join('')+'</div><div class="limitedActions"><button class="buy" type="submit">暖簾を出す</button><button class="small" id="limitedSave" type="button">レシピを保存</button></div>'
+    '<label>期間（5〜120分）<input required type="number" id="limitedMinutes" min="5" max="120" step="1" value="'+mins+'"></label><div class="limitedActions">'+[5,30,120].map(n=>'<button class="small" type="button" data-time="'+n+'">'+(n===120?'2時間':n+'分')+'</button>').join('')+'</div><small>短いほど上乗せ率アップ（5分で約×1.48、2時間で×1.0）。長い営業は放置向きです。</small><div class="limitedActions"><button class="buy" type="submit">暖簾を出す</button><button class="small" id="limitedSave" type="button">レシピを保存</button></div>'
    const fields={ls:'style',ln:'noodle',lb:'broth',lt:'sauce',lo:'oil',ld:'strength',lf:'fat',lh:'hard',lc:'heat'}
    for(const [id,k] of Object.entries(fields)){const el=$(id);if(el)el.onchange=()=>{
     const n=Number(el.value);r[k]=['strength','fat','hard','heat'].includes(k)?1+n*2:n
@@ -272,9 +304,11 @@ const limited=(()=>{
    if($('limitedCompare'))$('limitedCompare').onchange=ev=>{
     compare=ev.target.value===''?null:Number(ev.target.value);preview()
    }
-   $('limitedName').oninput=ev=>{r.name=ev.target.value;preview()}
-   $('limitedMinutes').oninput=ev=>{mins=Number(ev.target.value)}
-   form.querySelectorAll('[data-time]').forEach(b=>b.onclick=()=>{$('limitedMinutes').value=mins=Number(b.dataset.time)})
+   // Name and duration do not change the visitor forecast, so those
+   // edits reuse it instead of re-running the heavy eligible() scan.
+   $('limitedName').oninput=ev=>{r.name=ev.target.value;preview(true)}
+   $('limitedMinutes').oninput=ev=>{mins=Number(ev.target.value);preview(true)}
+   form.querySelectorAll('[data-time]').forEach(b=>b.onclick=()=>{$('limitedMinutes').value=mins=Number(b.dataset.time);preview(true)})
    form.querySelectorAll('input[type=checkbox]').forEach(b=>b.onchange=()=>{
     const k=Number(b.value)
     if(b.checked&&r.tops.length<3)r.tops=[...r.tops,k]
@@ -290,15 +324,29 @@ const limited=(()=>{
    }
    preview()
   }
-  function preview(){
+  let forecast=null
+  function preview(reuse=false){
    const row=matched(r),near=combos.filter(([, ,st,n,b,t,o,x])=>st===r.style&&n===r.noodle&&(st===1||b===r.broth)&&t===r.sauce&&(o===null||o===r.oil)).find(z=>z[7].some(i=>!r.tops.includes(i)))
    const hint=row?(s.found?.[row[0]]?'銘柄：'+escape(row[1]):'新しい銘柄になりそう。まずは一杯出してみよう。'):near?'「'+escape(toppings[near[7].find(i=>!r.tops.includes(i))])+'」を合わせると、一杯の個性が立ちそう。':'組み合わせ自由。コンボがなくても、相性の良い常連は来ます。'
-   // sale() adds sold*price*(100+medal)/2000: that is (100+medal)/20 %
-   // of the limited bowls' sales, and limited bowls are at most a
-   // tenth of all bowls, so at most (100+medal)/200 % of shop sales.
+   // One eligible() scan feeds both the visitor names and the ◎ count
+   // behind the affinity uplift; duration/name edits reuse the last scan.
+   if(!reuse||!forecast){
+    const list=eligible(r,false)
+    forecast={good:list.filter(x=>x.score<=2).length,
+     names:list.slice(0,4).map(x=>(x.score<=2?'◎ ':'○ ')+(bookMet(x.i)?regulars[x.i].name:'まだ会っていない常連'))}
+   }
+   const {good,names}=forecast
+   // Mirrors uplift(): combo +5%, otherwise +0.5% per ◎ regular up to
+   // four, both scaled by the period coefficient 1.5-minutes/240 and
+   // the medal factor. Limited bowls are at most a tenth of all bowls,
+   // so the shop-wide figure is a tenth of the limited-bowl figure.
    const medal=typeof medals!=='undefined'?medals.bonus('limited'):0
-   const returns=row?'<p class="gold">還元見込み：銘柄成立で限定杯の売上に約+'+pctText((100+medal)/20)+'%上乗せ（'+(medal?'勲章+'+medal+'%込み、':'')+'本店売上の最大+'+pctText((100+medal)/200)+'%）</p>':'<p class="mint">還元見込み：上乗せなし（常連の来店と図鑑集めが中心）</p>'
-   const names=eligible(r,false).slice(0,4).map(x=>(x.score<=2?'◎ ':'○ ')+(bookMet(x.i)?regulars[x.i].name:'まだ会っていない常連'))
+   const m=Number.isFinite(mins)?Math.min(120,Math.max(5,mins)):5
+   const coeff=1.5-m/240,pct=(row?5:Math.min(good,4)*.5)*coeff*(100+medal)/100
+   const detail='（'+m+'分・期間係数×'+pctText(coeff)+(medal?'、勲章+'+medal+'%込み':'')+'、本店売上の最大+'+pctText(pct/10)+'%）'
+   const returns=row?'<p class="gold">還元見込み：銘柄成立で限定杯の売上に約+'+pctText(pct)+'%上乗せ'+detail+'</p>'
+    :good?'<p class="gold">還元見込み：相性◎'+good+'人で約+'+pctText(pct)+'%上乗せ'+(good>4?'（上限4人分）':'')+detail+'</p>'
+    :'<p class="mint">還元見込み：上乗せなし（相性◎の常連がいると上乗せ）</p>'
    $('limitedPlot').innerHTML=plot(r,compare===null?null:regulars[compare])
    $('limitedPreview').innerHTML='<b>'+escape(label(r))+'</b><p>'+hint+'</p>'+returns+'<p>来店予想：'+(names.join(' ／ ')||'様子見')+'</p><small>'+(revealed(r)?'図鑑と同じ目盛りで、今の一杯を比べられます。':'初めてのレシピは、最初の一杯を出すと姿が見えます。')+'</small>'
    form.querySelectorAll('input[type=checkbox]').forEach(b=>b.disabled=!b.checked&&r.tops.length===3)

@@ -449,7 +449,10 @@ test('limited: recipes, first sale, deadline, medal ranks and persistence',`
  a.limited.active={recipe,start:now,until:now+5000,sold:'0',bonus:'0'}
  limited.sale(9n,now,false);assert.equal(a.limited.active.sold,'0')
  limited.sale(1n,now,false);assert.equal(a.limited.active.sold,'1')
- assert.equal(a.limited.active.bonus,String(price(false)/20n))
+ // Spec change (letters 50): the 5s service clamps to the 5-minute period
+ // coefficient 1.5-5/240, so the combo uplift is 5%*355/240=71/960 of
+ // the limited bowls' sales instead of the old flat price/20.
+ assert.equal(a.limited.active.bonus,String(price(false)*71n/960n))
  assert.equal(a.limited.active.discovered,'汁なし家郎')
  assert.equal(limited.metric().limitedDry,1)
  limited.sale(100n,now+5001,false);assert.equal(a.limited.active.sold,'1')

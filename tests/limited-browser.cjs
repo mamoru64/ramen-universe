@@ -25,7 +25,8 @@ try {
  ok(Object.keys(a.limited.genres).join()==='0/2/0','deduplicate migrated genres');
  $('limitedBtn').click();
  ok([...$('lt').options].map(o=>o.textContent).join('/')==='醤油/塩/味噌/担々','no duplicate tare');
- ok($('limitedPreview').textContent.includes('還元見込み：上乗せなし'),'preview without combo shows no uplift');
+ ok($('limitedPreview').textContent.includes('還元見込み：上乗せなし')&&$('limitedPreview').textContent.includes('相性◎の常連がいると上乗せ'),'preview without combo or affinity shows no uplift');
+ ok($('modal').textContent.includes('短いほど上乗せ率アップ'),'period hint near presets');
  ok($('limitedPlot').querySelector('.limitedMystery').textContent.includes('？？？？'),'first recipe shows silhouette');
  const outline=$('limitedPlot').querySelector('.radarRing:nth-of-type(5)').getBoundingClientRect().width;
  const shadow=$('limitedPlot').querySelector('.limitedMystery path').getBoundingClientRect().width;
@@ -42,7 +43,13 @@ try {
  $('limitedName').value='<img src=bad>';
  $('limitedName').dispatchEvent(new Event('input'));
  ok(!$('limitedPreview').querySelector('img'),'escape custom name');
- ok($('limitedPreview').textContent.includes('限定杯の売上に約+5%上乗せ')&&$('limitedPreview').textContent.includes('本店売上の最大+0.5%'),'preview with combo shows numeric return');
+ // Spec change (letters 50): the default 5-minute service carries the
+ // period coefficient 1.5-5/240≈1.48, so the combo preview is 5%*1.48.
+ ok($('limitedPreview').textContent.includes('限定杯の売上に約+7.4%上乗せ')&&$('limitedPreview').textContent.includes('期間係数×1.48')&&$('limitedPreview').textContent.includes('本店売上の最大+0.74%'),'preview with combo at 5min shows period-scaled return');
+ $('limitedMinutes').value='120';$('limitedMinutes').dispatchEvent(new Event('input'));
+ ok($('limitedPreview').textContent.includes('限定杯の売上に約+5%上乗せ')&&$('limitedPreview').textContent.includes('期間係数×1')&&$('limitedPreview').textContent.includes('本店売上の最大+0.5%'),'typing 120min updates preview to the old flat rate');
+ document.querySelector('[data-time="5"]').click();
+ ok($('limitedPreview').textContent.includes('約+7.4%上乗せ'),'preset button updates preview');
  $('limitedSave').click();
  ok($('limitedBook').querySelectorAll('[data-recipe]').length===2,'save draft');
  document.querySelector('[data-time="30"]').click();
@@ -76,6 +83,57 @@ try {
  document.querySelector('#limitedForm input[type=checkbox][value="8"]').click();
  ok($('limitedPlot').querySelector('.limitedMystery'),'new ingredients are a new recipe');
  $('modal').close();regularBook();ok($('modal').textContent.includes('限定初日の人'),'guest book');
+ $('modal').close();
+ // --- Period coefficient + affinity uplift (letters 50) ---
+ // Unlock every regular so the affinity recipe below has >=4 ◎ regulars.
+ a.book=Object.fromEntries(regulars.map((_,i)=>[i,[0]]));
+ const T=Date.now(),medal=medals.bonus('limited'),unit=price(false);
+ const svc=(recipe,mins,extra={})=>a.limited.active={recipe,start:T,until:T+mins*60000,sold:'0',bonus:'0',visits:[],rem:0,...extra};
+ const sell100=()=>{const yen=a.yen;limited.sale(1000n,T+1,false);return a.yen-yen};
+ const expectBonus=e=>100n*unit*BigInt(e.rate)*BigInt(100+medal)/288000000000n;
+ const comboRecipe={style:1,noodle:2,broth:0,sauce:0,oil:1,strength:3,fat:3,hard:3,heat:3,tops:[9,10],name:''};
+ const affinityRecipe={style:0,noodle:0,broth:3,sauce:0,oil:0,strength:3,fat:3,hard:3,heat:3,tops:[0],name:''};
+ const lonelyRecipe={style:0,noodle:0,broth:0,sauce:3,oil:4,strength:1,fat:5,hard:1,heat:5,tops:[],name:''};
+ ok(!limited.matched(affinityRecipe)&&!limited.matched(lonelyRecipe),'affinity/lonely recipes are not combos');
+ // Combo at 120min keeps the old flat rate exactly; shorter pays more.
+ let e=svc(comboRecipe,120),bonus120=sell100();
+ ok(e.rate===144000000&&bonus120===100n*unit*BigInt(100+medal)/2000n,'combo 120min rate is the old flat 5%');
+ e=svc(comboRecipe,5);const bonus5=sell100();
+ ok(e.rate===213000000&&bonus5===expectBonus(e)&&bonus5>bonus120,'combo 5min rate scaled by period coefficient');
+ e=svc(comboRecipe,30);sell100();
+ ok(e.rate===198000000,'combo 30min rate');
+ // Non-combo with >=4 ◎ regulars caps at four people (+2% base).
+ e=svc(affinityRecipe,5);const affinityBonus=sell100();
+ ok(e.rate===85200000&&affinityBonus===expectBonus(e),'affinity uplift caps at 4 regulars');
+ const keptRate=e.rate;a.book={};ok(sell100()===affinityBonus&&e.rate===keptRate,'rate fixed once, not recomputed per sale');
+ a.book=Object.fromEntries(regulars.map((_,i)=>[i,[0]]));
+ // Non-combo with no ◎ regular earns nothing.
+ e=svc(lonelyRecipe,5);
+ ok(sell100()===0n&&e.rate===0&&e.bonus==='0','no affinity, no uplift');
+ // Medal factor multiplies the whole rate.
+ const realBonus=medals.bonus;medals.bonus=k=>k==='limited'?20:realBonus(k);
+ e=svc(comboRecipe,120);const medalBonus=sell100();medals.bonus=realBonus;
+ ok(medalBonus===100n*unit*120n/2000n,'medal factor applies on top of period coefficient');
+ // Legacy in-progress saves (no e.rate, already sold) fix their rate on
+ // the next sale and keep the bonus accumulated so far.
+ e=svc(comboRecipe,120,{sold:'50',bonus:'123',combo:'drykaro'});const legacyBonus=sell100();
+ ok(e.rate===144000000&&e.sold==='150'&&e.bonus===String(123n+legacyBonus),'legacy combo service gains a rate without losing bonus');
+ e=svc(affinityRecipe,30,{sold:'50',bonus:'123',combo:'none'});const legacyAffinity=sell100();
+ ok(e.rate===79200000&&legacyAffinity===expectBonus(e)&&e.bonus===String(123n+legacyAffinity),'legacy non-combo service gains affinity rate');
+ // Serving modal shows the affinity rate for a non-combo service.
+ $('limitedBtn').click();
+ ok($('limitedCombo').textContent.includes('銘柄なし（相性上乗せ約+'+String(Math.round(2*1.375*(100+medal))/100)+'%）'),'serving modal shows affinity uplift');
+ $('modal').close();delete a.limited.active;
+ // Preview: affinity return follows the duration input immediately.
+ $('limitedBtn').click();
+ chooseValue('ls',0);chooseValue('ln',0);chooseValue('lb',3);chooseValue('lt',0);chooseValue('lo',0);
+ chooseValue('ld',1);chooseValue('lf',1);chooseValue('lh',1);
+ for(const x of [9,10,0])document.querySelector('#limitedForm input[type=checkbox][value="'+x+'"]').click();
+ ok($('limitedPreview').textContent.includes('相性◎')&&$('limitedPreview').textContent.includes('上限4人分'),'preview shows affinity headcount and cap');
+ $('limitedMinutes').value='5';$('limitedMinutes').dispatchEvent(new Event('input'));
+ ok($('limitedPreview').textContent.includes('で約+2.96%上乗せ'),'preview affinity at 5min');
+ $('limitedMinutes').value='120';$('limitedMinutes').dispatchEvent(new Event('input'));
+ ok($('limitedPreview').textContent.includes('で約+2%上乗せ')&&$('limitedPreview').textContent.includes('期間係数×1'),'preview affinity at 120min');
  $('modal').close();
  ok(!testErrors.length,testErrors.join(';'));
  document.body.insertAdjacentHTML('beforeend','<output>LIMITED_BROWSER_OK</output>');
