@@ -1,0 +1,58 @@
+// Browser smoke test for the real entry point (no production save used).
+// Run from the repo root: CHROME=/path/to/chrome node tests/limited-browser.cjs
+const fs=require('node:fs'), {resolve}=require('node:path'), {pathToFileURL}=require('node:url')
+const {spawnSync}=require('node:child_process')
+const assert=require('node:assert/strict')
+let html=fs.readFileSync('index.html','utf8')
+html=html.replace('<main>',`<script>
+window.testErrors=[];
+addEventListener('error',e=>testErrors.push(e.message));
+Date.now=()=>1000000;
+const testSeed={g:Array(16).fill(0),n:'1000',yen:'1000',loop:0,t:Date.now(),log:[]};
+testSeed.g[15]=1;
+localStorage.setItem('iekei-universe-v1',JSON.stringify(testSeed));
+</script><main>`)
+html+=`
+<script>
+try {
+ const ok=(v,m)=>{if(!v)throw Error(m)};
+ const chooseValue=(key,value)=>{const f=document.getElementById(key);f.value=value;f.dispatchEvent(new Event('change'));};
+ ok(!$('limitedBtn').hidden,'existing save unlock');
+ $('limitedBtn').click();
+ chooseValue('ls',1);ok(!$('lb'),'dry hides broth');
+ chooseValue('ln',2);chooseValue('lt',4);chooseValue('lo',1);
+ for(const x of [9,10,8])document.querySelector('#limitedForm input[type=checkbox][value="'+x+'"]').click();
+ ok(document.querySelector('#limitedForm input[type=checkbox][value="0"]').disabled,'three toppings max');
+ $('limitedName').value='<img src=bad>';
+ $('limitedName').dispatchEvent(new Event('input'));
+ ok(!$('limitedPreview').querySelector('img'),'escape custom name');
+ $('limitedSave').click();
+ ok($('limitedBook').querySelectorAll('[data-recipe]').length===1,'save draft');
+ document.querySelector('[data-time="30"]').click();
+ $('limitedForm').requestSubmit();
+ const start=a.limited.active.start,old=a.n;
+ ok(a.limited.active.until-start===1800000,'duration');
+ gain(10n,false,start+1);ok(a.n===old+10n,'no double production');
+ ok(a.limited.active.sold==='1'&&a.limited.found.drykaro,'combo discovery');
+ settle(start,start+1800001,true);save();$('limitedBtn').click();
+ ok($('modal').textContent.includes('汁なし家郎'),'offline result');
+ ok(!a.limited.active&&JSON.parse(localStorage.getItem('iekei-universe-v1')).limited.found.drykaro,'persistent discovery');
+ $('modal').close();regularBook();ok($('modal').textContent.includes('限定初日の人'),'guest book');
+ $('modal').close();
+ ok(!testErrors.length,testErrors.join(';'));
+ document.body.insertAdjacentHTML('beforeend','<output>LIMITED_BROWSER_OK</output>');
+} catch (e) {
+ const out=document.createElement('output');
+ out.textContent='LIMITED_BROWSER_FAIL '+e.message+' '+testErrors.join(';');
+ document.body.append(out);
+}
+</script>`
+const file=resolve('.__limited_browser_'+process.pid+'.html')
+try{
+ fs.writeFileSync(file,html,{flag:'wx'})
+ const c=spawnSync(process.env.CHROME||'chromium',['--headless','--no-sandbox','--disable-gpu','--window-size=390,844','--virtual-time-budget=3000','--dump-dom',pathToFileURL(file).href],{encoding:'utf8',timeout:25000,maxBuffer:8e6})
+ if(c.error)throw c.error
+ assert.equal(c.status,0,c.stderr)
+ assert.match(c.stdout.match(/<output>[^<]*<\/output>/g)?.pop()||'',/^<output>LIMITED_BROWSER_OK<\/output>$/)
+ console.log('Limited service browser smoke OK')
+}finally{if(fs.existsSync(file))fs.unlinkSync(file)}

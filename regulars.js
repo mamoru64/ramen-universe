@@ -360,7 +360,7 @@ function regularBook(){
  const total=regulars.reduce((s,_,i)=>s+bookLines(i).length,0)
  const got=regulars.reduce((s,_,i)=>s+bookSeen(i).length,0)
  const pct=total?Math.round(got/total*100):0
- modal('<div class="bookTop"><h2>常連図鑑</h2><small>画面を開いている時に聞いたセリフだけが記録されます</small>'
+ modal('<div class="bookTop"><h2>常連図鑑</h2><small>通常のセリフは画面を開いている時に記録。限定営業の初回分は留守中も記録されます。</small>'
   +'<div class="bookBar"><div style="width:'+pct+'%"></div></div>'
   +'<small class="bookStats">セリフ '+got+' / '+total+'（'+pct+'%）・ コンプリート '+done+'人（自動提供 +'+done*2+'%）</small>'
   // order.js loads after this file, so orderSummaryLine is a runtime-only ref.
@@ -373,6 +373,7 @@ function regularBook(){
   for(let i=from;i<to;i++)if(bookLines(i).length)grid.append(bookCard(regulars[i],i))
   $('bookBody').append(h,grid)
  }
+ $('bookBody').insertAdjacentHTML('beforeend',limited.guestSection())
 }
 function regularPage(i,dir=0){
  // Opening a profile clears only that regular's new-line badge.
