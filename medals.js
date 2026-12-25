@@ -90,7 +90,9 @@ const medals=(()=>{
  // 新部門は末尾（index 6）に追加し、既存部門の index と rows の
  // 並びは変えない。熟成時間は消費で減る現在値だが、best が
  // 最高記録として保持するので勲章は取り消されない。
- series(6,'auditDone','家系警察の査察に合格（段階合計）','段階',[1,6,12,18],['査察初合格','家系警察のお墨付き','査察の常連','完全無欠の全部普通'])
+ // 査察は8種×3段階=最大24段階。最上位24段階を追加する（既存4段階の
+ // ID・名前・目標は不変。thresholds 据え置きで24はプラチナになる）。
+ series(6,'auditDone','家系警察の査察に合格（段階合計）','段階',[1,6,12,18,24],['査察初合格','家系警察のお墨付き','査察の常連','完全無欠の全部普通','査察皆伝・全部普通の極み'])
  series(6,'soupHours','呼び戻しスープの熟成分を溜める','時間',[10,100,1000],['呼び戻しの始まり','百時間の寸胴','千時間継ぎ足し'])
  rows.push(['ally',6,'昨日の敵は今日の同盟','いずれかの勢力と同盟を結ぶ','ally',1,''])
  rows.push(['manager',6,'任せた、マネージャー','自動購入マネージャーを雇用','manager',1,''])
@@ -102,6 +104,9 @@ const medals=(()=>{
  series(6,'farmLink','農場ネットワーク連携レベル','Lv',[5,15,30],['循環の始まり','農場ネットワーク','完全循環農場'])
  // 注文票（達成回数）。挑戦部門の末尾に追加し、既存勲章のID・並びは変えない。
  series(6,'orderDone','常連の注文票を達成','回',[1,10,50,100],['初注文票','太鼓判の常連','注文票五十枚綴り','注文票の達人'])
+ // 土づくり度（牧場は牧草地）の4農園合計、最大400。挑戦部門の末尾に
+ // 追加し、既存勲章のID・並びは変えない。単位は rank 等と同じく空。
+ series(6,'farmSoil','農園の土づくり度合計','',[100,250,400],['土と向き合う','豊かな土壌','完全循環の土'])
  // Display and rewards share the same rank, independent of save order.
  const metals=['bronze','silver','gold','platinum']
  const rankNames=['銅','銀','金','プラチナ']
@@ -122,7 +127,7 @@ const medals=(()=>{
   invite:0,pairs:2,even:2,rice:0,seats:0,crew:1,recipeBook:3,overnight:2,
   mirror:1,rainbow:3,spacePot:2,legion:2,
   negiFarm:0,spinachFarm:1,wheatFarm:2,ranchFarm:3,farmVars_12:2,farmVars_24:2,farmVars_48:3,
-  ally:0,manager:1
+  ally:0,manager:1,farmSoil_100:1,farmSoil_250:2,farmSoil_400:3
  }
  function rankOf([id,,,,key,goal]){
   if(individual[id]!==undefined)return individual[id]
@@ -132,7 +137,7 @@ const medals=(()=>{
  const byRank=metals.map((_,rank)=>rows.filter(row=>rankOf(row)===rank))
  // Each medal gives one permanent, additive bonus within its category.
  const labels={hand:'手作業',auto:'自動提供',sale:'売上',pot:'仕込み報酬',build:'新規建設速度',train:'新規修行速度',guard:'侵略時の減収を軽減',strike:'迎撃力'}
- const kinds={taps:'hand',bowls:'sale',auto:'auto',pots:'auto',robot:'auto',factory:'auto',taste:'sale',food:'train',ops:'hand',batch:'pot',built:'build',rep:'sale',factions:'guard',album:'build',loops:'auto',rank:'train',types:'train',wins:'guard',counter:'hand',streak:'strike',negiFarm:'auto',spinachFarm:'auto',wheatFarm:'auto',ranchFarm:'auto',negiTotal:'sale',farmVars:'auto',farmShips:'sale',farmGolden:'auto',farmContest:'auto',farmContestBest:'sale',auditDone:'auto',soupHours:'sale',ally:'sale',manager:'build',bookDone:'auto',farmLink:'auto',orderDone:'auto'}
+ const kinds={taps:'hand',bowls:'sale',auto:'auto',pots:'auto',robot:'auto',factory:'auto',taste:'sale',food:'train',ops:'hand',batch:'pot',built:'build',rep:'sale',factions:'guard',album:'build',loops:'auto',rank:'train',types:'train',wins:'guard',counter:'hand',streak:'strike',negiFarm:'auto',spinachFarm:'auto',wheatFarm:'auto',ranchFarm:'auto',negiTotal:'sale',farmVars:'auto',farmShips:'sale',farmGolden:'auto',farmContest:'auto',farmContestBest:'sale',auditDone:'auto',soupHours:'sale',ally:'sale',manager:'build',bookDone:'auto',farmLink:'auto',orderDone:'auto',farmSoil:'auto'}
  const special={bare:'hand',seven:'hand',balance:'train',army:'strike',clone:'auto',all:'sale',lastSecond:'guard',one:'strike',invite:'guard',pairs:'strike',even:'sale',rice:'auto',seats:'build',crew:'build',recipeBook:'pot',overnight:'pot',mirror:'build',rainbow:'train',spacePot:'auto',legion:'auto'}
  const bonusText=(key,n)=>key==='guard'?'侵略時の減収を'+n+'ポイント軽減':labels[key]+' ＋'+n+(key==='strike'?'':'％')
  // Guard totals 14 points, leaving 1% loss even with the full 20-point perk.
@@ -206,6 +211,26 @@ const medals=(()=>{
   const b=best||'0'
   return b.length!==goal.length?b.length>goal.length:b>=goal
  }
+ // 土づくり度（牧場は牧草地）の合計。medals.js は farm.js より前に
+ // 読み込まれ、init() の check() は farmNormalize() より前に走るため、
+ // farm.js の farmSoil() と同じ導出をここで再現する: 開放済み農園は
+ // 基準値 soil から soilAt 以降2分ごとに+1、上限100。soil が無い
+ // 旧セーブの開放済み農園は farmNormalize() の補完と同じく80扱い
+ // （基準時刻も現在に置き直されるので経過分は足さない）。soilAt が
+ // 壊れている場合も補完と同じく現在扱いで、値だけ保つ。未開放は0。
+ // 4農園分の定数時間で、check は1秒間引き済みなので性能問題はない。
+ function farmSoilTotal(){
+  const now=Date.now()
+  let total=0
+  for(const f of [a.farm,a.farm2,a.farm3,a.farm4]){
+   if(!f||typeof f!=='object'||!f.open)continue
+   if(!Number.isFinite(f.soil)){total+=80;continue}
+   const base=Math.max(0,Math.min(100,Math.floor(f.soil)))
+   const at=Number.isFinite(f.soilAt)&&f.soilAt>0?f.soilAt:now
+   total+=Math.min(100,base+Math.floor(Math.max(0,now-at)/120000))
+  }
+  return total
+ }
  function check(legacy=false){
   const b=book()
   const stats={
@@ -244,7 +269,9 @@ const medals=(()=>{
    farmLink:typeof farmLinkLevel==='function'?farmLinkLevel():0,
    // 注文票の達成回数。medals.init() の check() は orderInit() より前に走るため
    // a.order が未初期化・未正規化でも落ちないよう ?. と数値ガードを通す。
-   orderDone:Math.max(0,Math.floor(Number(a.order?.done)||0))
+   orderDone:Math.max(0,Math.floor(Number(a.order?.done)||0)),
+   // 土づくり度は減らない現在値の合計（最大400）。best が最高記録を保持する。
+   farmSoil:farmSoilTotal()
   }
   if(a.n>stats.bowls)stats.bowls=a.n
   let dirty=false
