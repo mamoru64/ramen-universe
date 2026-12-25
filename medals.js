@@ -220,8 +220,8 @@ const medals=(()=>{
    // 挑戦。medals.js は farm/audit/soup/manager/ally より前に読み込まれ、
    // medals.init() の check() は各 Normalize より前に走るため、未初期化・
    // 旧セーブ・壊れた型でも ?. と typeof ガードで落ちないようにする。
-   // 査察は a.audit.done の値合計（6種×3段階で最大18に丸める）。
-   auditDone:Math.min(18,Object.values(a.audit?.done||{}).reduce((s,v)=>s+Math.max(0,Number(v)||0),0)),
+   // 査察は a.audit.done の値合計（8種×3段階で最大24に丸める）。
+   auditDone:Math.min(24,Object.values(a.audit?.done||{}).reduce((s,v)=>s+Math.max(0,Number(v)||0),0)),
    // 熟成は分単位の現在値。best が最高記録を保持する。
    soupHours:Math.floor(Math.max(0,Number(a.soup?.age)||0)/60),
    ally:Number(Number.isInteger(a.ally)&&a.ally>=0),

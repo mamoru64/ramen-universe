@@ -13,7 +13,7 @@ function test(name,body,loop=30,overrides={}){
  const farmTastePoints=()=>0,farmAutoBonus=()=>0,farmVarFound=()=>0,farmUpdate=()=>{},farmSyncButton=()=>{},farmRender=()=>{},farmHarvest=()=>{},farmForceExit=()=>{},farmTick=()=>{},farmInit=()=>{}
  // audit.js is not concatenated either: hooks return "no bonus, no constraint"
  // (false/0) so balance asserts hold exactly as before the audit feature.
- const auditAuto=()=>0,auditTastePct=()=>0,auditNoRepeat=()=>false,auditNoTap=()=>false,auditFarmOff=()=>false,auditNoFever=()=>false,auditNoBuild=()=>false,auditHalfTaste=()=>false,auditGain=()=>{},auditSync=()=>{},auditInit=()=>{}
+ const auditAuto=()=>0,auditTastePct=()=>0,auditNoRepeat=()=>false,auditNoTap=()=>false,auditFarmOff=()=>false,auditNoFever=()=>false,auditNoBuild=()=>false,auditHalfTaste=()=>false,auditNoBook=()=>false,auditNoAlly=()=>false,auditGain=()=>{},auditSync=()=>{},auditInit=()=>{}
  // soup.js is not concatenated either: no taste bonus, no buff, no section.
  const soupTastePct=()=>0,soupBuff=()=>false,soupTick=()=>{},soupInit=()=>{},soupSection=()=>'',soupBind=()=>{}
  // manager.js is not concatenated either: no auto-purchase in balance tests.

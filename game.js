@@ -186,7 +186,7 @@ function breakdown(food=a.food,store=a.shop){
  let farm=auditFarmOff()?0:farmTastePoints(base)
  let audit=Math.floor(base*auditTastePct()/100)
  let soup=Math.floor(base*soupTastePct()/100)
- let ally=Math.floor(base*allyTastePct()/100)
+ let ally=auditNoAlly()?0:Math.floor(base*allyTastePct()/100)
  let event=Math.floor(base*eventTastePct()/100)
  let order=Math.floor(base*orderTastePct()/100)
  let recipePts=recipe,harmonyPts=harmony
@@ -292,7 +292,7 @@ function baseRate(g=a.g,t=taste(),store=a.shop){
   base+=(unit===0.5?scale/2n:BigInt(unit)*scale)*BigInt(n)*pow(3,r)/(pow(2,r)*divisor)
  }
  const n=store[0]+store[1]
- const bonuses=BigInt(100+medals.bonus("auto"))*BigInt(100+lotBonus(a.ranks[3]))*BigInt(100+branchTotal())*BigInt(100+(auditNoRepeat()?0:repeat(t)))*BigInt(100+stamps(g))*BigInt(100+bookBonus())*BigInt(100+(auditFarmOff()?0:farmAutoBonus()))*BigInt(100+auditAuto())*BigInt(100+allyAutoPct())*BigInt(100+eventAutoPct())*BigInt(100+orderAutoPct())
+ const bonuses=BigInt(100+medals.bonus("auto"))*BigInt(100+lotBonus(a.ranks[3]))*BigInt(100+branchTotal())*BigInt(100+(auditNoRepeat()?0:repeat(t)))*BigInt(100+stamps(g))*BigInt(100+(auditNoBook()?0:bookBonus()))*BigInt(100+(auditFarmOff()?0:farmAutoBonus()))*BigInt(100+auditAuto())*BigInt(100+(auditNoAlly()?0:allyAutoPct()))*BigInt(100+eventAutoPct())*BigInt(100+orderAutoPct())
  return (a.supportUntil?2n:1n)*base*halfUnits()*bonuses*pow(5,n)/(2n*100n**11n*pow(4,n))
 }
 function showRate(v){
