@@ -433,10 +433,15 @@ test('rank rewards: existing medals use the new rates once, including fractional
 `,0)
 // Run every test even if one fails, but keep the exit code honest.
 test('limited: recipes, first sale, deadline, medal ranks and persistence',`
- const recipe={style:1,noodle:2,broth:0,sauce:4,oil:1,strength:3,fat:3,hard:3,heat:3,tops:[9,10],name:'自由名'}
+ const recipe={style:1,noodle:2,broth:0,sauce:0,oil:1,strength:3,fat:3,hard:3,heat:3,tops:[9,10],name:'自由名'}
  assert.equal(limited.combos.length,16)
  assert.equal(limited.matched(recipe)[0],'drykaro')
  assert.equal(limited.matched({...recipe,style:0}),undefined)
+ assert.equal(limited.matched({...recipe,style:0,broth:2})[0],'karo')
+ const oldActive={recipe:{...recipe,sauce:4}}
+ a.limited={active:oldActive}
+ limited.migrate()
+ assert.equal(oldActive.recipe.sauce,0)
  assert.equal(limited.matched({...recipe,tops:[9]}),undefined)
  assert.equal(limited.unlocked(),false)
  complete('g',15,1,true)

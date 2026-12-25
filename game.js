@@ -350,10 +350,10 @@ function beep(f){if(!a.audio)return;try{ctx??=new AudioContext();ctx.resume();le
 function voice(msg,n){
  if(msg){
   a.log.unshift([msg,n,fmt(a.n)]);a.log.length=Math.min(60,a.log.length)
-  if(!document.hidden)bookRegister(msg,n)
+  if(!document.hidden&&Number.isInteger(n))bookRegister(msg,n)
   if(Date.now()-lastTalk<6000)return // 表示は最短6秒間隔（登録・履歴は即時）
  }
- let [q,i]=a.log[0];$('quote').textContent=q;$('author').textContent=regulars[i].name;portrait($('face'),i);lastTalk=Date.now()
+ let [q,i]=a.log[0];$('quote').textContent=q;$('author').textContent=reviewSpeaker(i)?.name||'';portrait($('face'),i);lastTalk=Date.now()
 }
 function talk(){if(bookTalk()||invasion.guest()||visitorTalk())return;let n=idx++%5
 if(idx%3===0){
@@ -1049,7 +1049,7 @@ function tick(){
  orderTick(now)
  update()
 }
-evolution.init(last);invasion.adjust(last);meters.init();medals.init()
+limited.migrate();evolution.init(last);invasion.adjust(last);meters.init();medals.init()
 if(Date.now()-a.t>=6*3600000)a.awayLong=true
 if(a.log.length)voice();else talk();sound();let bonus=settle(a.t,last,true);if(a.n>=end)finish();else if(bonus>=1)toast('留守中に '+fmt(bonus)+' 杯提供！')
 farmInit();auditInit();soupInit();managerInit();allyInit();eventInit();orderInit();limited.init();bookBadge();render();save();setInterval(tick,150);setInterval(save,3000);addEventListener('pagehide',()=>{fever.stop();save()});document.addEventListener('visibilitychange',()=>{tick();away=document.hidden;save()})
