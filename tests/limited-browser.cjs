@@ -26,6 +26,9 @@ try {
  $('limitedBtn').click();
  ok([...$('lt').options].map(o=>o.textContent).join('/')==='醤油/塩/味噌/担々','no duplicate tare');
  ok($('limitedPlot').querySelector('.limitedMystery').textContent.includes('？？？？'),'first recipe shows silhouette');
+ const outline=$('limitedPlot').querySelector('.radarRing:nth-of-type(5)').getBoundingClientRect().width;
+ const shadow=$('limitedPlot').querySelector('.limitedMystery path').getBoundingClientRect().width;
+ ok(shadow>=outline,'silhouette covers the radar at phone width');
  const fill=()=>$('limitedPlot').querySelector('.radarFill').getAttribute('points');
  const oldPlot=fill();chooseValue('ld',2);ok(fill()!==oldPlot,'richness moves taste plot immediately');
  chooseValue('limitedCompare',0);
@@ -61,7 +64,9 @@ try {
  ok($('modal').textContent.includes('汁なし家郎'),'offline result');
  const saved=JSON.parse(localStorage.getItem('iekei-universe-v1')).limited;
  ok(!a.limited.active&&saved.found.drykaro&&Object.keys(saved.served).length===1,'persistent discovery');
- ok($('limitedPlot').querySelector('.limitedBowl'),'known recipe stays visible when editing');
+ const bowl=$('limitedPlot').querySelector('.limitedBowl');
+ ok(bowl,'known recipe stays visible when editing');
+ ok(bowl.querySelector('ellipse').getBoundingClientRect().width>=outline,'revealed bowl covers the radar at phone width');
  chooseValue('lh',0);ok($('limitedPlot').querySelector('.limitedBowl'),'fine-tuning does not obscure a known recipe');
  document.querySelector('#limitedForm input[type=checkbox][value="8"]').click();
  ok($('limitedPlot').querySelector('.limitedMystery'),'new ingredients are a new recipe');
