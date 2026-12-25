@@ -12,3 +12,17 @@
 .limitedSaved{display:block;text-align:left;width:100%;margin:5px 0}.limitedSaved small{display:block}
 #limitedPreview{text-align:center;padding:7px;border:1px solid #a68658;border-radius:8px}
 #limitedPreview p{margin:3px 0;font-size:13px}
+.limitedPlot{position:relative;isolation:isolate;min-height:0;border-radius:8px;overflow:hidden;background:var(--well);border:1px solid var(--line)}
+.limitedPlot .radar{position:relative;width:min(100%,198px);height:auto;margin:auto;overflow:visible}
+.limitedPlot .radar text{font-size:13px;paint-order:stroke;stroke:var(--well);stroke-width:2.5px;stroke-linejoin:round}
+.limitedPlot .radarRing{stroke:color-mix(in srgb,var(--ink) 32%,transparent)}
+.limitedPlot .radarFill{fill-opacity:.23}
+.limitedPlot .radarComparison{fill:none;stroke:var(--mint);stroke-width:2.3;stroke-dasharray:5 3;stroke-linecap:round;stroke-linejoin:round}
+.limitedPlot .limitedBowl,.limitedMystery{position:absolute;top:52%;left:50%;width:min(60%,182px);transform:translate(-50%,-50%);pointer-events:none}
+.limitedPlot .limitedBowl{opacity:.42}
+.limitedPlot .limitedMystery{left:0;right:0;top:29%;margin-inline:auto;transform:none}
+.limitedMystery svg{display:block;width:100%;height:auto;fill:color-mix(in srgb,var(--ink) 18%,var(--well));stroke:color-mix(in srgb,var(--ink) 30%,var(--well));stroke-width:2}
+.limitedMystery span{position:absolute;z-index:1;left:50%;top:70%;transform:translate(-50%,-50%);color:var(--ink);font-size:12px;font-weight:900;white-space:nowrap;background:var(--well);border:1px solid var(--line);border-radius:99px;padding:2px 7px}
+@media (min-height:650px){
+ #limitedPlot{position:sticky;top:-12px;z-index:2}
+}

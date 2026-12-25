@@ -313,13 +313,14 @@ function bookTalk(){
  const last=use[use.length-1];voice(last[1].text,last[0]);return true
 }
 const radarLabels=g=>['麺の硬さ','味の濃さ','油の量','ライス愛','海苔愛',g.axis||'系譜へのこだわり']
-function radarSVG(g){
+function radarSVG(g,{labels=radarLabels(g),title='味の好み',comparison=null}={}){
  const c=120,r=66,pt=(i,v)=>{const a=-Math.PI/2+i*Math.PI/3;return (c+r*v/5*Math.cos(a)).toFixed(1)+','+(c+r*v/5*Math.sin(a)).toFixed(1)}
- let s='<svg class="radar" viewBox="0 0 240 240" role="img" aria-label="味の好み">'
+ let s='<svg class="radar" viewBox="0 0 240 240" role="img" aria-label="'+title+'">'
  for(let ring=1;ring<=5;ring++)s+='<polygon class="radarRing" points="'+[0,1,2,3,4,5].map(i=>pt(i,ring)).join(' ')+'"/>'
  for(let i=0;i<6;i++){const [x,y]=pt(i,5).split(',');s+='<line class="radarRing" x1="'+c+'" y1="'+c+'" x2="'+x+'" y2="'+y+'"/>'}
  s+='<polygon class="radarFill" points="'+g.prefs.map((v,i)=>pt(i,v)).join(' ')+'"/>'
- radarLabels(g).forEach((label,i)=>{
+ if(comparison)s+='<polyline class="radarComparison" points="'+comparison.map((v,i)=>pt(i,v)).join(' ')+'"/>'
+ labels.forEach((label,i)=>{
   const a=-Math.PI/2+i*Math.PI/3,x=c+(r+26)*Math.cos(a),y=c+(r+20)*Math.sin(a)
   s+='<text x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" text-anchor="middle">'+label+'</text>'
  })

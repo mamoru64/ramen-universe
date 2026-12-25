@@ -8,7 +8,7 @@ html=html.replace('<main>',`<script>
 window.testErrors=[];
 addEventListener('error',e=>testErrors.push(e.message));
 Date.now=()=>1000000;
-const testSeed={g:Array(16).fill(0),n:'1000',yen:'1000',loop:0,t:Date.now(),log:[['また来たよ','limited-pilgrim','999']]};
+const testSeed={g:Array(16).fill(0),n:'1000',yen:'1000',loop:0,book:{0:[0]},t:Date.now(),log:[['また来たよ','limited-pilgrim','999']]};
 testSeed.g[15]=1;
 const legacy={style:1,noodle:2,broth:2,sauce:4,oil:1,strength:3,fat:3,hard:3,heat:3,tops:[9,10],name:''};
 testSeed.limited={draft:{...legacy,tops:[]},saved:[legacy],report:{recipe:legacy},genres:{'0/2/0':true,'0/2/4':true}};
@@ -25,6 +25,12 @@ try {
  ok(Object.keys(a.limited.genres).join()==='0/2/0','deduplicate migrated genres');
  $('limitedBtn').click();
  ok([...$('lt').options].map(o=>o.textContent).join('/')==='醤油/塩/味噌/担々','no duplicate tare');
+ ok($('limitedPlot').querySelector('.limitedMystery').textContent.includes('？？？？'),'first recipe shows silhouette');
+ const fill=()=>$('limitedPlot').querySelector('.radarFill').getAttribute('points');
+ const oldPlot=fill();chooseValue('ld',2);ok(fill()!==oldPlot,'richness moves taste plot immediately');
+ chooseValue('limitedCompare',0);
+ ok($('limitedPlot').querySelector('.radarComparison'),'guide overlay for a known regular');
+ ok(!$('limitedCompare').textContent.includes('創造神'),'unmet guests are hidden');
  chooseValue('ls',1);ok(!$('lb'),'dry hides broth');
  chooseValue('ln',2);chooseValue('lt',0);chooseValue('lo',1);
  for(const x of [9,10,8])document.querySelector('#limitedForm input[type=checkbox][value="'+x+'"]').click();
@@ -36,10 +42,12 @@ try {
  ok($('limitedBook').querySelectorAll('[data-recipe]').length===2,'save draft');
  document.querySelector('[data-time="30"]').click();
  $('limitedForm').requestSubmit();
+ ok($('limitedServingPlot').querySelector('.limitedMystery'),'still hidden before the first bowl');
  const start=a.limited.active.start,old=a.n;
  ok(a.limited.active.until-start===1800000,'duration');
  gain(10n,false,start+1);ok(a.n===old+10n,'no double production');
  ok(a.limited.active.sold==='1'&&a.limited.found.drykaro,'combo discovery');
+ limited.sync();ok($('limitedServingPlot').querySelector('.limitedBowl')&&!$('limitedServingPlot').querySelector('.limitedMystery'),'first bowl reveals the artwork in place');
  const guestText='告知を見て来た。';
  ok(!$('modal').textContent.includes(guestText),'quote not duplicated in limited panel');
  $('modal').close();
@@ -51,7 +59,12 @@ try {
  $('modal').close();
  settle(start,start+1800001,true);save();$('limitedBtn').click();
  ok($('modal').textContent.includes('汁なし家郎'),'offline result');
- ok(!a.limited.active&&JSON.parse(localStorage.getItem('iekei-universe-v1')).limited.found.drykaro,'persistent discovery');
+ const saved=JSON.parse(localStorage.getItem('iekei-universe-v1')).limited;
+ ok(!a.limited.active&&saved.found.drykaro&&Object.keys(saved.served).length===1,'persistent discovery');
+ ok($('limitedPlot').querySelector('.limitedBowl'),'known recipe stays visible when editing');
+ chooseValue('lh',0);ok($('limitedPlot').querySelector('.limitedBowl'),'fine-tuning does not obscure a known recipe');
+ document.querySelector('#limitedForm input[type=checkbox][value="8"]').click();
+ ok($('limitedPlot').querySelector('.limitedMystery'),'new ingredients are a new recipe');
  $('modal').close();regularBook();ok($('modal').textContent.includes('限定初日の人'),'guest book');
  $('modal').close();
  ok(!testErrors.length,testErrors.join(';'));

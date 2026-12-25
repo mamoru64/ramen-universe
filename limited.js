@@ -37,8 +37,12 @@ const limited=(()=>{
  function migrate(){
   const s=a.limited
   if(!s)return
+  s.legacyCombos??={...s.found}
   for(const r of [s.draft,s.active?.recipe,s.report?.recipe,...(s.saved||[])]){
    if(r?.sauce===4)r.sauce=0
+  }
+  for(const e of [s.active,s.report]){
+   if(e?.recipe&&BigInt(e.sold||0)>0n)(s.served??={})[recipeKey(e.recipe)]=true
   }
   if(s.genres)s.genres=Object.fromEntries(Object.keys(s.genres).map(id=>[id.replace(/\/4$/,'/0'),true]))
  }
@@ -48,6 +52,25 @@ const limited=(()=>{
  }
  const matched=r=>combos.find(([, ,s,n,b,t,o,x])=>r.style===s&&r.noodle===n&&(b===null||r.broth===b)&&r.sauce===t&&(o===null||r.oil===o)&&x.every(i=>r.tops.includes(i)))
  const signature=r=>[r.style,r.style===1?'dry':r.broth,r.sauce].join('/')
+ // Reorder toppings or fine-tune seasoning without hiding an existing bowl.
+ const recipeKey=r=>[signature(r),r.noodle,r.oil,[...r.tops].sort((a,b)=>a-b).join(',')].join('/')
+ const revealed=r=>{
+  const s=a.limited
+  if(s?.served?.[recipeKey(r)])return true
+  const row=matched(r)
+  // Earlier saves knew the signature dish but did not track exact recipes.
+  return !!(row&&s?.legacyCombos?.[row[0]]&&r.tops.length===row[7].length)
+ }
+ const recipeAxes=()=>[...radarLabels({}).slice(0,3),'ライス相性','海苔の存在感','家系らしさ']
+ function flavour(r){
+  const clamp=v=>Math.max(1,Math.min(5,v))
+  return [
+   r.hard,r.strength,r.fat,
+   clamp(Math.round((r.strength+r.fat)/2)+Number(r.tops.includes(0)||r.tops.includes(8))),
+   r.tops.includes(0)?5:1,
+   clamp(1+Number(r.style===0&&r.broth===3)*2+Number(r.noodle===3)+Number(r.sauce===0&&r.oil===0))
+  ]
+ }
  const unlocked=()=>!!a.limited?.unlocked||a.g?.[15]>0
  const end=()=>a.limited?.active?.until||Infinity
  const found=()=>Object.keys(a.limited?.found||{})
@@ -108,6 +131,8 @@ const limited=(()=>{
   // turnover. Use the post-invasion price so events cannot bypass that loss.
   if(e.combo&&e.combo!=='none'){const bonus=sold*price(under)*BigInt(100+medals.bonus('limited'))/2000n;a.yen+=bonus;e.bonus=String(BigInt(e.bonus||0)+bonus)}
   if(previous)return
+  s.legacyCombos??={...s.found}
+  ;(s.served??={})[recipeKey(e.recipe)]=true
   const row=matched(e.recipe)
   e.combo=row?.[0]||'none'
   if(row){
@@ -164,6 +189,9 @@ const limited=(()=>{
   if(timer&&s?.active){
    timer.textContent=clockText(Math.max(0,s.active.until-Date.now()))
    $('limitedSold').textContent=fmt(BigInt(s.active.sold||0))+'杯'
+   if($('limitedServingPlot')?.querySelector('.limitedMystery')&&revealed(s.active.recipe)){
+    $('limitedServingPlot').innerHTML=plot(s.active.recipe)
+   }
   }else if(timer&&s?.report&&$('modal').open){show()}
  }
  const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])
@@ -177,6 +205,12 @@ const limited=(()=>{
   const items=r.tops.map((i,j)=>'<text x="'+[65,103,83][j]+'" y="'+[47,46,64][j]+'" font-size="19" text-anchor="middle">'+garnish[i]+'</text>').join('')
   return '<svg class="limitedBowl" viewBox="0 0 170 94" aria-hidden="true"><path d="M23 43 Q31 88 85 87 Q140 87 147 43" fill="#fff4dc" stroke="#682d25" stroke-width="3"/><ellipse cx="85" cy="42" rx="63" ry="29" fill="'+hue+'" stroke="#bf4534" stroke-width="6"/><path d="M35 40q12-17 24 0t24 0t24 0t24 0M35 47q12-17 24 0t24 0t24 0t24 0" fill="none" stroke="#f1ce83" stroke-width="'+[2,3.3,5,3.8,1.5,4][r.noodle]+'"/>'+items+(r.style===2?'<ellipse cx="143" cy="76" rx="16" ry="8" fill="#5f3224" stroke="#ebe0c9" stroke-width="3"/>':'')+'</svg>'
  }
+ function plot(r,compare=null){
+  const hidden=!revealed(r),prefs=flavour(r),labels=recipeAxes()
+  const art=hidden?'<div class="limitedMystery" role="img" aria-label="未発見のラーメン"><svg viewBox="0 0 170 94" aria-hidden="true"><path d="M31 31Q43 16 71 20Q92 9 116 24Q130 25 137 34Q151 37 147 48Q133 88 85 88Q36 88 23 48Q19 37 31 31Z"/></svg><span aria-hidden="true">？？？？</span></div>':artwork(r)
+  const chart=radarSVG({prefs},{labels,title:'限定レシピの味。'+labels.map((x,i)=>x+' '+prefs[i]).join('、'),comparison:compare?.prefs.slice(0,5)})
+  return '<div class="limitedPlot'+(hidden?' isMystery':'')+'">'+art+chart+'</div>'
+ }
  const guestSection=()=>unlocked()?'<h3 class="bookSection">限定営業の常連</h3>'+guests.map(([name,hint,line],i)=>'<p><b>'+(a.limited?.guests?.[i]?name:'？？？')+'</b><br><small>'+(a.limited?.guests?.[i]?line:hint)+'</small></p>').join(''):''
  function show(){
   if(fin)return
@@ -184,25 +218,31 @@ const limited=(()=>{
   const s=db();s.unlocked=true
   if(s.active){
    const e=s.active
-   modal('<h2>限定営業中</h2>'+artwork(e.recipe)+'<h3>'+escape(label(e.recipe))+'</h3><p>'+summary(e.recipe)+'</p><p>残り <b id="limitedTimer"></b> ／ 提供 <b id="limitedSold"></b></p><button class="small" id="limitedStop">営業を終了</button>')
+   modal('<h2>限定営業中</h2><div id="limitedServingPlot">'+plot(e.recipe)+'</div><h3>'+escape(label(e.recipe))+'</h3><p>'+summary(e.recipe)+'</p><p>残り <b id="limitedTimer"></b> ／ 提供 <b id="limitedSold"></b></p><button class="small" id="limitedStop">営業を終了</button>')
    $('limitedStop').onclick=()=>{close();save();show()};sync();return
   }
   s.unread=false
   const report=s.report
   const result=report?'<details open><summary>前回の営業結果</summary><p>'+escape(label(report.recipe))+'：'+fmt(BigInt(report.sold||0))+'杯 ／ 上乗せ ¥'+fmt(BigInt(report.bonus||0))+'</p>'+(report.discovered?'<p class="gold">限定銘柄「'+escape(report.discovered)+'」を発見！</p>':'')+(report.visits?.length?'<p>来店：'+[...new Set(report.visits.map(([n])=>n))].map(escape).join('、')+'</p>':'')+'</details>':''
-  let r={...defaults,...s.draft};let mins=s.minutes||5
+  let r={...defaults,...s.draft};let mins=s.minutes||5,compare=null
+  const known=regulars.map((g,i)=>({g,i})).filter(({g,i})=>g.prefs&&bookMet(i))
   modal('<h2>限定営業</h2>'+result+'<p class="mint">本店は通常通り。提供の最大1割が限定杯になります。</p><form id="limitedForm"></form><details><summary>限定レシピ帳 · 発見 '+found().length+' / '+combos.length+'</summary><div id="limitedBook"></div></details>'+guestSection())
   const form=$('limitedForm')
   const render=()=>{
-   form.innerHTML='<div id="limitedPreview"></div><label>黒板のメニュー名<input type="text" id="limitedName" maxlength="40" placeholder="空欄なら自動命名" value="'+escape(r.name)+'"></label><div class="limitedFields">'+
+   const compareField=known.length?'<label>常連の好みを重ねる<select id="limitedCompare"><option value="">比較しない</option>'+known.map(({g,i})=>'<option value="'+i+'"'+(i===compare?' selected':'')+'>'+escape(g.name)+'</option>').join('')+'</select></label><small>点線は図鑑の好み。常連ごとに異なる6つ目の軸は比較しません。</small>':''
+   form.innerHTML='<div id="limitedPlot"></div><div class="limitedFields">'+
     select('ls','提供スタイル',styles,r.style)+select('ln','麺',noodles,r.noodle)+(r.style===1?'':select('lb','スープ',broths,r.broth))+select('lt',r.style===1?'タレ':'味付け',sauces,r.sauce)+select('lo','香味油',oils,r.oil)+select('ld','味の濃さ',['薄め','普通','濃いめ'],(r.strength-1)/2)+select('lf','油の量',['少なめ','普通','多め'],(r.fat-1)/2)+select('lh','麺の硬さ',['やわめ','普通','硬め'],(r.hard-1)/2)+(r.sauce===3?select('lc','辛さ',['控えめ','普通','辛め'],(r.heat-1)/2):'')+'</div>'+
     '<fieldset><legend>トッピング（最大3つ）</legend><div class="limitedTops">'+toppings.map((t,i)=>'<label><input type="checkbox" value="'+i+'"'+(r.tops.includes(i)?' checked':'')+'> '+t+'</label>').join('')+'</div></fieldset>'+
+    '<label>黒板のメニュー名<input type="text" id="limitedName" maxlength="40" placeholder="空欄なら自動命名" value="'+escape(r.name)+'"></label><div id="limitedPreview"></div>'+compareField+
     '<label>期間（5〜120分）<input required type="number" id="limitedMinutes" min="5" max="120" step="1" value="'+mins+'"></label><div class="limitedActions">'+[5,30,120].map(n=>'<button class="small" type="button" data-time="'+n+'">'+(n===120?'2時間':n+'分')+'</button>').join('')+'</div><div class="limitedActions"><button class="buy" type="submit">暖簾を出す</button><button class="small" id="limitedSave" type="button">レシピを保存</button></div>'
    const fields={ls:'style',ln:'noodle',lb:'broth',lt:'sauce',lo:'oil',ld:'strength',lf:'fat',lh:'hard',lc:'heat'}
    for(const [id,k] of Object.entries(fields)){const el=$(id);if(el)el.onchange=()=>{
     const n=Number(el.value);r[k]=['strength','fat','hard','heat'].includes(k)?1+n*2:n
     if(id==='ls'||id==='lt')render();else preview()
    }}
+   if($('limitedCompare'))$('limitedCompare').onchange=ev=>{
+    compare=ev.target.value===''?null:Number(ev.target.value);preview()
+   }
    $('limitedName').oninput=ev=>{r.name=ev.target.value;preview()}
    $('limitedMinutes').oninput=ev=>{mins=Number(ev.target.value)}
    form.querySelectorAll('[data-time]').forEach(b=>b.onclick=()=>{$('limitedMinutes').value=mins=Number(b.dataset.time)})
@@ -225,7 +265,8 @@ const limited=(()=>{
    const row=matched(r),near=combos.filter(([, ,st,n,b,t,o,x])=>st===r.style&&n===r.noodle&&(st===1||b===r.broth)&&t===r.sauce&&(o===null||o===r.oil)).find(z=>z[7].some(i=>!r.tops.includes(i)))
    const hint=row?(s.found?.[row[0]]?'銘柄：'+row[1]:'新しい銘柄になりそう。まずは一杯出してみよう。'):near?'「'+toppings[near[7].find(i=>!r.tops.includes(i))]+'」を合わせると、一杯の個性が立ちそう。':'組み合わせ自由。コンボがなくても、相性の良い常連は来ます。'
    const names=eligible(r,false).slice(0,4).map(x=>(x.score<=2?'◎ ':'○ ')+(bookMet(x.i)?regulars[x.i].name:'まだ会っていない常連'))
-   $('limitedPreview').innerHTML=artwork(r)+'<b>'+escape(label(r))+'</b><p>'+hint+'</p><p>来店予想：'+(names.join(' ／ ')||'様子見')+'</p><small>味・油・硬さに加え、麺や具、スープの好みで変わります。</small>'
+   $('limitedPlot').innerHTML=plot(r,compare===null?null:regulars[compare])
+   $('limitedPreview').innerHTML='<b>'+escape(label(r))+'</b><p>'+hint+'</p><p>来店予想：'+(names.join(' ／ ')||'様子見')+'</p><small>'+(revealed(r)?'図鑑と同じ目盛りで、今の一杯を比べられます。':'初めてのレシピは、最初の一杯を出すと姿が見えます。')+'</small>'
    form.querySelectorAll('input[type=checkbox]').forEach(b=>b.disabled=!b.checked&&r.tops.length===3)
   }
   function book(){
