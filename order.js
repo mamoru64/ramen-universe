@@ -72,18 +72,28 @@ const orderLines=[
 const orderFallback={ask:['いつもので{n}杯頼む。完まくするまで帰らない'],done:['完まくした。太鼓判だ']}
 // 旧セーブ（a.order なし）や壊れた値を補完する。オブジェクト自体は
 // 差し替えない（soupNormalize と同じ作法）。
+// goal/progress はメモリ内では BigInt で保持する。セーブ時は save() の
+// replacer が文字列化するので、保存形式（文字列）は従来通り。後半では
+// 数千桁になるため、gain() のたびに文字列⇔BigInt 変換を繰り返すと
+// タップ・tick の両方で効いてくる。
 function orderNormalize(){
- if(!a.order||typeof a.order!=='object'||Array.isArray(a.order))a.order={who:-1,goal:'0',progress:'0',buffUntil:0,done:0}
  const o=a.order
+ // Fast path: already normalized by a previous call in this session.
+ if(o&&typeof o==='object'&&!Array.isArray(o)
+  &&typeof o.goal==='bigint'&&typeof o.progress==='bigint'
+  &&Number.isInteger(o.who)&&Number.isInteger(o.done)
+  &&typeof o.buffUntil==='number')return o
+ if(!o||typeof o!=='object'||Array.isArray(o))a.order={who:-1,goal:0n,progress:0n,buffUntil:0,done:0}
+ const n=a.order
  const big=v=>{
-  try{const n=BigInt(v);return n>0n?n:0n}catch{return 0n}
+  try{const x=BigInt(v);return x>0n?x:0n}catch{return 0n}
  }
- o.goal=String(big(o.goal));o.progress=String(big(o.progress))
- if(!Number.isInteger(o.who)||o.who<0||o.who>=orderLines.length||o.goal==='0'){o.who=-1;o.goal='0';o.progress='0'}
- if(typeof o.buffUntil!=='number'||!Number.isFinite(o.buffUntil)||o.buffUntil<0)o.buffUntil=0
- if(!Number.isInteger(o.done)||o.done<0)o.done=0
- for(const k of Object.keys(o))if(!['who','goal','progress','buffUntil','done'].includes(k))delete o[k]
- return o
+ n.goal=big(n.goal);n.progress=big(n.progress)
+ if(!Number.isInteger(n.who)||n.who<0||n.who>=orderLines.length||n.goal===0n){n.who=-1;n.goal=0n;n.progress=0n}
+ if(typeof n.buffUntil!=='number'||!Number.isFinite(n.buffUntil)||n.buffUntil<0)n.buffUntil=0
+ if(!Number.isInteger(n.done)||n.done<0)n.done=0
+ for(const k of Object.keys(n))if(!['who','goal','progress','buffUntil','done'].includes(k))delete n[k]
+ return n
 }
 // 太鼓判バフ中か。feverUntil / soupBuff と同じ約束で「buffUntil が
 // 入っている間は有効」とし、期限の清算は settle の分割（期限前は
@@ -111,7 +121,7 @@ function orderPick(prev){
 function orderIssue(prev=-1){
  const o=orderNormalize()
  o.who=orderPick(prev)
- o.goal=String(orderGoal())
+ o.goal=orderGoal()
  return o
 }
 const orderAskLine=o=>{
@@ -135,20 +145,20 @@ function orderGain(v,now=Date.now()){
   orderIssue()
   if(!o.done)toast('🧾 常連の注文票が届きました（進捗は常連図鑑で確認）')
  }
- let progress=BigInt(o.progress)+v,count=0,lastWho=o.who
- while(progress>=BigInt(o.goal)&&count<100){
-  progress-=BigInt(o.goal)
+ let progress=o.progress+v,count=0,lastWho=o.who
+ while(progress>=o.goal&&count<100){
+  progress-=o.goal
   lastWho=o.who
   o.done++;count++
   o.buffUntil=Math.min(now+orderBuffCapMs,Math.max(now,o.buffUntil)+orderBuffMs)
   orderIssue(lastWho) // 目標はその時点（バフ込み）の速度で再計算
  }
- if(progress>=BigInt(o.goal)){
+ if(progress>=o.goal){
   // 目標が現在の速度に対して小さすぎる（発注後に速度が跳ねた等）場合、
   // 余りを捨てて現在の速度で発注し直す。毎tick達成が連打されるのを防ぐ。
   progress=0n;orderIssue(lastWho)
  }
- o.progress=String(progress)
+ o.progress=progress
  if(count){
   voice(orderDoneLine(lastWho),lastWho)
   toast('🧾 注文票達成'+(count>1?' ×'+count:'')+'！ 常連の太鼓判：自動提供+10%・味+5%（残り '+clockText(o.buffUntil-now)+'）')

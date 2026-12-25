@@ -659,8 +659,8 @@ function farmShip(key){
  const [line,who]=farmShipVoice(key,q.market)
  voice(line,who)
  medals.check()
- if(farmMode)farmRender()
- update();save()
+ if(farmMode)farmRender();else update()
+ save()
 }
 // ---- 品評会 ----
 // 常連3人が審査員になる任意の定期コンテスト。農園ごとに30分クールダウン。
@@ -750,8 +750,8 @@ function farmContestEnter(key){
  const [line,who]=def.contestVoices[rank]
  voice(line,who)
  medals.check()
- if(farmMode)farmRender()
- update();save()
+ if(farmMode)farmRender();else update()
+ save()
  modal('<h2>🏆 '+def.crop+'品評会・審査結果</h2>'
   +judges.map(j=>'<div class="contestJudge"><canvas></canvas><div><b>'+regulars[j.who].name+'</b><p>'+j.line+'</p></div><span class="contestScore">'+j.score+'点</span></div>').join('')
   +'<p class="contestRank">'+def.contestRanks[rank]+'<small>合計 '+total+' / 300点</small></p>'
@@ -761,7 +761,15 @@ function farmContestEnter(key){
  document.querySelectorAll('.contestJudge canvas').forEach((c,i)=>portrait(c,judges[i].who))
 }
 
-const farmCost=(base,n)=>{const d=pow(50,n);return (BigInt(base)*pow(59,n)+d-1n)/d}
+const farmCostCache=new Map()
+const farmCost=(base,n)=>{
+ const key=base+':'+n,cached=farmCostCache.get(key)
+ if(cached!==undefined)return cached
+ const d=pow(50,n),value=(BigInt(base)*pow(59,n)+d-1n)/d
+ if(farmCostCache.size>4096)farmCostCache.clear()
+ farmCostCache.set(key,value)
+ return value
+}
 const farmResearchCost=i=>BigInt(farmDefs[farmKey].research[i][2])*BigInt(farmDefs[farmKey].research[i][3])**BigInt(farmState(farmKey).research[i])
 function farmQtyCost(i,qty){
  let sum=0n;const count=farmState(farmKey).gear[i]
@@ -858,7 +866,7 @@ function farmEnter(key){
  setLabel('equipment','設備');setLabel('training','研究')
  $('trainingIcon').hidden=true;$('researchIcon').hidden=false
  document.querySelector('.normalServe').textContent='収穫する'
- farmSyncButton();update();farmRender();farmAnim.start()
+ farmRender();farmAnim.start()
 }
 function farmExit(){
  farmAnim.stop()
@@ -866,8 +874,7 @@ function farmExit(){
  document.body.classList.remove('farmMode','spinach','wheat','ranch')
  farmExitLabels()
  tabs.forEach((k,x)=>$(k).classList.toggle('on',x===tab))
- render()
- farmSyncButton();update()
+ render() // render() ends in update(), which also syncs the scene buttons
 }
 function farmExitLabels(){
   const setLabel=(id,name)=>{const el=$(id);el.setAttribute('aria-label',name);el.title=name}
@@ -927,7 +934,7 @@ function farmUnlockModal(key='negi'){
   voice(def.unlockVoice[0],def.unlockVoice[1])
   medals.check()
   if(key==='negi'){
-   update();farmSyncButton()
+   update()
    toast('ネギ農園を開放！ 窓のボタンから移動できます')
   }else{
    toast(def.name+'を開放！')
@@ -935,49 +942,98 @@ function farmUnlockModal(key='negi'){
   }
  }
 }
+// The farm header is built once per farm and reused across renders and
+// scene switches (same reasoning as the shop list header in game.js):
+// only the season/weather/soil line, the return summary and the variety
+// book badge change between renders. Ship/contest labels are refreshed
+// by farmMarketSync, which farmUpdate runs after every farmRender.
+const farmHeaderCache=new Map()
 function farmHeader(list){
- const def=farmDefs[farmKey],f=farmState(farmKey),link=farmLinkLevel()
- const top=document.createElement('div')
- top.className='tip tasting farmHead'
+ const def=farmDefs[farmKey],f=farmState(farmKey)
  farmWeatherSeen=farmKey+':'+Math.floor(Date.now()/600000)
- const multi=farmKeys.filter(k=>farmOpen(k)).length>1
- // 農園名+Lvは右上パネルに一本化。ここは季節・天候・バフと還元の要約だけ
- // （農場合計などの詳細はⓘモーダル）。
- top.innerHTML='<div class="farmTitle"><span>'+seasonNames[farmSeason()]+' ×'+(farmSeasonMult()/100)+' · '+farmWeatherText()+' · 🌱'+farmSoilShort(farmKey)+' '+farmSoil()+'</span>'
-  +(farmBuff()>1?'<b class="gold">黄金 ×3</b>':'')+'<span class="farmContestBuff"></span>'
-  +'<button type="button" class="farmInfoBtn" aria-label="'+def.name+'の詳細">ⓘ</button></div>'
-  +'<small class="mint">還元 味+'+farmTasteOf(farmKey)+'% · 提供+'+farmAutoOf(farmKey)+'%</small>'
-  +'<div class="farmBtns"></div>'
- const btns=top.querySelector('.farmBtns')
- const book=document.createElement('button')
- book.type='button';book.className='farmVarBtn'
- const unread=(f.varsUnread||0)+Object.keys(f.varsNew||{}).length,found=farmVarFound(farmKey),varTotal=farmVarList(farmKey).length
- book.innerHTML='📖 '+found+'/'+varTotal+(unread?'<span class="farmVarBadge">'+(unread>99?'99+':unread)+'</span>':'')
- book.setAttribute('aria-label',def.crop+'品種図鑑を開く　発見 '+found+'/'+varTotal+(unread?'　新着 '+unread+' 件':''))
- book.onclick=()=>farmVarBook(farmKey)
- const ship=document.createElement('button')
- ship.type='button';ship.className='farmShipBtn';ship.onclick=farmShipModal
- const contest=document.createElement('button')
- contest.type='button';contest.className='farmContestBtn';contest.onclick=farmContestModal
- btns.append(book,ship,contest)
- top.querySelector('.farmInfoBtn').onclick=()=>{
-  const q=farmShipQuote(farmKey)
-  modal('<h2>'+def.emoji+' '+def.name+' Lv.'+farmLevel()+'</h2>'
-   +'<p>累計収穫 '+fmt(f.total)+' '+def.unit+' · 節目 '+farmMilestones()+'（全生産 +'+farmMilestones()+'%）</p>'
-   +'<p>本編への還元：この農園 味 +'+farmTasteOf(farmKey)+'% · 提供 +'+farmAutoOf(farmKey)+'%'
-   +(multi?'<br>農場合計 味 +'+farmTastePercent()+'% · 提供 +'+farmAutoBonus()+'%'
-     +(link>0?'<br>連携Lv.'+link+'（生産 +'+(2*link)+'%・味/提供 +'+link+'%込み）':''):'')+'</p>'
-   +'<p>🌱'+farmSoilName(farmKey)+' '+farmSoil()+'/100（生産 ×'+(farmSoilMult()/100).toFixed(2)+'、2分ごとに+1、満タンで×1.50）</p>'
-   +'<p>相場 '+q.market+'% · 出荷見込み ¥'+fmt(q.yen)+'</p>')
+ let top=farmHeaderCache.get(farmKey)
+ if(!top){
+  top=document.createElement('div')
+  top.className='tip tasting farmHead'
+  // 農園名+Lvは右上パネルに一本化。ここは季節・天候・バフと還元の要約だけ
+  // （農場合計などの詳細はⓘモーダル）。
+  top.innerHTML='<div class="farmTitle"><span></span><b class="gold" hidden>黄金 ×3</b><span class="farmContestBuff"></span>'
+   +'<button type="button" class="farmInfoBtn" aria-label="'+def.name+'の詳細">ⓘ</button></div>'
+   +'<small class="mint"></small>'
+   +'<div class="farmBtns"></div>'
+  const btns=top.querySelector('.farmBtns')
+  const book=document.createElement('button')
+  book.type='button';book.className='farmVarBtn'
+  book.onclick=()=>farmVarBook(farmKey)
+  const ship=document.createElement('button')
+  ship.type='button';ship.className='farmShipBtn';ship.onclick=farmShipModal
+  const contest=document.createElement('button')
+  contest.type='button';contest.className='farmContestBtn';contest.onclick=farmContestModal
+  btns.append(book,ship,contest)
+  top._refs={title:top.querySelector('.farmTitle span'),golden:top.querySelector('.farmTitle b'),
+   mint:top.querySelector('small.mint'),book}
+  top.querySelector('.farmInfoBtn').onclick=()=>{
+   const d=farmDefs[farmKey],st=farmState(farmKey),link=farmLinkLevel()
+   const multi=farmKeys.filter(k=>farmOpen(k)).length>1
+   const q=farmShipQuote(farmKey)
+   modal('<h2>'+d.emoji+' '+d.name+' Lv.'+farmLevel()+'</h2>'
+    +'<p>累計収穫 '+fmt(st.total)+' '+d.unit+' · 節目 '+farmMilestones()+'（全生産 +'+farmMilestones()+'%）</p>'
+    +'<p>本編への還元：この農園 味 +'+farmTasteOf(farmKey)+'% · 提供 +'+farmAutoOf(farmKey)+'%'
+    +(multi?'<br>農場合計 味 +'+farmTastePercent()+'% · 提供 +'+farmAutoBonus()+'%'
+      +(link>0?'<br>連携Lv.'+link+'（生産 +'+(2*link)+'%・味/提供 +'+link+'%込み）':''):'')+'</p>'
+    +'<p>🌱'+farmSoilName(farmKey)+' '+farmSoil()+'/100（生産 ×'+(farmSoilMult()/100).toFixed(2)+'、2分ごとに+1、満タンで×1.50）</p>'
+    +'<p>相場 '+q.market+'% · 出荷見込み ¥'+fmt(q.yen)+'</p>')
+  }
+  farmHeaderCache.set(farmKey,top)
  }
- if(list.firstChild)list.firstChild.replaceWith(top);else list.append(top)
- farmMarketSync(top)
+ const refs=top._refs
+ setText(refs.title,seasonNames[farmSeason()]+' ×'+(farmSeasonMult()/100)+' · '+farmWeatherText()+' · 🌱'+farmSoilShort(farmKey)+' '+farmSoil())
+ refs.golden.hidden=farmBuff()<=1
+ setText(refs.mint,'還元 味+'+farmTasteOf(farmKey)+'% · 提供+'+farmAutoOf(farmKey)+'%')
+ const unread=(f.varsUnread||0)+Object.keys(f.varsNew||{}).length,found=farmVarFound(farmKey),varTotal=farmVarList(farmKey).length
+ setHTML(refs.book,'📖 '+found+'/'+varTotal+(unread?'<span class="farmVarBadge">'+(unread>99?'99+':unread)+'</span>':''))
+ setAttr(refs.book,'aria-label',def.crop+'品種図鑑を開く　発見 '+found+'/'+varTotal+(unread?'　新着 '+unread+' 件':''))
+ if(list.firstChild!==top){
+  if(list.firstChild)list.firstChild.replaceWith(top);else list.append(top)
+ }
+}
+// Stable farm row handlers, same pattern as the shop list: parameters
+// live in expandos refreshed by farmRender.
+function farmRowInfoClick(){
+ const d=this._farmInfo
+ if(!d)return
+ modal('<h2>'+(d.locked?'？？？':d.name)+' '+(d.locked?'':d.badge)+'</h2><p>'+d.desc+'</p><p>'+d.summary+'</p>'
+  +(!d.locked&&!d.capped?'<small>'+fmt(d.c,13)+' '+d.unit+'</small>':''))
+}
+function farmBuyClick(){
+ const d=this._farmBuy
+ if(!d||!this.isConnected||this.disabled)return
+ const {i,row,count,name}=d
+ const def=farmDefs[farmKey],f=farmState(farmKey)
+ farmCollect(farmKey,Date.now())
+ let buyQty=d.qty,buyCost=d.c
+ if(!farmTab&&bulk===MAX){
+  const q=farmMaxQty(i);if(!q.qty)return
+  buyQty=q.qty;buyCost=q.sum
+ }
+ if(f[def.stock]<buyCost)return
+ f[def.stock]-=buyCost;beep(660)
+ const beforeLevel=farmLevel()
+ if(farmTab)f.research[i]++
+ else{
+  const first=!f.gear[i]
+  f.gear[i]+=buyQty
+  if(first&&row[5])voice(row[5],i%5)
+  if(ranks(count)<ranks(count+buyQty))toast(name+' 増強！ 全生産 +1%')
+ }
+ if(farmLevel()>beforeLevel)toast(def.name+' Lv.'+farmLevel()+'！ 味 +'+farmTastePercent()+'% · 提供 +'+farmAutoBonus()+'%')
+ farmRender();save()
 }
 function farmRender(){
  const def=farmDefs[farmKey],f=farmState(farmKey),stock=f[def.stock]
  const list=$('list'),y=list.scrollTop
  const view='farm'+farmKey+farmTab
- if(list.dataset.page!==view){list.replaceChildren();list.dataset.page=view}
+ list.dataset.page=view
  farmRefreshAt=null
  let pos=1
  farmHeader(list)
@@ -996,81 +1052,76 @@ function farmRender(){
     if(farmRefreshAt===null||q.sum+q.next<farmRefreshAt)farmRefreshAt=q.sum+q.next
    }else{qty=want;c=farmQtyCost(i,qty)}
   }
-  let el=list.children[pos++]
-  if(!el){
-   el=document.createElement('article')
-   el.innerHTML='<canvas></canvas><button class="itemInfo" type="button"><strong></strong><span></span><small class="mint"></small></button><button class="purchase" type="button"></button>'
-   list.append(el)
+  let el=list.children[pos]
+  if(!el||el.tagName!=='ARTICLE'){
+   el=makeRow()
+   if(list.children[pos])list.children[pos].replaceWith(el);else list.append(el)
   }
+  pos++
   const [canvas,details,b]=el.children
   const name=row[0],badge=(farmTab?'Lv.':'×')+fmt(count)+(farmTab?'/'+row[4]:'')
   const desc=locked?def.gear[i-1][0]+'で解放':farmTab?row[5]:row[4]
   const summary=locked?'解放条件':capped?'上限到達':farmTab?row[6]
    :'自動 +'+farmFmtRate(BigInt(row[3])*pow(3,ranks(count))/pow(2,ranks(count)))+' '+def.unit+'/秒'+(rank?' · 保有'+rank+'で生産 ×1.5':'')
-  details.firstChild.textContent=locked?'？？？':name
-  details.children[1].innerHTML=locked?'解放条件':'<i>'+badge+'</i>'
-  details.lastChild.textContent=summary
-  details.setAttribute('aria-label',name+'の詳細 '+badge+' '+desc+' '+summary)
-  details.onclick=()=>modal('<h2>'+(locked?'？？？':name)+' '+(locked?'':badge)+'</h2><p>'+desc+'</p><p>'+summary+'</p>'+(!locked&&!capped?'<small>'+fmt(c,13)+' '+def.unit+'</small>':''))
-  icon(canvas,locked?'lock':row[1])
+  details.onclick=farmRowInfoClick
+  const sig=['f',farmKey,farmTab,i,name,badge,desc,summary,locked,capped,count,qty].join('\x1f')
+  if(el._rowSig===sig&&el._rowCost===c)return
+  el._rowSig=sig;el._rowCost=c
+  setText(details.firstChild,locked?'？？？':name)
+  setHTML(details.children[1],locked?'解放条件':'<i>'+badge+'</i>')
+  setText(details.lastChild,summary)
+  setAttr(details,'aria-label',name+'の詳細 '+badge+' '+desc+' '+summary)
+  details._farmInfo={name,badge,desc,summary,locked,capped,c,unit:def.unit}
+  setIcon(canvas,locked?'lock':row[1])
   el.classList.toggle('locked',locked)
-  b.disabled=true;b.onclick=null;b.title=''
+  b.disabled=true;b._buy=null;b._farmBuy=null;b._cost=undefined
   b.classList.remove('compactPrice','stackedPrice')
-  delete b.dataset.cost;b.removeAttribute('aria-label')
-  if(locked)b.textContent='未解放'
-  else if(capped)b.textContent='極めた'
+  if(b.title)b.title=''
+  if(locked){setHTML(b,'未解放');b.removeAttribute('aria-label')}
+  else if(capped){setHTML(b,'極めた');b.removeAttribute('aria-label')}
   else{
    const amount=fmt(c,13),quantity=qty>1?'×'+qty+' ':''
-   b.textContent=quantity+amount+' '+def.unit
+   setHTML(b,quantity+amount+' '+def.unit)
    b.classList.toggle('compactPrice',quantity.length+amount.length>=10)
    b.title=amount+def.unit
-   b.dataset.cost=c
+   b._cost=c
    b.disabled=stock<c
-   b.setAttribute('aria-label',name+'を'+qty+'回購入 '+b.title)
-   b.onclick=()=>{
-    if(!b.isConnected||b.disabled)return
-    farmCollect(farmKey,Date.now())
-    let buyQty=qty,buyCost=c
-    if(!farmTab&&bulk===MAX){
-     const q=farmMaxQty(i);if(!q.qty)return
-     buyQty=q.qty;buyCost=q.sum
-    }
-    if(f[def.stock]<buyCost)return
-    f[def.stock]-=buyCost;beep(660)
-    const beforeLevel=farmLevel()
-    if(farmTab)f.research[i]++
-    else{
-     const first=!f.gear[i]
-     f.gear[i]+=buyQty
-     if(first&&row[5])voice(row[5],i%5)
-     if(ranks(count)<ranks(count+buyQty))toast(name+' 増強！ 全生産 +1%')
-    }
-    if(farmLevel()>beforeLevel)toast(def.name+' Lv.'+farmLevel()+'！ 味 +'+farmTastePercent()+'% · 提供 +'+farmAutoBonus()+'%')
-    farmRender();update();save()
-   }
+   setAttr(b,'aria-label',name+'を'+qty+'回購入 '+b.title)
+   b._farmBuy={i,row,count,qty,c,name}
+   b.onclick=farmBuyClick
   }
  })
- // 余った行を消す（設備8件と研究8件で同数だが、将来の追加に備える）
- while(list.children.length>pos)list.lastChild.remove()
+ // 余った行はプールへ（本店の長いリストへ戻るとき再利用する）
+ trimRows(list,pos)
  list.scrollTop=y
- farmUpdate();farmSyncButton()
+ farmUpdate(true);farmSyncButton()
 }
-function farmUpdate(){
+let lastFarmMarketSync=0
+function farmUpdate(force=false){
  const def=farmDefs[farmKey],f=farmState(farmKey),stock=f[def.stock]
- $('total').textContent=fmt(f.total)
- $('total').nextElementSibling.textContent=def.unit
- $('rate').textContent=farmFmtRate(farmRateMilli())
- $('rate').nextElementSibling.textContent=def.unit+'/秒'
- $('money').textContent=fmt(stock)
- $('money').nextElementSibling.textContent=def.unit
+ setText($('total'),fmt(f.total))
+ setText($('total').nextElementSibling,def.unit)
+ setText($('rate'),farmFmtRate(farmRateMilli()))
+ setText($('rate').nextElementSibling,def.unit+'/秒')
+ setText($('money'),fmt(stock))
+ setText($('money').nextElementSibling,def.unit)
  const lv=$('cashLevel')
  if(lv&&lv.firstElementChild.textContent!=='Lv.'+farmLevel()){
   lv.firstElementChild.textContent='Lv.'+farmLevel()
   lv.setAttribute('aria-label',def.name+' レベル'+farmLevel())
  }
- if($('power'))$('power').textContent='+'+farmFmtRate(farmTapMilli())+' '+def.unit
- for(const b of $('list').querySelectorAll('button[data-cost]'))b.disabled=stock<BigInt(b.dataset.cost)
- farmMarketSync()
+ if($('power'))setText($('power'),'+'+farmFmtRate(farmTapMilli())+' '+def.unit)
+ for(const b of $('list').querySelectorAll('button.purchase')){
+  if(b._cost===undefined)continue
+  const off=stock<b._cost
+  if(b.disabled!==off)b.disabled=off
+ }
+ // farmMarketSync prices a shipment (a full baseRate + price) just to
+ // label the ship button; the market itself moves once a minute and the
+ // contest/buff labels count in seconds, so twice a second is plenty.
+ // Renders force it so entering a farm or buying shows fresh labels.
+ const nowMs=Date.now()
+ if(force||nowMs-lastFarmMarketSync>=450){lastFarmMarketSync=nowMs;farmMarketSync()}
  if(typeof infoNote!=='undefined')infoNote.update()
  if(bulk===MAX&&farmRefreshAt!==null&&stock>=farmRefreshAt)farmRender()
 }
@@ -1080,21 +1131,29 @@ function farmRestoreUnits(){
  $('money').nextElementSibling.textContent='円'
 }
 function farmHarvest(e){
- const def=farmDefs[farmKey]
+ const def=farmDefs[farmKey],f=farmState(farmKey)
  beep(520+Math.random()*60)
- farmCollect(farmKey,Date.now())
+ // The 150ms tick already collects auto production for every farm;
+ // collecting again on every harvest tap recomputed the farm rate for a
+ // few milliseconds of credit. Only collect here when the tick is
+ // overdue. Likewise the tap itself does no save() and no full
+ // farmUpdate(): the headline numbers update immediately below, and
+ // purchase/ship button states, the market label and the save are left
+ // to the tick / periodic save / pagehide, exactly like the shop tap
+ // path since the defend-tap fix. A new variety still renders+saves
+ // inside farmVarRoll.
+ const now=Date.now()
+ if(now-f.t>=150)farmCollect(farmKey,now)
  const gain=farmGrant(farmKey,farmTapMilli())
  const serve=$('serve'),r=serve.getBoundingClientRect()
  const px=e&&e.clientX?(e.clientX-r.left)/r.width:.45
  const py=e&&e.clientY?(e.clientY-r.top)/r.height:.5
  farmAnim.tap(px)
- const p=document.createElement('span')
- p.className='pop';p.textContent='+'+fmt(gain)+' '+def.unit
- p.style.left=Math.max(4,Math.min(82,px*100-6))+'%'
- p.style.top=Math.max(8,Math.min(76,py*100-6))+'%'
- serve.append(p);setTimeout(()=>p.remove(),900)
+ addPop('+'+fmt(gain)+' '+def.unit,
+  Math.max(4,Math.min(82,px*100-6))+'%',Math.max(8,Math.min(76,py*100-6))+'%')
+ setText($('total'),fmt(f.total))
+ setText($('money'),fmt(f[def.stock]))
  if(Math.random()<farmVarChance(farmKey))farmVarRoll(farmKey)
- update();save()
 }
 function farmGoldenClick(){
  const now=Date.now(),key=farmKey,def=farmDefs[key],f=farmState(key)
@@ -1110,7 +1169,7 @@ function farmGoldenClick(){
   toast('黄金の恵み！ 60秒間、農園の生産 ×3')
   voice(def.goldenVoices[1][0],def.goldenVoices[1][1])
  }
- beep(880);medals.check();update();if(farmMode)farmRender();save()
+ beep(880);medals.check();if(farmMode)farmRender();else update();save()
 }
 function farmTick(now){
  if(fin)return
@@ -1164,7 +1223,9 @@ function farmTick(now){
   farmGoldenAt[key]=now+base*(0.6+Math.random()*0.8)
  }
  if(farmGoldenUntil&&now>farmGoldenUntil){farmGoldenUntil=0;$('goldenNegi').hidden=true}
- if(farmMode)farmUpdate()
+ // No farmUpdate() here: tick() calls update() immediately after farmTick,
+ // and update() is farmUpdate() in farm mode. Doing both doubled the
+ // per-tick farm display work.
 }
 
 // ---- 品種図鑑（変異種コレクション、牧場は血統） ----
@@ -1399,6 +1460,10 @@ const farmAnim=(()=>{
   const steps=Math.max(1,Math.ceil(Math.max(Math.abs(X-x),Math.abs(Y-y))))
   for(let j=0;j<=steps;j++)rect(x+(X-x)*j/steps-d/2,y+(Y-y)*j/steps-d/2,d,d,c)
  }
+ // speed() prices the whole farm rate; it was recomputed for every farmer
+ // step and every floating crop in a frame. Cache it per frame instead:
+ // run() refreshes frameSpeed once, step/drawFloat read it.
+ let frameSpeed=.7
  const speed=()=>{
   const r=farmRateMilli()
   const digits=r>0n?r.toString().length:0
@@ -1500,11 +1565,11 @@ const farmAnim=(()=>{
   }
  }
  function step(f,dt){
-  f.t+=dt*speed()
+  f.t+=dt*frameSpeed
   if(f.state==='walk'){
    const d=f.target-f.x
    f.dir=d>=0?1:-1
-   f.x+=f.dir*dt*16*speed()
+   f.x+=f.dir*dt*16*frameSpeed
    if(Math.abs(d)<2){f.state='bend';f.t=0}
   }else if(f.state==='bend'&&f.t>.55){f.state='pull';f.t=0}
   else if(f.state==='pull'&&f.t>.45){
@@ -1513,7 +1578,7 @@ const farmAnim=(()=>{
   }else if(f.state==='carry'){
    const d=f.target-f.x
    f.dir=d>=0?1:-1
-   f.x+=f.dir*dt*20*speed()
+   f.x+=f.dir*dt*20*frameSpeed
    if(Math.abs(d)<2){
     parts.push({kind:'negi',x:W-13,y:H-14,vx:0,vy:-16,life:.55})
     f.state='walk';f.t=0;f.target=12+Math.random()*(W-44)
@@ -1586,10 +1651,10 @@ const farmAnim=(()=>{
    spawnAt-=dt
    if(spawnAt<=0&&floaters.length<26){
     floaters.push({x:8+Math.random()*(FW-16),y:FH+14,vy:9+Math.random()*10,s:.7+Math.random()*.9,phase:Math.random()*6.28})
-    spawnAt=Math.max(.12,.9-speed()*.22)
+    spawnAt=Math.max(.12,.9-frameSpeed*.22)
    }
    for(let i=floaters.length-1;i>=0;i--){
-    const f=floaters[i];f.y-=f.vy*speed()*dt
+    const f=floaters[i];f.y-=f.vy*frameSpeed*dt
     if(f.y<-18)floaters.splice(i,1)
    }
   }
@@ -1604,6 +1669,7 @@ const farmAnim=(()=>{
   raf=requestAnimationFrame(run)
   if(document.hidden||now-prev<40)return
   const dt=Math.min(.1,(now-prev)/1000);prev=now
+  frameSpeed=speed()
   if(kitchen.moving()){
    clock+=dt
    for(let i=0;i<count();i++)step(farmers[i],dt)
